@@ -1,0 +1,7 @@
+# Godot 4
+.godot/
+*.import
+/android/
+export_presets.cfg
+*.translation
+user_saves/

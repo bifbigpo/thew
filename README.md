@@ -1,0 +1,67 @@
+# Wiretap (working title)
+
+An 8-bit, turn-based game about a police unit building cases against a criminal
+network through surveillance, informants and wiretaps. Built in Godot 4.8 with
+GDScript, PC first.
+
+Design doc: https://claude.ai/artifact/2FL6E3UUXDSRMruaseGJCE
+Implementation plan: https://claude.ai/artifact/1f1rhasdMWafugVVKnwjHD
+
+## How the code is organised
+
+The game is a small **core** that knows nothing about wiretaps, gangs or court,
+plus **feature modules** that plug into it.
+
+| Folder | What lives there |
+| --- | --- |
+| `core/` | Game state, the weekly turn runner, the event bus, pipelines, seeded random numbers, the module loader, save and load |
+| `modules/<id>/` | One feature each, with a `module.tres` manifest |
+| `config/modules.cfg` | Which modules are switched on |
+| `office/` | The office hub scene that hosts each module's screens |
+| `content/` | Gangs, officers, intercept templates, code words (data, not code) |
+| `tests/` | Headless tests |
+
+### A week
+
+A turn is one week, run as fixed phases: `plan`, `resolve_jobs`, `city_acts`,
+`intercept`, `consequences`, `week_report`. `plan` runs when a week starts; the
+rest run, in order, when the player ends the week.
+
+### How modules plug in
+
+A module only touches the game through the `GameContext`:
+
+- **Its own state section** (`state(ctx)`), which is saved automatically.
+  It may read other modules' sections but only writes its own.
+- **Phase handlers** (`ctx.turns.add_handler(phase, id, callable)`).
+- **Events** (`ctx.bus.publish` / `ctx.bus.subscribe`). Publishing an event
+  nobody hears is harmless.
+- **Pipeline filters** (`ctx.pipelines.add_filter`), so a later feature can
+  change what an existing system produces without editing it.
+- **Its own random stream** (`rng(ctx)`), so adding a module does not change
+  anyone else's numbers.
+
+Modules never call each other directly.
+
+### Adding a module
+
+1. Make `modules/<id>/` with a script that `extends GameModule` and overrides
+   `register(ctx)` and, if it has saved data, `new_game(ctx)`.
+2. Add `module.tres` (a `ModuleDef`): id, display name, `depends_on`, the
+   script, and any screens. `modules/debug_log/` is the smallest example.
+3. Add the id to `enabled` in `config/modules.cfg`.
+
+To switch a module off, remove it from `config/modules.cfg`. Its saved data is
+kept, so switching it back on restores it. A module whose dependency is off is
+skipped with a warning.
+
+## Running
+
+Open the folder in Godot 4.8 and press Play.
+
+Tests, from the repo root:
+
+```
+godot --headless --import            # first time only
+godot --headless --script res://tests/run_tests.gd
+```
