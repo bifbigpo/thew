@@ -78,3 +78,12 @@ To see the gang and a few weeks of its calls (weeks, then seed):
 ```
 godot --headless --script res://tools/sim_report.gd -- 2 1
 ```
+
+## Exporting a Windows build
+
+Needs the Godot 4.8 export templates (Editor > Manage Export Templates).
+From the editor: Project > Export > Windows Desktop. From the command line:
+
+```
+godot --headless --export-release "Windows Desktop" build/windows/Wiretap.exe
+```

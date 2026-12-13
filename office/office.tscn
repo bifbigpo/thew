@@ -28,7 +28,7 @@ layout_mode = 2
 
 [node name="WeekLabel" type="Label" parent="Margin/Column"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 8
 text = "Week 1"
 
 [node name="ModulesLabel" type="Label" parent="Margin/Column"]
@@ -41,3 +41,19 @@ layout_mode = 2
 size_flags_horizontal = 0
 theme_override_font_sizes/font_size = 8
 text = "End week"
+
+[node name="LogTitle" type="Label" parent="Margin/Column"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Dev view: the gang's calls last week (the wire room replaces this)"
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/Column"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CallLog" type="Label" parent="Margin/Column/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+autowrap_mode = 3
