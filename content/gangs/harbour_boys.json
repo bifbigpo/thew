@@ -1,0 +1,33 @@
+{
+	"_note": "Placeholder names until Liam names the gang, its places and its people.",
+	"id": "harbour_boys",
+	"name": "Harbour Boys",
+	"discipline": 0.4,
+	"places": [
+		{"id": "corner_dock_mill", "kind": "corner", "name": "Dock Street and Mill Lane", "watchable": true},
+		{"id": "corner_ferry", "kind": "corner", "name": "Ferry Road", "watchable": true},
+		{"id": "corner_tannery", "kind": "corner", "name": "Tannery Court", "watchable": true},
+		{"id": "corner_canal", "kind": "corner", "name": "Canal Walk", "watchable": true},
+		{"id": "stash_rope_st", "kind": "stash_house", "name": "14 Rope Street", "watchable": true},
+		{"id": "stash_kiln", "kind": "stash_house", "name": "Flat 3, Kiln House", "watchable": true}
+	],
+	"people": [
+		{"id": "leader", "name": "Marcus Hale", "alias": "Big Man", "rank": "leader", "boss": "", "voice": "deep, unhurried", "smarts": 0.8},
+		{"id": "consigliere", "name": "Owen Treadwell", "alias": "Teach", "rank": "consigliere", "boss": "leader", "voice": "soft, precise", "smarts": 0.9},
+		{"id": "enforcer_1", "name": "Dwayne Kerr", "alias": "Bricks", "rank": "enforcer", "boss": "leader", "voice": "gravelly, short-tempered", "smarts": 0.3},
+		{"id": "enforcer_2", "name": "Lewis Achebe", "alias": "Quiet", "rank": "enforcer", "boss": "leader", "voice": "flat, barely speaks", "smarts": 0.5},
+		{"id": "captain_1", "name": "Tyrell Moss", "alias": "T", "rank": "captain", "boss": "leader", "voice": "fast, loud", "smarts": 0.6},
+		{"id": "captain_2", "name": "Gary Pike", "alias": "Pikey", "rank": "captain", "boss": "leader", "voice": "nasal, sarcastic", "smarts": 0.5},
+		{"id": "lt_smoke", "name": "Darnell Price", "alias": "Smoke", "rank": "lieutenant", "boss": "captain_1", "runs": "corner_dock_mill", "voice": "husky, laughs a lot", "smarts": 0.4},
+		{"id": "lt_jojo", "name": "Jordan Okafor", "alias": "JoJo", "rank": "lieutenant", "boss": "captain_1", "runs": "corner_ferry", "voice": "high, nervous", "smarts": 0.5},
+		{"id": "lt_benny", "name": "Ben Cartwright", "alias": "Benny", "rank": "lieutenant", "boss": "captain_2", "runs": "corner_tannery", "voice": "mumbling", "smarts": 0.3},
+		{"id": "lt_kez", "name": "Kerry Doyle", "alias": "Kez", "rank": "lieutenant", "boss": "captain_2", "runs": "corner_canal", "voice": "sharp, sing-song", "smarts": 0.6},
+		{"id": "stash_nan", "name": "Pauline Reid", "alias": "Nan", "rank": "stash_runner", "boss": "captain_1", "runs": "stash_rope_st", "voice": "older woman, raspy", "smarts": 0.7},
+		{"id": "stash_kip", "name": "Callum Shaw", "alias": "Kip", "rank": "stash_runner", "boss": "captain_2", "runs": "stash_kiln", "voice": "sleepy, slow", "smarts": 0.4}
+	],
+	"starting_intel": {
+		"gang_name": true,
+		"places": ["corner_dock_mill"],
+		"people": ["lt_smoke"]
+	}
+}

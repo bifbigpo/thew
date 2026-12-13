@@ -9,6 +9,10 @@ func _initialize() -> void:
 	var failed := 0
 	for path in _find_tests("res://tests"):
 		var script: Script = load(path)
+		if script == null or not script.can_instantiate():
+			failed += 1
+			printerr("FAIL %s: script did not load" % path.get_file())
+			continue
 		for method: Dictionary in script.get_script_method_list():
 			var name: String = method.name
 			if not name.begins_with("test_"):
