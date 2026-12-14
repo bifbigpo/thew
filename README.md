@@ -55,6 +55,13 @@ To switch a module off, remove it from `config/modules.cfg`. Its saved data is
 kept, so switching it back on restores it. A module whose dependency is off is
 skipped with a warning.
 
+## Modules so far
+
+| Module | What it does |
+| --- | --- |
+| `city_sim` | The target gang (ranks, people, corners, stash houses, phones) from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json` |
+| `debug_log` | Example module that prints each phase. Off by default |
+
 ## Running
 
 Open the folder in Godot 4.8 and press Play.
@@ -64,4 +71,19 @@ Tests, from the repo root:
 ```
 godot --headless --import            # first time only
 godot --headless --script res://tests/run_tests.gd
+```
+
+To see the gang and a few weeks of its calls (weeks, then seed):
+
+```
+godot --headless --script res://tools/sim_report.gd -- 2 1
+```
+
+## Exporting a Windows build
+
+Needs the Godot 4.8 export templates (Editor > Manage Export Templates).
+From the editor: Project > Export > Windows Desktop. From the command line:
+
+```
+godot --headless --export-release "Windows Desktop" build/windows/Wiretap.exe
 ```
