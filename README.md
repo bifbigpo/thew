@@ -60,6 +60,9 @@ skipped with a warning.
 | Module | What it does |
 | --- | --- |
 | `city_sim` | The target gang (ranks, people, corners, stash houses, phones) from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json` |
+| `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw; one job each per week |
+| `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
+| `jobs` | Resolves hand-to-hands, photos and record pulls (`content/jobs/jobs.json`) and reports what the unit learns |
 | `debug_log` | Example module that prints each phase. Off by default |
 
 ## Running
@@ -77,6 +80,12 @@ To see the gang and a few weeks of its calls (weeks, then seed):
 
 ```
 godot --headless --script res://tools/sim_report.gd -- 2 1
+```
+
+To play a few weeks with fixed assignments and print the board (weeks, then seed):
+
+```
+godot --headless --script res://tools/case_report.gd -- 5 1
 ```
 
 ## Exporting a Windows build

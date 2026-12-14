@@ -1,0 +1,12 @@
+{
+	"_note": "Job types. skill = the officer skill rolled. target = place or person. Chance of success = base_chance + per_skill_point * skill, capped at max_chance. Placeholder balance.",
+	"base_chance": 0.35,
+	"per_skill_point": 0.12,
+	"max_chance": 0.95,
+	"max_people_photographed": 3,
+	"jobs": [
+		{"id": "hand_to_hand", "name": "Hand-to-hand buy", "skill": "street", "target": "place", "place_kinds": ["corner"], "order": 0},
+		{"id": "photos", "name": "Surveillance photos", "skill": "focus", "target": "place", "place_kinds": ["corner", "stash_house"], "order": 1},
+		{"id": "pull_records", "name": "Pull records", "skill": "investigation", "target": "person", "order": 2}
+	]
+}
