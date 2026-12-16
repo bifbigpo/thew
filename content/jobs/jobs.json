@@ -1,12 +1,15 @@
 {
-	"_note": "Job types. skill = the officer skill rolled. target = place or person. Chance of success = base_chance + per_skill_point * skill, capped at max_chance. Placeholder balance.",
+	"_note": "Job types. skill = the officer skill rolled. target = place or person. Chance of success = base_chance + per_skill_point * skill, capped at max_chance. AP cost = ap_cost minus one for every skill_points_per_ap_off points of the job's skill above 1, never below 1. Placeholder balance.",
+	"skill_points_per_ap_off": 2,
+	"phone_records_weeks": 4,
 	"base_chance": 0.35,
 	"per_skill_point": 0.12,
 	"max_chance": 0.95,
 	"max_people_photographed": 3,
 	"jobs": [
-		{"id": "hand_to_hand", "name": "Hand-to-hand buy", "skill": "street", "target": "place", "place_kinds": ["corner"], "order": 0},
-		{"id": "photos", "name": "Surveillance photos", "skill": "focus", "target": "place", "place_kinds": ["corner", "stash_house"], "order": 1},
-		{"id": "pull_records", "name": "Pull records", "skill": "investigation", "target": "person", "order": 2}
+		{"id": "hand_to_hand", "name": "Hand-to-hand buy", "skill": "street", "target": "place", "place_kinds": ["corner"], "ap_cost": 3, "order": 0},
+		{"id": "photos", "name": "Surveillance photos", "skill": "focus", "target": "place", "place_kinds": ["corner", "stash_house"], "ap_cost": 2, "order": 1},
+		{"id": "pull_records", "name": "Pull records", "skill": "investigation", "target": "person", "ap_cost": 1, "order": 2},
+		{"id": "phone_records", "name": "Subpoena phone records", "skill": "investigation", "target": "person", "ap_cost": 2, "order": 3}
 	]
 }

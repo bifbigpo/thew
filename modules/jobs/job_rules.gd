@@ -1,6 +1,7 @@
 class_name JobRules
 extends RefCounted
-## Which jobs exist and whether a job can be given to a target.
+## Which jobs exist, what they cost in action points, and whether a job can be
+## given to a target.
 
 const JOBS_PATH := "res://content/jobs/jobs.json"
 
@@ -20,7 +21,7 @@ static func job(job_id: String) -> Dictionary:
 	return {}
 
 
-## Returns "" if the job can be done, otherwise the reason it cannot.
+## Returns "" if the job can be done on the target, otherwise the reason not.
 static func check(ctx: GameContext, job_id: String, target: String) -> String:
 	var j := job(job_id)
 	if j.is_empty():
@@ -35,12 +36,41 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"person":
 			if not knowledge.people.has(target):
 				return "The unit doesn't know that person."
-			if job_id == "pull_records" and not (KnowledgeQueries.knows(knowledge, target, "photo")
-					or KnowledgeQueries.knows(knowledge, target, "street_name")):
-				return "Records need at least a photo or a street name."
+	match job_id:
+		"pull_records":
+			if not KnowledgeQueries.knows(knowledge, target, "name"):
+				return "Records need a legal name."
+		"phone_records":
+			if not KnowledgeQueries.knows(knowledge, target, "phone"):
+				return "A subpoena needs a phone number."
+			if not KnowledgeQueries.has_probable_cause(knowledge, target):
+				return "A subpoena needs probable cause: evidence of a crime."
 	return ""
 
 
 static func chance(officer: Dictionary, j: Dictionary) -> float:
 	var d := data()
 	return minf(d.base_chance + d.per_skill_point * officer.skills.get(j.skill, 0), d.max_chance)
+
+
+## AP cost for this officer: skill in the job's skill takes points off.
+static func cost(officer: Dictionary, j: Dictionary) -> int:
+	var skill := int(officer.skills.get(j.skill, 0))
+	var off := maxi(skill - 1, 0) / int(data().skill_points_per_ap_off)
+	return maxi(int(j.ap_cost) - off, 1)
+
+
+static func ap_used(ctx: GameContext, officer_id: String) -> int:
+	var staff: Dictionary = ctx.state.section(&"staff")
+	var officer: Dictionary = staff.officers[officer_id]
+	var used := 0
+	for a: Dictionary in staff.assignments.get(officer_id, []):
+		var j := job(a.job)
+		if not j.is_empty():
+			used += cost(officer, j)
+	return used
+
+
+static func ap_left(ctx: GameContext, officer_id: String) -> int:
+	var officer: Dictionary = ctx.state.section(&"staff").officers[officer_id]
+	return StaffRules.action_points(officer) - ap_used(ctx, officer_id)

@@ -1,18 +1,24 @@
 class_name StaffCommands
 extends RefCounted
-## Player commands for the staff module, called by screens and tests.
+## Stores the actions given to officers this week. Screens should go through
+## JobCommands.plan, which checks the job, the target and the action points.
 
 
-## Gives an officer a job for this week, replacing any earlier one.
-## The jobs module checks whether the job and target make sense
-## (JobRules.check) before the screen calls this.
-static func assign(ctx: GameContext, officer_id: String, job_id: String, target: String) -> bool:
+static func add_action(ctx: GameContext, officer_id: String, job_id: String, target: String) -> bool:
 	var s := ctx.state.section(&"staff")
 	if not s.officers.has(officer_id):
 		return false
-	s.assignments[officer_id] = {"job": job_id, "target": target}
+	if not s.assignments.has(officer_id):
+		s.assignments[officer_id] = []
+	s.assignments[officer_id].append({"job": job_id, "target": target})
 	return true
 
 
-static func unassign(ctx: GameContext, officer_id: String) -> void:
+static func remove_action(ctx: GameContext, officer_id: String, index: int) -> void:
+	var list: Array = ctx.state.section(&"staff").assignments.get(officer_id, [])
+	if index >= 0 and index < list.size():
+		list.remove_at(index)
+
+
+static func clear(ctx: GameContext, officer_id: String) -> void:
 	ctx.state.section(&"staff").assignments.erase(officer_id)

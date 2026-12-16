@@ -1,12 +1,13 @@
 extends GameModule
-## The unit's officers and the one job each is given per week.
+## The unit's officers and the actions each takes per week.
 ##
 ## State section "staff":
-##   officers     id -> {name, skills {focus, investigation, street}, personality, flaw}
-##   assignments  officer id -> {job, target}, cleared after jobs resolve
+##   officers     id -> {name, skills {focus, investigation, street}, personality, flaw, experience}
+##   assignments  officer id -> [{job, target}], cleared after jobs resolve
 ##
-## Other modules read assignments in the resolve_jobs phase. Personality and
-## flaws are stored but have no effect yet.
+## Each officer has action points per week (StaffRules.action_points): base 5
+## plus experience, changed by personality and flaw. The jobs module prices
+## each action and checks it fits.
 
 const OFFICERS_PATH := "res://content/staff/officers.json"
 
@@ -23,6 +24,6 @@ func new_game(ctx: GameContext) -> void:
 	for officer: Dictionary in data.officers:
 		var entry := officer.duplicate(true)
 		entry.erase("id")
+		entry.experience = int(entry.get("experience", 0))
 		s.officers[officer.id] = entry
 	s.assignments = {}
-

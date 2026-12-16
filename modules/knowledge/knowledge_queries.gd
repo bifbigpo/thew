@@ -24,3 +24,16 @@ static func display_name(knowledge: Dictionary, person_id: String) -> String:
 		if knows(knowledge, person_id, info_class):
 			return fact(knowledge, person_id, info_class)
 	return knowledge.people[person_id].label if knowledge.people.has(person_id) else "?"
+
+
+## Evidence of a crime on the person: what a subpoena or warrant needs.
+static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
+	return knowledge.people.has(person_id) and not knowledge.people[person_id].evidence.is_empty()
+
+
+## The known person whose phone this is, or "".
+static func person_with_phone(knowledge: Dictionary, phone: String) -> String:
+	for person_id: String in knowledge.people:
+		if fact(knowledge, person_id, "phone") == phone:
+			return person_id
+	return ""

@@ -3,6 +3,7 @@ extends GameModule
 ## board shows only this. Other modules add to it by publishing events:
 ##   fact_learned     {person, class, value, source}
 ##   evidence_found   {kind, person?, place?, detail, source}
+##   numbers_learned  {phone, contacts {phone -> call count}, source}
 ## Facts pass through the "intel_fact" pipeline first, so a later module (for
 ## example lying informants) can change or drop them. A filter that returns
 ## null drops the fact.
@@ -11,6 +12,9 @@ extends GameModule
 ##   gang_name   the target gang's name, once known
 ##   people      city person id -> {label, facts {class -> {value, source, week}}, evidence []}
 ##   places      city place id -> {name, kind, evidence []}
+##   numbers     phone -> {contacts {phone -> call count}, source, week}: the
+##               network of numbers from phone records. A number is not tied to
+##               a person until the player learns that person's phone.
 ##
 ## People are keyed by the sim's ids so jobs can find them, but screens must
 ## show only label and facts, never the id.
@@ -21,6 +25,7 @@ const INFO_CLASSES: Array[String] = ["street_name", "photo", "name", "home", "ca
 func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _on_fact(ctx, p))
 	ctx.bus.subscribe(&"evidence_found", func(p: Dictionary): _on_evidence(ctx, p))
+	ctx.bus.subscribe(&"numbers_learned", func(p: Dictionary): _on_numbers(ctx, p))
 
 
 func new_game(ctx: GameContext) -> void:
@@ -28,6 +33,7 @@ func new_game(ctx: GameContext) -> void:
 	s.gang_name = ""
 	s.people = {}
 	s.places = {}
+	s.numbers = {}
 	s.next_label = 1
 	# Starting intel handed over at the start of the case.
 	var city: Dictionary = ctx.state.section(&"city_sim")
@@ -70,6 +76,16 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 	if ev.get("person", "") != "":
 		_ensure_person(s, ev.person).evidence.append(entry)
 	ctx.bus.publish(&"knowledge_changed", {"person": ev.get("person", ""), "place": ev.get("place", "")})
+
+
+func _on_numbers(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	s.numbers[p.phone] = {"contacts": p.contacts.duplicate(), "source": p.source, "week": ctx.state.week}
+	for other: String in p.contacts:
+		if not s.numbers.has(other):
+			s.numbers[other] = {"contacts": {}, "source": p.source, "week": ctx.state.week}
+		s.numbers[other].contacts[p.phone] = p.contacts[other]
+	ctx.bus.publish(&"knowledge_changed", {"phone": p.phone})
 
 
 func _ensure_person(s: Dictionary, person_id: String) -> Dictionary:
