@@ -3,6 +3,12 @@
 	"id": "harbour_boys",
 	"name": "Harbour Boys",
 	"discipline": 0.4,
+	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and muscle hired), recklessness (extra hits). money is spent on recruits; corners earn income each week. Placeholder.",
+	"leader": {"aggression": 0.6, "recklessness": 0.4},
+	"money": 3000,
+	"income_per_corner": 150,
+	"recruit_cost": 100,
+	"enforcer_cost": 300,
 	"structure": {
 		"enforcers": [3, 5],
 		"captains": 2,

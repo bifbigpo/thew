@@ -4,6 +4,12 @@
 	"id_prefix": "ksc_",
 	"name": "Kiln Street Crew",
 	"discipline": 0.6,
+	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and muscle hired), recklessness (extra hits). money is spent on recruits; corners earn income each week. Placeholder.",
+	"leader": {"aggression": 0.7, "recklessness": 0.6},
+	"money": 2500,
+	"income_per_corner": 150,
+	"recruit_cost": 100,
+	"enforcer_cost": 300,
 	"structure": {
 		"enforcers": [3, 4],
 		"captains": 1,

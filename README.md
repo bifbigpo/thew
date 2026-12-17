@@ -60,6 +60,7 @@ skipped with a warning.
 | Module | What it does |
 | --- | --- |
 | `city_sim` | The gangs in the city (the target and its rivals, listed in `content/city/setup.json`), each generated from the structure and name pools in `content/gangs/` (leader, right hand, enforcers, captains, lieutenants, stash runners, and five-person corner crews), with phones. Jailed corner bosses and lieutenants are replaced from below from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json` |
+| `gang_war` | Wars between gangs (`wars` in `content/city/setup.json`): leaders authorise hits by enforcers on a rival corner, emptied corners change hands and are restaffed, aggressive leaders hire muscle, and a side that loses 40% of its corners gives up. Off means no war |
 | `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. Action points per week = 5 + experience, changed by traits (`content/staff/traits.json`) |
 | `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
 | `jobs` | Prices actions in AP and resolves hand-to-hands, photos, stop and ID, arrests (then charge or release), asking narcotics, record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
@@ -87,6 +88,12 @@ To play a few weeks with fixed assignments and print the board (weeks, then seed
 
 ```
 godot --headless --script res://tools/case_report.gd -- 5 1
+```
+
+To watch the gang war week by week (weeks, then seed):
+
+```
+godot --headless --script res://tools/war_report.gd -- 30 1
 ```
 
 ## Exporting a Windows build

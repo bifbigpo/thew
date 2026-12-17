@@ -4,6 +4,7 @@ extends GameModule
 ##   fact_learned     {person, class, value, source}
 ##   evidence_found   {kind, person?, place?, detail, source}
 ##   numbers_learned  {phone, contacts {phone -> call count}, source}
+##   murder           {victim, place, week}: murders across the city are reported to police
 ## Facts pass through the "intel_fact" pipeline first, so a later module (for
 ## example lying informants) can change or drop them. A filter that returns
 ## null drops the fact.
@@ -12,6 +13,7 @@ extends GameModule
 ##   gang_name   the target gang's name, once known
 ##   people      city person id -> {label, facts {class -> {value, source, week}}, evidence []}
 ##   places      city place id -> {name, kind, evidence []}
+##   incidents   [{week, kind, place_name, victim_name}]: what the police hear about
 ##   numbers     phone -> {contacts {phone -> call count}, source, week}: the
 ##               network of numbers from phone records. A number is not tied to
 ##               a person until the player learns that person's phone.
@@ -26,6 +28,7 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _on_fact(ctx, p))
 	ctx.bus.subscribe(&"evidence_found", func(p: Dictionary): _on_evidence(ctx, p))
 	ctx.bus.subscribe(&"numbers_learned", func(p: Dictionary): _on_numbers(ctx, p))
+	ctx.bus.subscribe(&"murder", func(p: Dictionary): _on_murder(ctx, p))
 
 
 func new_game(ctx: GameContext) -> void:
@@ -34,6 +37,7 @@ func new_game(ctx: GameContext) -> void:
 	s.people = {}
 	s.places = {}
 	s.numbers = {}
+	s.incidents = []
 	s.next_label = 1
 	# Starting intel handed over at the start of the case.
 	var city: Dictionary = ctx.state.section(&"city_sim")
@@ -76,6 +80,14 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 	if ev.get("person", "") != "":
 		_ensure_person(s, ev.person).evidence.append(entry)
 	ctx.bus.publish(&"knowledge_changed", {"person": ev.get("person", ""), "place": ev.get("place", "")})
+
+
+## The body is found and identified; the police don't learn who did it.
+func _on_murder(ctx: GameContext, p: Dictionary) -> void:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	state(ctx).incidents.append({"week": p.week, "kind": "murder",
+		"place_name": city.places[p.place].name, "victim_name": city.people[p.victim].name})
+	ctx.bus.publish(&"knowledge_changed", {})
 
 
 func _on_numbers(ctx: GameContext, p: Dictionary) -> void:

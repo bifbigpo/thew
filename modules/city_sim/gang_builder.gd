@@ -82,6 +82,26 @@ static func build(gang: Dictionary, rng: RandomNumberGenerator, used: Dictionary
 	}
 
 
+## A new member for an existing gang, with a name and alias nobody in the
+## city has. Fields as from build(), without phone and status.
+static func recruit(gang: Dictionary, people: Dictionary, role: String, boss: String, rng: RandomNumberGenerator) -> Dictionary:
+	var used := {"names": {}, "corners": {}}
+	var aliases := {}
+	for p: String in people:
+		used.names[people[p].name] = true
+		aliases[people[p].alias] = true
+	var pools: Dictionary = gang.pools.duplicate()
+	pools.alias = gang.pools.alias.filter(func(a): return not aliases.has(a))
+	if pools.alias.is_empty():
+		pools.alias = gang.pools.alias
+	var b := _Builder.new(pools, rng, used)
+	var p := b.person("new", role, boss, rng.randf_range(0.2, 0.6), role == "enforcer")
+	if aliases.has(p.alias):
+		p.alias = "%s %d" % [p.alias, people.size()]
+	p.gang = gang.id
+	return p
+
+
 class _Builder:
 	var people: Dictionary = {}
 	var places: Dictionary = {}

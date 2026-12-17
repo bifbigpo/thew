@@ -1,5 +1,8 @@
 {
-	"_note": "Which gangs the city sim loads. target_gang is the player's case; other_gangs share the city with it.",
+	"_note": "Which gangs the city sim loads. target_gang is the player's case; other_gangs share the city with it. wars lists the pairs at war when the game starts. give_up_corner_loss: a side that has lost this share of its starting corners gives up (to be made more detailed later). hit_chance: chance an authorised hit kills its target. Placeholder.",
 	"target_gang": "harbour_boys",
-	"other_gangs": ["kiln_street_crew"]
+	"other_gangs": ["kiln_street_crew"],
+	"wars": [["harbour_boys", "kiln_street_crew"]],
+	"give_up_corner_loss": 0.4,
+	"hit_chance": 0.6
 }

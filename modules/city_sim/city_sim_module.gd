@@ -7,12 +7,14 @@ extends GameModule
 ##
 ## State section "city_sim":
 ##   gang            the target gang: {id, name, discipline}
-##   gangs           every gang: id -> {name, discipline, rank_value, bail_threshold}
+##   gangs           every gang: id -> {name, discipline, rank_value, bail_threshold,
+##                   aggression, recklessness, money, income_per_corner,
+##                   recruit_cost, enforcer_cost, max_enforcers}
 ##   people          id -> {gang, name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
 ##                   rank is the person's role (see GangBuilder).
 ##                   runs: the place a corner boss or stash runner is in charge of.
 ##                   works: the corner a money taker, runner or lookout works.
-##                   status: active, in_custody or jailed. Only active people make calls.
+##                   status: active, in_custody, jailed or dead. Only active people make calls.
 ##   places          id -> {gang, kind, name, watchable}
 ##   starting_intel  {gang_name, places, people}: what narcotics hands over at the start
 ##   calls           every call so far (see CallGenerator)
@@ -20,6 +22,8 @@ extends GameModule
 const SETUP_PATH := "res://content/city/setup.json"
 const TOPICS_PATH := "res://content/city/call_topics.json"
 const GANGS_DIR := "res://content/gangs"
+## Statuses that leave a post empty.
+const GONE: Array[String] = ["jailed", "dead"]
 
 var _topics: Dictionary = {}
 
@@ -30,6 +34,12 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _set_status(ctx, p.person, "in_custody"))
 	ctx.bus.subscribe(&"suspect_released", func(p: Dictionary): _set_status(ctx, p.person, "active"))
 	ctx.bus.subscribe(&"suspect_charged", func(p: Dictionary): _on_charged(ctx, p.person))
+	# Changes other modules (such as gang_war) ask the sim to make.
+	ctx.bus.subscribe(&"person_killed", func(p: Dictionary): _set_status(ctx, p.person, "dead"))
+	ctx.bus.subscribe(&"corner_taken", func(p: Dictionary): _on_corner_taken(ctx, p))
+	ctx.bus.subscribe(&"gang_money_changed", func(p: Dictionary): state(ctx).gangs[p.gang].money += int(p.amount))
+	ctx.bus.subscribe(&"recruit_enforcer", func(p: Dictionary): _recruit(ctx, p.gang, "enforcer", _leader_of(ctx, p.gang), ""))
+	ctx.bus.subscribe(&"recruit_corner_crew", func(p: Dictionary): _recruit_crew(ctx, p.gang, p.place, p.lieutenant))
 
 
 func new_game(ctx: GameContext) -> void:
@@ -42,8 +52,13 @@ func new_game(ctx: GameContext) -> void:
 	var used_phones := {}
 	for gang_id: String in [setup.target_gang] + Array(setup.get("other_gangs", [])):
 		var gang: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id])
+		var leader: Dictionary = gang.get("leader", {})
 		s.gangs[gang.id] = {"name": gang.name, "discipline": gang.discipline,
-			"rank_value": gang.get("rank_value", {}).duplicate(), "bail_threshold": gang.get("bail_threshold", 0)}
+			"rank_value": gang.get("rank_value", {}).duplicate(), "bail_threshold": gang.get("bail_threshold", 0),
+			"aggression": leader.get("aggression", 0.0), "recklessness": leader.get("recklessness", 0.0),
+			"money": int(gang.get("money", 0)), "income_per_corner": int(gang.get("income_per_corner", 0)),
+			"recruit_cost": int(gang.get("recruit_cost", 0)), "enforcer_cost": int(gang.get("enforcer_cost", 0)),
+			"max_enforcers": int(gang.structure.enforcers[1]), "prefix": gang.get("id_prefix", "")}
 		var built := GangBuilder.build(gang, rng(ctx), used)
 		s.places.merge(built.places)
 		var ids: Array = built.people.keys()
@@ -58,6 +73,7 @@ func new_game(ctx: GameContext) -> void:
 			s.starting_intel = built.starting_intel
 	s.calls = []
 	s.next_call = 1
+	s.next_recruit = 1
 
 
 func _on_city_acts(ctx: GameContext) -> void:
@@ -68,7 +84,7 @@ func _on_city_acts(ctx: GameContext) -> void:
 	ctx.bus.publish(&"city_calls_made", {"week": ctx.state.week, "calls": calls})
 
 
-## Fills posts left empty by jail. A jailed lieutenant is replaced by their
+## Fills posts left empty by jail or death. A jailed lieutenant is replaced by their
 ## smartest active corner boss; a corner with no corner boss is taken over by
 ## its smartest active worker. With nobody left, a corner goes quiet. People
 ## in custody keep their posts. The gang is a finite list; nobody new is
@@ -78,7 +94,7 @@ func _fill_empty_corners(ctx: GameContext, s: Dictionary) -> void:
 	ids.sort()
 	for lt_id: String in ids:
 		var lt: Dictionary = s.people[lt_id]
-		if lt.rank != "lieutenant" or lt.status != "jailed":
+		if lt.rank != "lieutenant" or not lt.status in GONE:
 			continue
 		var best := _smartest(s, ids, func(p): return s.people[p].boss == lt_id and s.people[p].rank == "corner_boss")
 		if best == "":
@@ -102,7 +118,7 @@ func _fill_empty_corners(ctx: GameContext, s: Dictionary) -> void:
 		for p: String in ids:
 			if s.people[p].runs == place_id:
 				old_boss = p
-		if old_boss != "" and s.people[old_boss].status != "jailed":
+		if old_boss != "" and not s.people[old_boss].status in GONE:
 			continue
 		var best := _smartest(s, ids, func(p): return s.people[p].works == place_id)
 		if best == "":
@@ -128,6 +144,64 @@ func _smartest(s: Dictionary, ids: Array, fits: Callable) -> String:
 		if s.people[p].status == "active" and fits.call(p) and (best == "" or s.people[p].smarts > s.people[best].smarts):
 			best = p
 	return best
+
+
+## A corner changes hands. Anyone still posted there (all locked up or dead)
+## loses the post.
+func _on_corner_taken(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	s.places[p.place].gang = p.gang
+	for person_id: String in s.people:
+		var person: Dictionary = s.people[person_id]
+		if person.runs == p.place:
+			person.runs = ""
+		if person.works == p.place:
+			person.works = ""
+
+
+## Staffs a corner with a new boss and crew, paid from the gang's money.
+func _recruit_crew(ctx: GameContext, gang_id: String, place_id: String, lieutenant: String) -> void:
+	var s := state(ctx)
+	var boss := _recruit(ctx, gang_id, "corner_boss", lieutenant, "")
+	if boss == "":
+		return
+	s.people[boss].runs = place_id
+	var gang_file: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id])
+	for role: String in gang_file.structure.corner_crew:
+		_recruit(ctx, gang_id, role, boss, place_id)
+
+
+## Adds a new member, if the gang can pay. Returns the new id or "".
+func _recruit(ctx: GameContext, gang_id: String, role: String, boss: String, works: String) -> String:
+	var s := state(ctx)
+	var gang: Dictionary = s.gangs[gang_id]
+	var cost: int = gang.enforcer_cost if role == "enforcer" else gang.recruit_cost
+	if gang.money < cost:
+		return ""
+	gang.money -= cost
+	var gang_file: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id])
+	var person := GangBuilder.recruit(gang_file, s.people, role, boss, rng(ctx))
+	person.works = works
+	person.phone = _new_phone(rng(ctx), _phones_in_use(s))
+	person.status = "active"
+	var new_id := "%srecruit_%d" % [gang.prefix, s.next_recruit]
+	s.next_recruit += 1
+	s.people[new_id] = person
+	ctx.bus.publish(&"member_recruited", {"person": new_id, "gang": gang_id, "role": role})
+	return new_id
+
+
+func _leader_of(ctx: GameContext, gang_id: String) -> String:
+	for p in CityQueries.people_with_rank(state(ctx), "leader", gang_id):
+		return p
+	return ""
+
+
+func _phones_in_use(s: Dictionary) -> Dictionary:
+	var used := {}
+	for p: String in s.people:
+		used[s.people[p].phone] = true
+	return used
 
 
 ## The gang bails a charged member it values; anyone else stays in jail.
