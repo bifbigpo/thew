@@ -1,0 +1,11 @@
+{
+	"_note": "Placeholder values. Action points per week = base_ap + experience + the ap of the officer's personality and flaw. blocked_jobs lists jobs an officer with that trait cannot take.",
+	"base_ap": 5,
+	"traits": {
+		"driven": {"ap": 1, "blocked_jobs": []},
+		"normal": {"ap": 0, "blocked_jobs": []},
+		"uninterested": {"ap": -1, "blocked_jobs": []},
+		"alcoholic": {"ap": -1, "blocked_jobs": []},
+		"lazy": {"ap": -1, "blocked_jobs": []}
+	}
+}

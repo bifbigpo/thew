@@ -1,0 +1,8 @@
+{
+	"_note": "Placeholder officers. Skills run 1 to 5. Personalities: driven, uninterested, normal. Flaws: alcoholic, lazy, or none. experience = level, which adds to the base action points.",
+	"officers": [
+		{"id": "ruiz", "name": "Det. Ana Ruiz", "skills": {"focus": 3, "investigation": 2, "street": 4}, "personality": "driven", "flaw": "", "experience": 1},
+		{"id": "doherty", "name": "Det. Sean Doherty", "skills": {"focus": 2, "investigation": 4, "street": 2}, "personality": "normal", "flaw": "alcoholic", "experience": 2},
+		{"id": "baptiste", "name": "Det. Leon Baptiste", "skills": {"focus": 4, "investigation": 3, "street": 1}, "personality": "uninterested", "flaw": "lazy", "experience": 1}
+	]
+}

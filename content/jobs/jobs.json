@@ -1,0 +1,20 @@
+{
+	"_note": "Job types. skill = the officer skill rolled. target = place or person. Chance of success = base_chance + per_skill_point * skill, capped at max_chance. AP cost = ap_cost minus one for every skill_points_per_ap_off points of the job's skill above 1, never below 1. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
+	"skill_points_per_ap_off": 2,
+	"phone_records_weeks": 4,
+	"base_chance": 0.35,
+	"per_skill_point": 0.12,
+	"max_chance": 0.95,
+	"max_people_photographed": 4,
+	"phone_from_buy_chance": 0.3,
+	"narcotics_max_discipline": 0.7,
+	"jobs": [
+		{"id": "hand_to_hand", "name": "Hand-to-hand buy", "skill": "street", "target": "place", "place_kinds": ["corner"], "ap_cost": 3, "money_cost": 60, "order": 0},
+		{"id": "photos", "name": "Surveillance photos", "skill": "focus", "target": "place", "place_kinds": ["corner", "stash_house"], "ap_cost": 2, "order": 1},
+		{"id": "stop_and_id", "name": "Stop and ID", "skill": "street", "target": "place", "place_kinds": ["corner"], "ap_cost": 1, "order": 2},
+		{"id": "arrest", "name": "Arrest", "skill": "street", "target": "person", "ap_cost": 3, "order": 3},
+		{"id": "ask_narcotics", "name": "Ask narcotics", "skill": "investigation", "target": "none", "ap_cost": 1, "order": 4},
+		{"id": "pull_records", "name": "Pull records", "skill": "investigation", "target": "person", "ap_cost": 1, "order": 5},
+		{"id": "phone_records", "name": "Subpoena phone records", "skill": "investigation", "target": "person", "ap_cost": 2, "order": 6}
+	]
+}

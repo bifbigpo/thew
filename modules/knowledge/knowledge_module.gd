@@ -1,0 +1,102 @@
+extends GameModule
+## What the player knows, kept apart from the truth in city_sim. The cork
+## board shows only this. Other modules add to it by publishing events:
+##   fact_learned     {person, class, value, source}
+##   evidence_found   {kind, person?, place?, detail, source}
+##   numbers_learned  {phone, contacts {phone -> call count}, source}
+## Facts pass through the "intel_fact" pipeline first, so a later module (for
+## example lying informants) can change or drop them. A filter that returns
+## null drops the fact.
+##
+## State section "knowledge":
+##   gang_name   the target gang's name, once known
+##   people      city person id -> {label, facts {class -> {value, source, week}}, evidence []}
+##   places      city place id -> {name, kind, evidence []}
+##   numbers     phone -> {contacts {phone -> call count}, source, week}: the
+##               network of numbers from phone records. A number is not tied to
+##               a person until the player learns that person's phone.
+##
+## People are keyed by the sim's ids so jobs can find them, but screens must
+## show only label and facts, never the id.
+
+const INFO_CLASSES: Array[String] = ["street_name", "photo", "name", "home", "car", "property", "phone", "aliases"]
+
+
+func register(ctx: GameContext) -> void:
+	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _on_fact(ctx, p))
+	ctx.bus.subscribe(&"evidence_found", func(p: Dictionary): _on_evidence(ctx, p))
+	ctx.bus.subscribe(&"numbers_learned", func(p: Dictionary): _on_numbers(ctx, p))
+
+
+func new_game(ctx: GameContext) -> void:
+	var s := state(ctx)
+	s.gang_name = ""
+	s.people = {}
+	s.places = {}
+	s.numbers = {}
+	s.next_label = 1
+	# Starting intel handed over at the start of the case.
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var intel: Dictionary = city.starting_intel
+	if intel.get("gang_name", false):
+		s.gang_name = city.gang.name
+	for place_id: String in intel.get("places", []):
+		_ensure_place(s, city, place_id)
+	for person_id: String in intel.get("people", []):
+		_add_fact(ctx, {"person": person_id, "class": "street_name",
+			"value": city.people[person_id].alias, "source": "starting intel"})
+		var runs: String = city.people[person_id].runs
+		if runs != "":
+			_ensure_place(s, city, runs)
+
+
+func _on_fact(ctx: GameContext, fact: Dictionary) -> void:
+	_add_fact(ctx, fact)
+
+
+func _add_fact(ctx: GameContext, fact: Dictionary) -> void:
+	var filtered: Variant = ctx.pipelines.run(&"intel_fact", fact, {"ctx": ctx})
+	if filtered == null:
+		return
+	if not filtered.class in INFO_CLASSES:
+		push_error("Unknown info class '%s'" % filtered.class)
+		return
+	var person := _ensure_person(state(ctx), filtered.person)
+	person.facts[filtered.class] = {"value": filtered.value, "source": filtered.source, "week": ctx.state.week}
+	ctx.bus.publish(&"knowledge_changed", {"person": filtered.person})
+
+
+func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
+	var s := state(ctx)
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var entry := {"kind": ev.kind, "detail": ev.get("detail", ""), "source": ev.source, "week": ctx.state.week}
+	if ev.get("place", "") != "":
+		entry.place = ev.place
+		_ensure_place(s, city, ev.place).evidence.append(entry)
+	if ev.get("person", "") != "":
+		_ensure_person(s, ev.person).evidence.append(entry)
+	ctx.bus.publish(&"knowledge_changed", {"person": ev.get("person", ""), "place": ev.get("place", "")})
+
+
+func _on_numbers(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	s.numbers[p.phone] = {"contacts": p.contacts.duplicate(), "source": p.source, "week": ctx.state.week}
+	for other: String in p.contacts:
+		if not s.numbers.has(other):
+			s.numbers[other] = {"contacts": {}, "source": p.source, "week": ctx.state.week}
+		s.numbers[other].contacts[p.phone] = p.contacts[other]
+	ctx.bus.publish(&"knowledge_changed", {"phone": p.phone})
+
+
+func _ensure_person(s: Dictionary, person_id: String) -> Dictionary:
+	if not s.people.has(person_id):
+		s.people[person_id] = {"label": "Unknown %d" % s.next_label, "facts": {}, "evidence": []}
+		s.next_label += 1
+	return s.people[person_id]
+
+
+func _ensure_place(s: Dictionary, city: Dictionary, place_id: String) -> Dictionary:
+	if not s.places.has(place_id):
+		var place: Dictionary = city.places[place_id]
+		s.places[place_id] = {"name": place.name, "kind": place.kind, "evidence": []}
+	return s.places[place_id]
