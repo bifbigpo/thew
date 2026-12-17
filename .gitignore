@@ -5,3 +5,4 @@
 *.translation
 user_saves/
 build/
+__pycache__/

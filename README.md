@@ -1,6 +1,6 @@
 # Wiretap (working title)
 
-An 8-bit, turn-based game about a police unit building cases against a criminal
+A hi-bit pixel art, turn-based game about a police unit building cases against a criminal
 network through surveillance, informants and wiretaps. Built in Godot 4.8 with
 GDScript, PC first.
 
@@ -17,7 +17,9 @@ plus **feature modules** that plug into it.
 | `core/` | Game state, the weekly turn runner, the event bus, pipelines, seeded random numbers, the module loader, save and load |
 | `modules/<id>/` | One feature each, with a `module.tres` manifest |
 | `config/modules.cfg` | Which modules are switched on |
-| `office/` | The office hub scene that hosts each module's screens |
+| `office/` | The office hub: the room and its section close-ups on top, the control strip along the bottom |
+| `portraits/` | The portrait generator (96x96 faces from a seed) |
+| `assets/` | Art: office background, pixel font, strip icons |
 | `content/` | Gangs, officers, intercept templates, code words (data, not code) |
 | `tests/` | Headless tests |
 
@@ -87,6 +89,33 @@ To play a few weeks with fixed assignments and print the board (weeks, then seed
 
 ```
 godot --headless --script res://tools/case_report.gd -- 5 1
+```
+
+## Screen and art
+
+The game renders at 640x360, scaled 3x to 1920x1080 with integer scaling.
+The bottom 72 pixels are the control strip: week, money and heat, then one
+button per section (Office, Board, Wire, Staff, Files, Boss; keys 1 to 6)
+and End week. The rest shows the chosen section. Office is the room itself,
+side-on; click the cork board, the wire desk, the squad's desk, the files or
+the lieutenant's door to open that section. `OfficeHub.BACKGROUNDS` maps
+office level to background art, for upgrades later.
+
+Portraits come from `PortraitGenerator.generate(seed, role, traits)`: a lit
+height-field face (sockets, cheekbones, nose, lips) with hair, clothes and
+accessories, plus mood (tired, angry, smug) and flaws (alcoholic). Officers'
+looks are in `content/portraits/officers.json`. To see a sheet of faces:
+
+```
+godot --headless --script res://tools/portrait_sheet.gd -- /tmp/faces.png 1
+```
+
+The office background is drawn by `tools/art/office_scene.py` (Python with
+Pillow) and saved as `assets/office/office_bg.png`. To screenshot the office
+screens (needs a display, for example xvfb-run):
+
+```
+xvfb-run -a godot --rendering-driver opengl3 --script res://tools/office_screenshots.gd
 ```
 
 ## Exporting a Windows build
