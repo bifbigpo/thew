@@ -1,12 +1,12 @@
 extends SceneTree
 ## Plays a few weeks with fixed assignments and prints what the unit knows.
 ##   godot --headless --script res://tools/case_report.gd -- [weeks] [seed]
-## Each week: Ruiz arrests Smoke once there is probable cause (and the
+## Each week: Ruiz arrests the starting corner's money taker once there is probable cause (and the
 ## arrest is charged), stops and IDs at the corner, then does hand-to-hands and Baptiste takes photos at the
 ## starting corner until their action points run out; Doherty pulls records
 ## asks narcotics, and subpoenas phones and pulls records wherever allowed.
 
-const SMOKE_TARGET := "lt_smoke"
+const SMOKE_TARGET := "mt_1_1_1"
 
 
 func _initialize() -> void:

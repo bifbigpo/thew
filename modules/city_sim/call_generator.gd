@@ -108,9 +108,9 @@ static func _mentions(city: Dictionary, kind: String, a: String, b: String, rng:
 	match kind:
 		"corner", "stash_house":
 			for who in [a, b]:
-				var runs: String = city.people[who].runs
-				if runs != "" and city.places[runs].kind == kind:
-					return [runs]
+				for at: String in [city.people[who].runs, city.people[who].works]:
+					if at != "" and city.places[at].kind == kind:
+						return [at]
 			return _random_of(_places_of_kind(city, kind), rng)
 		"place":
 			var ids: Array = city.places.keys()

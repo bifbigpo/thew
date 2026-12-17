@@ -26,3 +26,25 @@ static func people_with_rank(city: Dictionary, rank: String) -> Array:
 			out.append(person_id)
 	out.sort()
 	return out
+
+
+## The corners under a lieutenant: those run by their corner bosses.
+static func corners_of(city: Dictionary, lieutenant_id: String) -> Array:
+	var out := []
+	for p: String in city.people:
+		var person: Dictionary = city.people[p]
+		if person.boss == lieutenant_id and person.rank == "corner_boss" and person.runs != "":
+			out.append(person.runs)
+	out.sort()
+	return out
+
+
+## Who holds a role on a corner (active or not).
+static func on_corner(city: Dictionary, place_id: String, role: String) -> Array:
+	var out := []
+	for p: String in city.people:
+		var person: Dictionary = city.people[p]
+		if person.rank == role and (person.runs == place_id or person.works == place_id):
+			out.append(p)
+	out.sort()
+	return out

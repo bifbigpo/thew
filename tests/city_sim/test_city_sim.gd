@@ -13,22 +13,48 @@ func _city(ctx: GameContext) -> Dictionary:
 	return ctx.state.section(&"city_sim")
 
 
-func test_gang_has_every_rank() -> void:
+func test_gang_has_every_role() -> void:
 	var city := _city(_game(1, 0))
-	for rank in ["leader", "consigliere", "enforcer", "captain", "lieutenant", "stash_runner"]:
+	for rank in ["leader", "right_hand", "enforcer", "captain", "lieutenant", "stash_runner", "corner_boss", "money_taker", "runner", "lookout"]:
 		check(not CityQueries.people_with_rank(city, rank).is_empty(), "no %s" % rank)
 
 
-func test_lieutenants_run_corners_and_stash_runners_run_stash_houses() -> void:
+func test_structure_matches_the_gang_file() -> void:
 	var city := _city(_game(1, 0))
-	for p in CityQueries.people_with_rank(city, "lieutenant"):
-		check_eq(city.places[city.people[p].runs].kind, "corner", p)
-		check_eq(city.people[city.people[p].boss].rank, "captain", "%s's boss" % p)
+	var enforcers := CityQueries.people_with_rank(city, "enforcer").size()
+	check(enforcers >= 3 and enforcers <= 5, "%d enforcers" % enforcers)
+	for cap in CityQueries.people_with_rank(city, "captain"):
+		var lts: Array = city.people.keys().filter(func(p): return city.people[p].boss == cap and city.people[p].rank == "lieutenant")
+		check_eq(lts.size(), 2, "%s's lieutenants" % cap)
+	for lt in CityQueries.people_with_rank(city, "lieutenant"):
+		var corners := CityQueries.corners_of(city, lt)
+		check(corners.size() >= 1 and corners.size() <= 3, "%s runs %d corners" % [lt, corners.size()])
+	for place_id: String in city.places:
+		if city.places[place_id].kind == "corner":
+			check_eq(CityQueries.on_corner(city, place_id, "corner_boss").size(), 1, "%s boss" % place_id)
+			check_eq(CityQueries.on_corner(city, place_id, "money_taker").size(), 1, "%s money taker" % place_id)
+			check_eq(CityQueries.on_corner(city, place_id, "runner").size(), 1, "%s runner" % place_id)
+			check_eq(CityQueries.on_corner(city, place_id, "lookout").size(), 2, "%s lookouts" % place_id)
 	for p in CityQueries.people_with_rank(city, "stash_runner"):
 		check_eq(city.places[city.people[p].runs].kind, "stash_house", p)
 
 
-func test_starting_intel_is_a_name_a_watchable_place_and_a_lieutenant() -> void:
+func test_names_and_aliases_are_unique() -> void:
+	var city := _city(_game(1, 0))
+	var names := {}
+	var aliases := {}
+	for p: String in city.people:
+		names[city.people[p].name] = true
+		aliases[city.people[p].alias] = true
+	check_eq(names.size(), city.people.size(), "names")
+	check_eq(aliases.size(), city.people.size(), "aliases")
+
+
+func test_same_seed_builds_the_same_gang() -> void:
+	check_eq(_city(_game(8, 0)).people, _city(_game(8, 0)).people, "people")
+
+
+func test_starting_intel_is_a_name_a_watchable_corner_and_a_lieutenant() -> void:
 	var city := _city(_game(1, 0))
 	var intel: Dictionary = city.starting_intel
 	check_eq(intel.gang_name, true, "gang name given")
@@ -36,6 +62,7 @@ func test_starting_intel_is_a_name_a_watchable_place_and_a_lieutenant() -> void:
 	check(city.places[intel.places[0]].watchable, "place is watchable")
 	check_eq(intel.people.size(), 1, "people")
 	check_eq(city.people[intel.people[0]].rank, "lieutenant", "person's rank")
+	check(intel.places[0] in CityQueries.corners_of(city, intel.people[0]), "corner is that lieutenant's")
 
 
 func test_phones_are_unique() -> void:
@@ -103,28 +130,44 @@ func test_calls_survive_save_and_load() -> void:
 	check_eq(_city(other).calls, _city(ctx).calls, "next week's calls after load")
 
 
-func test_jailed_lieutenant_is_replaced_by_a_worker_on_that_corner() -> void:
+func test_jailed_corner_boss_is_replaced_by_a_worker_on_that_corner() -> void:
 	var ctx := _game(1, 0)
 	var city := _city(ctx)
-	var workers: Array = city.people.keys().filter(func(p): return city.people[p].works == "corner_dock_mill")
-	check(workers.size() >= 1, "corner has workers")
-	ctx.bus.publish(&"person_arrested", {"person": "lt_smoke"})
+	var corner := "corner_1_1_1"
+	var workers: Array = city.people.keys().filter(func(p): return city.people[p].works == corner)
+	ctx.bus.publish(&"person_arrested", {"person": "cb_1_1_1"})
 	ctx.end_week()
-	check(city.people.keys().all(func(p): return city.people[p].works != "corner_dock_mill" or city.people[p].rank == "corner_worker"), "no promotion while only in custody")
-	city.people.lt_smoke.status = "jailed"
+	check_eq(CityQueries.on_corner(city, corner, "corner_boss"), ["cb_1_1_1"], "no promotion while only in custody")
+	city.people.cb_1_1_1.status = "jailed"
 	ctx.end_week()
-	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].runs == "corner_dock_mill")
-	check_eq(new_lt.size(), 1, "one person runs the corner")
-	check(new_lt[0] in workers, "a worker from that corner was promoted")
-	check_eq(city.people[new_lt[0]].rank, "lieutenant", "rank")
-	check_eq(city.people[new_lt[0]].boss, "captain_1", "boss")
+	var bosses := CityQueries.on_corner(city, corner, "corner_boss")
+	check_eq(bosses.size(), 1, "one corner boss")
+	check(bosses[0] in workers, "a worker from that corner was promoted")
+	check_eq(city.people[bosses[0]].boss, "lt_1_1", "reports to the lieutenant")
+	for w in workers:
+		if w != bosses[0]:
+			check_eq(city.people[w].boss, bosses[0], "%s reports to the new boss" % w)
+
+
+func test_jailed_lieutenant_is_replaced_by_one_of_their_corner_bosses() -> void:
+	var ctx := _game(1, 0)
+	var city := _city(ctx)
+	var old_corners := CityQueries.corners_of(city, "lt_1_1")
+	city.people.lt_1_1.status = "jailed"
+	ctx.end_week()
+	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].rank == "lieutenant" and city.people[p].boss == "captain_1" and p != "lt_1_1" and city.people[p].status == "active" and p.begins_with("cb_1_1"))
+	check_eq(new_lt.size(), 1, "a corner boss promoted")
+	if new_lt.size() == 1:
+		var corners := CityQueries.corners_of(city, new_lt[0])
+		check_eq(corners.size(), old_corners.size(), "keeps every corner")
 
 
 func test_corner_goes_quiet_when_nobody_is_left() -> void:
 	var ctx := _game(1, 0)
 	var city := _city(ctx)
 	for p: String in city.people:
-		if p == "lt_smoke" or city.people[p].works == "corner_dock_mill":
+		if city.people[p].runs == "corner_1_1_1" or city.people[p].works == "corner_1_1_1":
 			city.people[p].status = "jailed"
 	ctx.end_week()
-	check(city.people.keys().all(func(p): return city.people[p].runs != "corner_dock_mill" or p == "lt_smoke"), "nobody new")
+	for p in CityQueries.on_corner(city, "corner_1_1_1", "corner_boss"):
+		check_eq(city.people[p].status, "jailed", "nobody new")

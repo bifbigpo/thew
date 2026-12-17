@@ -19,7 +19,7 @@ extends GameModule
 ## People are keyed by the sim's ids so jobs can find them, but screens must
 ## show only label and facts, never the id.
 
-const INFO_CLASSES: Array[String] = ["street_name", "photo", "name", "home", "car", "property", "phone", "aliases"]
+const INFO_CLASSES: Array[String] = ["street_name", "photo", "role", "name", "home", "car", "property", "phone", "aliases"]
 
 
 func register(ctx: GameContext) -> void:
