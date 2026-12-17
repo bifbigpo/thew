@@ -17,6 +17,10 @@ static func plan(ctx: GameContext, officer_id: String, job_id: String, target: S
 	var price := JobRules.cost(officer, JobRules.job(job_id))
 	if price > JobRules.ap_left(ctx, officer_id):
 		return "Not enough action points: needs %d, %d left." % [price, JobRules.ap_left(ctx, officer_id)]
+	var money := int(JobRules.job(job_id).get("money_cost", 0))
+	var free := JobRules.money_free(ctx)
+	if money > 0 and free >= 0 and money > free:
+		return "Not enough money: needs %d, %d free." % [money, free]
 	StaffCommands.add_action(ctx, officer_id, job_id, target)
 	return ""
 

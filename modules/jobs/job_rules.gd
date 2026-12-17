@@ -79,3 +79,19 @@ static func ap_used(ctx: GameContext, officer_id: String) -> int:
 static func ap_left(ctx: GameContext, officer_id: String) -> int:
 	var officer: Dictionary = ctx.state.section(&"staff").officers[officer_id]
 	return StaffRules.action_points(officer) - ap_used(ctx, officer_id)
+
+
+## Money this week's planned actions will spend if they succeed.
+static func money_planned(ctx: GameContext) -> int:
+	var total := 0
+	for officer_id: String in ctx.state.section(&"staff").assignments:
+		for a: Dictionary in ctx.state.section(&"staff").assignments[officer_id]:
+			total += int(job(a.job).get("money_cost", 0))
+	return total
+
+
+## Money free to plan with, or -1 when the budget module is off (no limit).
+static func money_free(ctx: GameContext) -> int:
+	if not ctx.has_module(&"budget"):
+		return -1
+	return int(ctx.state.section(&"budget").balance) - money_planned(ctx)

@@ -4,7 +4,7 @@
 	"name": "Harbour Boys",
 	"discipline": 0.4,
 	"_bail_note": "How much the gang values each rank. A charged member is bailed if the value is at least bail_threshold, otherwise they stay in jail. Placeholder.",
-	"rank_value": {"leader": 10, "consigliere": 9, "enforcer": 6, "captain": 7, "lieutenant": 4, "stash_runner": 3},
+	"rank_value": {"leader": 10, "consigliere": 9, "enforcer": 6, "captain": 7, "lieutenant": 4, "stash_runner": 3, "corner_worker": 1},
 	"bail_threshold": 5,
 	"places": [
 		{"id": "corner_dock_mill", "kind": "corner", "name": "Dock Street and Mill Lane", "watchable": true},
@@ -26,7 +26,15 @@
 		{"id": "lt_benny", "name": "Ben Cartwright", "alias": "Benny", "rank": "lieutenant", "boss": "captain_2", "runs": "corner_tannery", "voice": "mumbling", "smarts": 0.3, "home": "Flat 4, Tannery Court", "car": "green Ford Fiesta"},
 		{"id": "lt_kez", "name": "Kerry Doyle", "alias": "Kez", "rank": "lieutenant", "boss": "captain_2", "runs": "corner_canal", "voice": "sharp, sing-song", "smarts": 0.6, "home": "88 Lock Street", "car": ""},
 		{"id": "stash_nan", "name": "Pauline Reid", "alias": "Nan", "rank": "stash_runner", "boss": "captain_1", "runs": "stash_rope_st", "voice": "older woman, raspy", "smarts": 0.7, "home": "14 Rope Street", "car": "beige Nissan Micra"},
-		{"id": "stash_kip", "name": "Callum Shaw", "alias": "Kip", "rank": "stash_runner", "boss": "captain_2", "runs": "stash_kiln", "voice": "sleepy, slow", "smarts": 0.4, "home": "Flat 3, Kiln House", "car": ""}
+		{"id": "stash_kip", "name": "Callum Shaw", "alias": "Kip", "rank": "stash_runner", "boss": "captain_2", "runs": "stash_kiln", "voice": "sleepy, slow", "smarts": 0.4, "home": "Flat 3, Kiln House", "car": ""},
+		{"id": "cw_dock_1", "name": "Reece Walsh", "alias": "Little Reece", "rank": "corner_worker", "boss": "lt_smoke", "works": "corner_dock_mill", "voice": "young, quick", "smarts": 0.5, "home": "Flat 9, Mill Court", "car": ""},
+		{"id": "cw_dock_2", "name": "Aaron Fenn", "alias": "Fenny", "rank": "corner_worker", "boss": "lt_smoke", "works": "corner_dock_mill", "voice": "drawling", "smarts": 0.3, "home": "27 Dock Street", "car": ""},
+		{"id": "cw_ferry_1", "name": "Mikey Dunn", "alias": "Dunny", "rank": "corner_worker", "boss": "lt_jojo", "works": "corner_ferry", "voice": "croaky", "smarts": 0.4, "home": "12 Ferry Terrace", "car": ""},
+		{"id": "cw_ferry_2", "name": "Tariq Bello", "alias": "Riq", "rank": "corner_worker", "boss": "lt_jojo", "works": "corner_ferry", "voice": "calm, low", "smarts": 0.6, "home": "3 Wharf Row", "car": ""},
+		{"id": "cw_tannery_1", "name": "Shaun Pratt", "alias": "Pratty", "rank": "corner_worker", "boss": "lt_benny", "works": "corner_tannery", "voice": "loud, swears a lot", "smarts": 0.3, "home": "Flat 1, Tannery Court", "car": ""},
+		{"id": "cw_tannery_2", "name": "Liam Grove", "alias": "Grovesy", "rank": "corner_worker", "boss": "lt_benny", "works": "corner_tannery", "voice": "nervous laugh", "smarts": 0.4, "home": "55 Hide Street", "car": ""},
+		{"id": "cw_canal_1", "name": "Kyle Barnes", "alias": "KB", "rank": "corner_worker", "boss": "lt_kez", "works": "corner_canal", "voice": "flat, bored", "smarts": 0.5, "home": "90 Lock Street", "car": ""},
+		{"id": "cw_canal_2", "name": "Nathan Cole", "alias": "Coley", "rank": "corner_worker", "boss": "lt_kez", "works": "corner_canal", "voice": "fast talker", "smarts": 0.4, "home": "14 Towpath Close", "car": ""}
 	],
 	"starting_intel": {
 		"gang_name": true,

@@ -101,3 +101,30 @@ func test_calls_survive_save_and_load() -> void:
 	ctx.end_week()
 	other.end_week()
 	check_eq(_city(other).calls, _city(ctx).calls, "next week's calls after load")
+
+
+func test_jailed_lieutenant_is_replaced_by_a_worker_on_that_corner() -> void:
+	var ctx := _game(1, 0)
+	var city := _city(ctx)
+	var workers: Array = city.people.keys().filter(func(p): return city.people[p].works == "corner_dock_mill")
+	check(workers.size() >= 1, "corner has workers")
+	ctx.bus.publish(&"person_arrested", {"person": "lt_smoke"})
+	ctx.end_week()
+	check(city.people.keys().all(func(p): return city.people[p].works != "corner_dock_mill" or city.people[p].rank == "corner_worker"), "no promotion while only in custody")
+	city.people.lt_smoke.status = "jailed"
+	ctx.end_week()
+	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].runs == "corner_dock_mill")
+	check_eq(new_lt.size(), 1, "one person runs the corner")
+	check(new_lt[0] in workers, "a worker from that corner was promoted")
+	check_eq(city.people[new_lt[0]].rank, "lieutenant", "rank")
+	check_eq(city.people[new_lt[0]].boss, "captain_1", "boss")
+
+
+func test_corner_goes_quiet_when_nobody_is_left() -> void:
+	var ctx := _game(1, 0)
+	var city := _city(ctx)
+	for p: String in city.people:
+		if p == "lt_smoke" or city.people[p].works == "corner_dock_mill":
+			city.people[p].status = "jailed"
+	ctx.end_week()
+	check(city.people.keys().all(func(p): return city.people[p].runs != "corner_dock_mill" or p == "lt_smoke"), "nobody new")

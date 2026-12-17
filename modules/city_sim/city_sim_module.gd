@@ -6,7 +6,9 @@ extends GameModule
 ##
 ## State section "city_sim":
 ##   gang            {id, name, discipline}
-##   people          id -> {name, alias, rank, boss, runs, voice, smarts, home, car, phone, status}
+##   people          id -> {name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
+##                   runs: the place a lieutenant or stash runner is in charge of.
+##                   works: the corner a corner worker sells on.
 ##                   status: active, in_custody or jailed. Only active people make calls.
 ##   places          id -> {kind, name, watchable}
 ##   rank_value, bail_threshold  whether the gang bails a charged member
@@ -42,6 +44,7 @@ func new_game(ctx: GameContext) -> void:
 		var entry := person.duplicate()
 		entry.erase("id")
 		entry.runs = person.get("runs", "")
+		entry.works = person.get("works", "")
 		entry.phone = _new_phone(rng(ctx), used_phones)
 		entry.status = "active"
 		s.people[person.id] = entry
@@ -54,9 +57,49 @@ func new_game(ctx: GameContext) -> void:
 
 func _on_city_acts(ctx: GameContext) -> void:
 	var s := state(ctx)
+	_fill_empty_corners(ctx, s)
 	var calls := CallGenerator.generate_week(s, _topics, ctx.state.week, rng(ctx))
 	s.calls.append_array(calls)
 	ctx.bus.publish(&"city_calls_made", {"week": ctx.state.week, "calls": calls})
+
+
+## A corner whose lieutenant is jailed gets a new one: the smartest active
+## worker on that corner is promoted. With nobody left, the corner goes quiet.
+## The gang is a finite list; nobody new is recruited yet.
+func _fill_empty_corners(ctx: GameContext, s: Dictionary) -> void:
+	var place_ids: Array = s.places.keys()
+	place_ids.sort()
+	for place_id: String in place_ids:
+		if s.places[place_id].kind != "corner":
+			continue
+		var old_lt := ""
+		var has_active := false
+		for p: String in s.people:
+			if s.people[p].runs == place_id:
+				old_lt = p
+				has_active = has_active or s.people[p].status == "active"
+		if has_active or old_lt == "" or s.people[old_lt].status != "jailed":
+			continue
+		var best := ""
+		var ids: Array = s.people.keys()
+		ids.sort()
+		for p: String in ids:
+			var w: Dictionary = s.people[p]
+			if w.works == place_id and w.status == "active" and (best == "" or w.smarts > s.people[best].smarts):
+				best = p
+		if best == "":
+			continue
+		var lt: Dictionary = s.people[old_lt]
+		var promoted: Dictionary = s.people[best]
+		promoted.rank = "lieutenant"
+		promoted.runs = place_id
+		promoted.works = ""
+		promoted.boss = lt.boss
+		lt.runs = ""
+		for p: String in s.people:
+			if s.people[p].boss == old_lt:
+				s.people[p].boss = best
+		ctx.bus.publish(&"member_promoted", {"person": best, "replaces": old_lt, "place": place_id})
 
 
 ## The gang bails a charged member it values; anyone else stays in jail.

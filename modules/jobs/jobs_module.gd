@@ -28,6 +28,8 @@ extends GameModule
 ##                 phone called or was called by in recent weeks, with counts.
 ##
 ## Each officer can take several actions a week, paid in action points.
+## Jobs with a money_cost publish money_spent when they succeed; the budget
+## module, if on, records it, and JobCommands.plan checks there is money.
 ##
 ## State section "jobs":
 ##   last_results  [{officer, job, target, success, summary}] from the last resolve
@@ -76,6 +78,9 @@ func _resolve(ctx: GameContext) -> void:
 		else:
 			result.success = true
 			result.summary = call("_do_" + w.job.id, ctx, w, buys)
+			var money := int(w.job.get("money_cost", 0))
+			if money > 0 and not result.summary.begins_with("Nobody"):
+				ctx.bus.publish(&"money_spent", {"amount": money, "reason": w.job.name})
 		results.append(result)
 	state(ctx).last_results = results
 	ctx.bus.publish(&"jobs_resolved", {"week": ctx.state.week, "results": results})
@@ -208,8 +213,9 @@ func _contacts(city: Dictionary, phone: String, week: int) -> Dictionary:
 	return contacts
 
 
-## Who is around a place this week: whoever runs it, the dealer if a buy was
-## made there, and people whose calls last week named the place.
+## Who is around a place this week: the dealer if a buy was made there,
+## whoever runs it, its corner workers, and people whose calls last week
+## named the place.
 func _people_seen_at(ctx: GameContext, city: Dictionary, place_id: String, dealer: String) -> Array:
 	var seen := []
 	if dealer != "":
@@ -217,6 +223,11 @@ func _people_seen_at(ctx: GameContext, city: Dictionary, place_id: String, deale
 	var runner := _runner_of(city, place_id)
 	if runner != "" and not runner in seen:
 		seen.append(runner)
+	var ids: Array = city.people.keys()
+	ids.sort()
+	for p: String in ids:
+		if city.people[p].works == place_id and city.people[p].status == "active" and not p in seen:
+			seen.append(p)
 	for c: Dictionary in CityQueries.calls_in_week(city, ctx.state.week - 1):
 		if place_id in c.mentions:
 			for p: String in [c.from, c.to]:

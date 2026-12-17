@@ -59,10 +59,11 @@ skipped with a warning.
 
 | Module | What it does |
 | --- | --- |
-| `city_sim` | The target gang (ranks, people, corners, stash houses, phones) from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json` |
+| `city_sim` | The target gang (ranks, people, corner workers, corners, stash houses, phones; a jailed lieutenant is replaced by a worker from their corner) from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json` |
 | `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. Action points per week = 5 + experience, changed by traits (`content/staff/traits.json`) |
 | `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
 | `jobs` | Prices actions in AP and resolves hand-to-hands, photos, stop and ID, arrests (then charge or release), asking narcotics, record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
+| `budget` | The unit's money (`content/budget/budget.json`): weekly funds, and spending recorded from `money_spent` events. Off means nothing costs money |
 | `debug_log` | Example module that prints each phase. Off by default |
 
 ## Running
