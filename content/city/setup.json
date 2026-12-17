@@ -1,4 +1,5 @@
 {
-	"_note": "Which gang the city sim loads as the player's target.",
-	"target_gang": "harbour_boys"
+	"_note": "Which gangs the city sim loads. target_gang is the player's case; other_gangs share the city with it.",
+	"target_gang": "harbour_boys",
+	"other_gangs": ["kiln_street_crew"]
 }

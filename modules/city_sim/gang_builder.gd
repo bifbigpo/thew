@@ -7,14 +7,17 @@ extends RefCounted
 ## corner_boss, money_taker (takes money and signals), runner (fetches caps
 ## from the street stash), lookout (runs off with cash or drugs if cops come).
 ##
-## Ids follow the chain of command, so tests and tools can find people:
+## Ids follow the chain of command, so tests and tools can find people
+## (a rival gang's ids carry its id_prefix, such as ksc_lt_1_1):
 ##   captain_1, lt_1_2, corner_1_2_1 (place), cb_1_2_1, mt_1_2_1, rn_1_2_1,
 ##   lo_1_2_1_1, stash_house_1 (place), stash_1, enforcer_3.
 
 ## Returns {people, places, starting_intel}. People have every field the
-## sim uses; status is left for the caller.
-static func build(gang: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
-	var b := _Builder.new(gang.pools, rng)
+## sim uses; status is left for the caller. A gang's id_prefix goes in front
+## of every id. used is shared between gangs so names and corner names
+## don't repeat across the city.
+static func build(gang: Dictionary, rng: RandomNumberGenerator, used: Dictionary = {}) -> Dictionary:
+	var b := _Builder.new(gang.pools, rng, used)
 	var st: Dictionary = gang.structure
 
 	b.person("leader", "leader", "", rng.randf_range(0.7, 0.9), true)
@@ -58,10 +61,24 @@ static func build(gang: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 		lts.append("lt_1_1")
 		for k in int(intel.get("corners_of_that_lieutenant", 0)):
 			corners.append("corner_1_1_%d" % (k + 1))
+	var prefix: String = gang.get("id_prefix", "")
+	var people := {}
+	for pid: String in b.people:
+		var p: Dictionary = b.people[pid]
+		p.gang = gang.id
+		for key in ["boss", "runs", "works"]:
+			if p[key] != "":
+				p[key] = prefix + p[key]
+		people[prefix + pid] = p
+	var places := {}
+	for place_id: String in b.places:
+		b.places[place_id].gang = gang.id
+		places[prefix + place_id] = b.places[place_id]
 	return {
-		"people": b.people,
-		"places": b.places,
-		"starting_intel": {"gang_name": intel.get("gang_name", false), "places": corners, "people": lts},
+		"people": people,
+		"places": places,
+		"starting_intel": {"gang_name": intel.get("gang_name", false),
+			"places": corners.map(func(c): return prefix + c), "people": lts.map(func(l): return prefix + l)},
 	}
 
 
@@ -71,13 +88,18 @@ class _Builder:
 	var _pools: Dictionary
 	var _rng: RandomNumberGenerator
 	var _aliases: Array
-	var _names_used: Dictionary = {}
-	var _corner_names_used: Dictionary = {}
+	var _names_used: Dictionary
+	var _corner_names_used: Dictionary
 
-	func _init(pools: Dictionary, rng: RandomNumberGenerator) -> void:
+	func _init(pools: Dictionary, rng: RandomNumberGenerator, used: Dictionary) -> void:
 		_pools = pools
 		_rng = rng
 		_aliases = pools.alias.duplicate()
+		if not used.has("names"):
+			used.names = {}
+			used.corners = {}
+		_names_used = used.names
+		_corner_names_used = used.corners
 
 	func person(id: String, rank: String, boss: String, smarts: float, may_drive: bool) -> Dictionary:
 		var name := ""

@@ -19,10 +19,11 @@ static func person_with_phone(city: Dictionary, phone: String) -> String:
 	return ""
 
 
-static func people_with_rank(city: Dictionary, rank: String) -> Array:
+## People with a role, in one gang if gang is given.
+static func people_with_rank(city: Dictionary, rank: String, gang: String = "") -> Array:
 	var out := []
 	for person_id: String in city.people:
-		if city.people[person_id].rank == rank:
+		if city.people[person_id].rank == rank and (gang == "" or city.people[person_id].gang == gang):
 			out.append(person_id)
 	out.sort()
 	return out

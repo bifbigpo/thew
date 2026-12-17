@@ -170,7 +170,7 @@ func _do_ask_narcotics(ctx: GameContext, _w: Dictionary, _buys: Dictionary) -> S
 	if float(city.gang.discipline) > float(JobRules.data().narcotics_max_discipline):
 		return "Narcotics has nothing on this crew."
 	var source := "narcotics"
-	var lieutenants := CityQueries.people_with_rank(city, "lieutenant").filter(func(p): return city.people[p].status == "active")
+	var lieutenants := CityQueries.people_with_rank(city, "lieutenant", city.gang.id).filter(func(p): return city.people[p].status == "active")
 	for p: String in lieutenants:
 		if KnowledgeQueries.knows(knowledge, p, "street_name") and not KnowledgeQueries.knows(knowledge, p, "name"):
 			ctx.bus.publish(&"fact_learned", {"person": p, "class": "name", "value": city.people[p].name, "source": source})

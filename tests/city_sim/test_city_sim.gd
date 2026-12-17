@@ -21,7 +21,7 @@ func test_gang_has_every_role() -> void:
 
 func test_structure_matches_the_gang_file() -> void:
 	var city := _city(_game(1, 0))
-	var enforcers := CityQueries.people_with_rank(city, "enforcer").size()
+	var enforcers := CityQueries.people_with_rank(city, "enforcer", city.gang.id).size()
 	check(enforcers >= 3 and enforcers <= 5, "%d enforcers" % enforcers)
 	for cap in CityQueries.people_with_rank(city, "captain"):
 		var lts: Array = city.people.keys().filter(func(p): return city.people[p].boss == cap and city.people[p].rank == "lieutenant")
@@ -171,3 +171,35 @@ func test_corner_goes_quiet_when_nobody_is_left() -> void:
 	ctx.end_week()
 	for p in CityQueries.on_corner(city, "corner_1_1_1", "corner_boss"):
 		check_eq(city.people[p].status, "jailed", "nobody new")
+
+
+
+func test_rival_gang_shares_the_city() -> void:
+	var city := _city(_game(1, 0))
+	check_eq(city.gangs.size(), 2, "gangs")
+	check(city.gangs.has("kiln_street_crew"), "rival loaded")
+	var rivals: Array = city.people.keys().filter(func(p): return city.people[p].gang == "kiln_street_crew")
+	check(rivals.size() > 20, "%d rival members" % rivals.size())
+	for p: String in rivals:
+		check(p.begins_with("ksc_"), "%s has the rival prefix" % p)
+		var boss: String = city.people[p].boss
+		check(boss == "" or city.people[boss].gang == "kiln_street_crew", "%s's boss is in their gang" % p)
+	check_eq(CityQueries.people_with_rank(city, "leader").size(), 2, "two leaders")
+	for p in city.starting_intel.people:
+		check_eq(city.people[p].gang, city.gang.id, "starting intel is about the target gang")
+
+
+func test_calls_stay_within_a_gang_and_rival_talk_names_rivals() -> void:
+	var city := _city(_game(6, 10))
+	var rival_mentions := 0
+	for c: Dictionary in city.calls:
+		var gang: String = city.people[c.from].gang
+		check_eq(city.people[c.to].gang, gang, "%s crosses gangs" % c.id)
+		for m: String in c.mentions:
+			var other: String = city.people[m].gang if city.people.has(m) else city.places[m].gang
+			if c.topic == "other_gangs":
+				check(other != gang, "%s: other_gangs names own gang" % c.id)
+				rival_mentions += 1
+			else:
+				check_eq(other, gang, "%s mentions another gang" % c.id)
+	check(rival_mentions > 0, "no rival mentions in 10 weeks")

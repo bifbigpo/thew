@@ -1,18 +1,19 @@
 extends GameModule
-## The city simulation. Holds the truth about the target gang (people, ranks,
-## places, phones) and generates the gang's phone calls each week.
+## The city simulation. Holds the truth about the gangs (people, roles,
+## places, phones) and generates their phone calls each week. One gang is the
+## player's target; the others share the city with it.
 ## The player never sees this state directly: other modules (jobs, wiretap)
 ## turn it into what the player learns.
 ##
 ## State section "city_sim":
-##   gang            {id, name, discipline}
-##   people          id -> {name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
+##   gang            the target gang: {id, name, discipline}
+##   gangs           every gang: id -> {name, discipline, rank_value, bail_threshold}
+##   people          id -> {gang, name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
 ##                   rank is the person's role (see GangBuilder).
 ##                   runs: the place a corner boss or stash runner is in charge of.
 ##                   works: the corner a money taker, runner or lookout works.
 ##                   status: active, in_custody or jailed. Only active people make calls.
-##   places          id -> {kind, name, watchable}
-##   rank_value, bail_threshold  whether the gang bails a charged member
+##   places          id -> {gang, kind, name, watchable}
 ##   starting_intel  {gang_name, places, people}: what narcotics hands over at the start
 ##   calls           every call so far (see CallGenerator)
 
@@ -33,23 +34,28 @@ func register(ctx: GameContext) -> void:
 
 func new_game(ctx: GameContext) -> void:
 	var setup: Dictionary = Content.load_json(SETUP_PATH)
-	var gang: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, setup.target_gang])
 	var s := state(ctx)
-	s.gang = {"id": gang.id, "name": gang.name, "discipline": gang.discipline}
-	var built := GangBuilder.build(gang, rng(ctx))
-	s.places = built.places
+	s.gangs = {}
 	s.people = {}
+	s.places = {}
+	var used := {}
 	var used_phones := {}
-	var ids: Array = built.people.keys()
-	ids.sort()
-	for person_id: String in ids:
-		var entry: Dictionary = built.people[person_id]
-		entry.phone = _new_phone(rng(ctx), used_phones)
-		entry.status = "active"
-		s.people[person_id] = entry
-	s.rank_value = gang.get("rank_value", {}).duplicate()
-	s.bail_threshold = gang.get("bail_threshold", 0)
-	s.starting_intel = built.starting_intel
+	for gang_id: String in [setup.target_gang] + Array(setup.get("other_gangs", [])):
+		var gang: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id])
+		s.gangs[gang.id] = {"name": gang.name, "discipline": gang.discipline,
+			"rank_value": gang.get("rank_value", {}).duplicate(), "bail_threshold": gang.get("bail_threshold", 0)}
+		var built := GangBuilder.build(gang, rng(ctx), used)
+		s.places.merge(built.places)
+		var ids: Array = built.people.keys()
+		ids.sort()
+		for person_id: String in ids:
+			var entry: Dictionary = built.people[person_id]
+			entry.phone = _new_phone(rng(ctx), used_phones)
+			entry.status = "active"
+			s.people[person_id] = entry
+		if gang_id == setup.target_gang:
+			s.gang = {"id": gang.id, "name": gang.name, "discipline": gang.discipline}
+			s.starting_intel = built.starting_intel
 	s.calls = []
 	s.next_call = 1
 
@@ -127,8 +133,9 @@ func _smartest(s: Dictionary, ids: Array, fits: Callable) -> String:
 ## The gang bails a charged member it values; anyone else stays in jail.
 func _on_charged(ctx: GameContext, person_id: String) -> void:
 	var s := state(ctx)
-	var value: float = s.rank_value.get(s.people[person_id].rank, 0)
-	if value >= s.bail_threshold:
+	var gang: Dictionary = s.gangs[s.people[person_id].gang]
+	var value: float = gang.rank_value.get(s.people[person_id].rank, 0)
+	if value >= gang.bail_threshold:
 		_set_status(ctx, person_id, "active")
 		ctx.bus.publish(&"suspect_bailed", {"person": person_id})
 	else:
