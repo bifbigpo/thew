@@ -19,3 +19,25 @@ static func plan(ctx: GameContext, officer_id: String, job_id: String, target: S
 		return "Not enough action points: needs %d, %d left." % [price, JobRules.ap_left(ctx, officer_id)]
 	StaffCommands.add_action(ctx, officer_id, job_id, target)
 	return ""
+
+
+## Charges someone in custody. The gang then bails them or they stay in jail.
+static func charge(ctx: GameContext, person_id: String) -> String:
+	var jobs: Dictionary = ctx.state.section(&"jobs")
+	if not jobs.custody.has(person_id):
+		return "Not in custody."
+	jobs.custody.erase(person_id)
+	ctx.bus.publish(&"evidence_found", {"kind": "charged", "person": person_id,
+		"detail": "Charged", "source": "custody"})
+	ctx.bus.publish(&"suspect_charged", {"person": person_id})
+	return ""
+
+
+## Lets someone in custody go without charge.
+static func release(ctx: GameContext, person_id: String) -> String:
+	var jobs: Dictionary = ctx.state.section(&"jobs")
+	if not jobs.custody.has(person_id):
+		return "Not in custody."
+	jobs.custody.erase(person_id)
+	ctx.bus.publish(&"suspect_released", {"person": person_id})
+	return ""

@@ -26,9 +26,18 @@ static func display_name(knowledge: Dictionary, person_id: String) -> String:
 	return knowledge.people[person_id].label if knowledge.people.has(person_id) else "?"
 
 
-## Evidence of a crime on the person: what a subpoena or warrant needs.
+## Evidence kinds that show the person committed a crime.
+const CRIME_EVIDENCE: Array[String] = ["photographed_buy"]
+
+
+## Evidence of a crime on the person: what an arrest or subpoena needs.
 static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
-	return knowledge.people.has(person_id) and not knowledge.people[person_id].evidence.is_empty()
+	if not knowledge.people.has(person_id):
+		return false
+	for e: Dictionary in knowledge.people[person_id].evidence:
+		if e.kind in CRIME_EVIDENCE:
+			return true
+	return false
 
 
 ## The known person whose phone this is, or "".

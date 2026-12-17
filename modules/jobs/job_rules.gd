@@ -37,6 +37,11 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 			if not knowledge.people.has(target):
 				return "The unit doesn't know that person."
 	match job_id:
+		"arrest":
+			if not KnowledgeQueries.has_probable_cause(knowledge, target):
+				return "An arrest needs probable cause: evidence of a crime."
+			if ctx.state.section(&"jobs").custody.has(target):
+				return "Already in custody."
 		"pull_records":
 			if not KnowledgeQueries.knows(knowledge, target, "name"):
 				return "Records need a legal name."

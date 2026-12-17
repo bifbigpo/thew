@@ -3,6 +3,9 @@
 	"id": "harbour_boys",
 	"name": "Harbour Boys",
 	"discipline": 0.4,
+	"_bail_note": "How much the gang values each rank. A charged member is bailed if the value is at least bail_threshold, otherwise they stay in jail. Placeholder.",
+	"rank_value": {"leader": 10, "consigliere": 9, "enforcer": 6, "captain": 7, "lieutenant": 4, "stash_runner": 3},
+	"bail_threshold": 5,
 	"places": [
 		{"id": "corner_dock_mill", "kind": "corner", "name": "Dock Street and Mill Lane", "watchable": true},
 		{"id": "corner_ferry", "kind": "corner", "name": "Ferry Road", "watchable": true},

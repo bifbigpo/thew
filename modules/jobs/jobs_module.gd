@@ -8,9 +8,19 @@ extends GameModule
 ## Jobs (content/jobs/jobs.json):
 ##   hand_to_hand  at a corner, Street skill. Shows criminal activity there
 ##                 (probable cause). Photographed the same week, it is
-##                 evidence against the dealer.
+##                 evidence against the dealer. Sometimes gets the dealer's
+##                 phone number.
 ##   photos        at a place. Photographs the people seen there, which
 ##                 identifies them.
+##   stop_and_id   at a corner. Stops someone seen there and gets their legal name.
+##   arrest        on a known person with probable cause. Gets their name, and
+##                 their phone is seized: its number and recent contacts.
+##                 They are held until the player charges or releases them
+##                 (JobCommands.charge / release); anyone still held at the end
+##                 of the following week is released.
+##   ask_narcotics asks narcotics what they know: a lieutenant's legal name,
+##                 or a new street name and corner. Disciplined gangs leave
+##                 them nothing.
 ##   pull_records  on a person whose legal name is known. Finds the next
 ##                 missing record: home, then car, then property.
 ##   phone_records on a person with a known phone number and probable cause
@@ -21,16 +31,25 @@ extends GameModule
 ##
 ## State section "jobs":
 ##   last_results  [{officer, job, target, success, summary}] from the last resolve
+##   custody       person id -> {week}: people arrested and not yet charged or released
 
 const RECORD_ORDER: Array[String] = ["home", "car", "property"]
 
 
 func register(ctx: GameContext) -> void:
 	ctx.turns.add_handler(TurnRunner.RESOLVE_JOBS, id, _resolve)
+	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _release_overdue)
 
 
 func new_game(ctx: GameContext) -> void:
 	state(ctx).last_results = []
+	state(ctx).custody = {}
+
+
+func _release_overdue(ctx: GameContext) -> void:
+	for person_id: String in state(ctx).custody.keys():
+		if state(ctx).custody[person_id].week < ctx.state.week:
+			JobCommands.release(ctx, person_id)
 
 
 func _resolve(ctx: GameContext) -> void:
@@ -65,11 +84,16 @@ func _resolve(ctx: GameContext) -> void:
 func _do_hand_to_hand(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var dealer := _runner_of(city, w.target)
+	if dealer == "":
+		return "Nobody is selling at %s right now." % city.places[w.target].name
 	var source := "hand-to-hand, %s" % _officer_name(ctx, w.officer)
 	ctx.bus.publish(&"evidence_found", {"kind": "buy", "place": w.target,
 		"detail": "Bought product on the corner", "source": source})
-	if dealer != "":
-		buys[w.target] = dealer
+	buys[w.target] = dealer
+	if rng(ctx).randf() < float(JobRules.data().phone_from_buy_chance):
+		ctx.bus.publish(&"fact_learned", {"person": dealer, "class": "phone",
+			"value": city.people[dealer].phone, "source": source})
+		return "Made a buy at %s and got the dealer's number." % city.places[w.target].name
 	return "Made a buy at %s." % city.places[w.target].name
 
 
@@ -89,6 +113,61 @@ func _do_photos(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 	if seen.is_empty():
 		return "Nobody worth photographing at %s." % place_name
 	return "Photographed %d %s at %s." % [seen.size(), "person" if seen.size() == 1 else "people", place_name]
+
+
+func _do_stop_and_id(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	var place_name: String = city.places[w.target].name
+	var seen := _people_seen_at(ctx, city, w.target, buys.get(w.target, ""))
+	var unnamed := seen.filter(func(p): return not KnowledgeQueries.knows(knowledge, p, "name"))
+	if unnamed.is_empty():
+		return "Stopped people at %s; nobody new." % place_name
+	# Prefer someone the unit already has on the board.
+	var known := unnamed.filter(func(p): return knowledge.people.has(p))
+	var person: String = (known if not known.is_empty() else unnamed)[0]
+	ctx.bus.publish(&"fact_learned", {"person": person, "class": "name",
+		"value": city.people[person].name, "source": "stop and ID, %s" % _officer_name(ctx, w.officer)})
+	return "Stopped and ID'd %s at %s." % [city.people[person].name, place_name]
+
+
+func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var person: Dictionary = city.people[w.target]
+	if person.status != "active":
+		return "Couldn't find them on the street."
+	var source := "arrest, %s" % _officer_name(ctx, w.officer)
+	state(ctx).custody[w.target] = {"week": ctx.state.week}
+	ctx.bus.publish(&"person_arrested", {"person": w.target})
+	ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "name", "value": person.name, "source": source})
+	ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "phone", "value": person.phone, "source": "seized phone"})
+	ctx.bus.publish(&"numbers_learned", {"phone": person.phone,
+		"contacts": _contacts(city, person.phone, ctx.state.week), "source": "seized phone"})
+	ctx.bus.publish(&"evidence_found", {"kind": "arrest", "person": w.target,
+		"detail": "Arrested", "source": source})
+	return "Arrested %s and seized their phone. Charge or release?" % person.name
+
+
+func _do_ask_narcotics(ctx: GameContext, _w: Dictionary, _buys: Dictionary) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	if float(city.gang.discipline) > float(JobRules.data().narcotics_max_discipline):
+		return "Narcotics has nothing on this crew."
+	var source := "narcotics"
+	var lieutenants := CityQueries.people_with_rank(city, "lieutenant")
+	for p: String in lieutenants:
+		if KnowledgeQueries.knows(knowledge, p, "street_name") and not KnowledgeQueries.knows(knowledge, p, "name"):
+			ctx.bus.publish(&"fact_learned", {"person": p, "class": "name", "value": city.people[p].name, "source": source})
+			return "Narcotics knows %s as %s." % [city.people[p].alias, city.people[p].name]
+	for p: String in lieutenants:
+		if not knowledge.people.has(p):
+			ctx.bus.publish(&"fact_learned", {"person": p, "class": "street_name", "value": city.people[p].alias, "source": source})
+			var corner: String = city.people[p].runs
+			if corner != "":
+				ctx.bus.publish(&"evidence_found", {"kind": "tip", "place": corner,
+					"detail": "Narcotics says %s runs this corner" % city.people[p].alias, "source": source})
+			return "Narcotics says %s runs %s." % [city.people[p].alias, city.places[corner].name]
+	return "Narcotics has nothing new."
 
 
 func _do_pull_records(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
@@ -112,15 +191,21 @@ func _do_phone_records(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> St
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var knowledge: Dictionary = ctx.state.section(&"knowledge")
 	var phone := KnowledgeQueries.fact(knowledge, w.target, "phone")
-	var since: int = ctx.state.week - int(JobRules.data().phone_records_weeks)
+	var contacts := _contacts(city, phone, ctx.state.week)
+	ctx.bus.publish(&"numbers_learned", {"phone": phone, "contacts": contacts,
+		"source": "subpoena, %s" % _officer_name(ctx, w.officer)})
+	return "Subpoena on %s's phone: %d numbers in contact." % [KnowledgeQueries.display_name(knowledge, w.target), contacts.size()]
+
+
+## Numbers a phone called or was called by in recent weeks, with counts.
+func _contacts(city: Dictionary, phone: String, week: int) -> Dictionary:
+	var since: int = week - int(JobRules.data().phone_records_weeks)
 	var contacts := {}
 	for c: Dictionary in CityQueries.calls_on_phone(city, phone):
 		if c.week >= since:
 			var other: String = c.to_phone if c.from_phone == phone else c.from_phone
 			contacts[other] = contacts.get(other, 0) + 1
-	ctx.bus.publish(&"numbers_learned", {"phone": phone, "contacts": contacts,
-		"source": "subpoena, %s" % _officer_name(ctx, w.officer)})
-	return "Subpoena on %s's phone: %d numbers in contact." % [KnowledgeQueries.display_name(knowledge, w.target), contacts.size()]
+	return contacts
 
 
 ## Who is around a place this week: whoever runs it, the dealer if a buy was

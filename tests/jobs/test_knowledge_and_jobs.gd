@@ -179,3 +179,99 @@ func test_intel_pipeline_can_change_or_drop_facts() -> void:
 	check(KnowledgeQueries.knows(_k(ctx), SMOKE, "name"), "name kept")
 	check(not KnowledgeQueries.knows(_k(ctx), SMOKE, "home"), "home dropped by filter")
 	_done()
+
+
+func _caught(ctx: GameContext, person: String) -> void:
+	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": person, "detail": "", "source": "test"})
+
+
+func test_stop_and_id_gets_a_legal_name() -> void:
+	var ctx := _game()
+	_plan(ctx, "ruiz", "stop_and_id", CORNER)
+	ctx.end_week()
+	check_eq(KnowledgeQueries.fact(_k(ctx), SMOKE, "name"), "Darnell Price", "smoke named")
+	_done()
+
+
+func test_ask_narcotics_names_a_known_lieutenant_then_finds_new_ones() -> void:
+	var ctx := _game()
+	_plan(ctx, "doherty", "ask_narcotics", "")
+	_plan(ctx, "doherty", "ask_narcotics", "")
+	ctx.end_week()
+	var k := _k(ctx)
+	check_eq(KnowledgeQueries.fact(k, SMOKE, "name"), "Darnell Price", "smoke named")
+	check_eq(k.people.size(), 2, "a second lieutenant learned")
+	check_eq(k.places.size(), 2, "their corner learned")
+	_done()
+
+
+func test_narcotics_has_nothing_on_a_disciplined_gang() -> void:
+	var ctx := _game()
+	ctx.state.section(&"city_sim").gang.discipline = 0.9
+	_plan(ctx, "doherty", "ask_narcotics", "")
+	ctx.end_week()
+	check_eq(_k(ctx).people.size(), 1, "nothing new")
+	_done()
+
+
+func test_arrest_needs_probable_cause_and_seizes_the_phone() -> void:
+	var ctx := _game()
+	ctx.end_week()
+	check(JobRules.check(ctx, "arrest", SMOKE).contains("probable cause"), "needs PC")
+	_caught(ctx, SMOKE)
+	_plan(ctx, "ruiz", "arrest", SMOKE)
+	ctx.end_week()
+	var k := _k(ctx)
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	check_eq(KnowledgeQueries.fact(k, SMOKE, "name"), "Darnell Price", "name")
+	check_eq(KnowledgeQueries.fact(k, SMOKE, "phone"), city.people[SMOKE].phone, "phone")
+	check(not k.numbers[city.people[SMOKE].phone].contacts.is_empty(), "contacts from seized phone")
+	check_eq(city.people[SMOKE].status, "in_custody", "held")
+	check(ctx.state.section(&"jobs").custody.has(SMOKE), "in custody list")
+	_done()
+
+
+func test_people_in_custody_make_no_calls() -> void:
+	var ctx := _game()
+	_caught(ctx, SMOKE)
+	_plan(ctx, "ruiz", "arrest", SMOKE)
+	ctx.end_week()
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var phone: String = city.people[SMOKE].phone
+	check_eq(CityQueries.calls_on_phone(city, phone).filter(func(c): return c.week == 1).size(), 0, "calls while held")
+	_done()
+
+
+func test_charged_lieutenant_stays_in_jail_and_valued_member_is_bailed() -> void:
+	var ctx := _game()
+	_caught(ctx, SMOKE)
+	_plan(ctx, "ruiz", "arrest", SMOKE)
+	ctx.end_week()
+	check_eq(JobCommands.charge(ctx, SMOKE), "", "charge")
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	check_eq(city.people[SMOKE].status, "jailed", "lieutenant not bailed")
+	ctx.bus.publish(&"person_arrested", {"person": "captain_1"})
+	ctx.state.section(&"jobs").custody["captain_1"] = {"week": ctx.state.week}
+	JobCommands.charge(ctx, "captain_1")
+	check_eq(city.people["captain_1"].status, "active", "captain bailed")
+	_done()
+
+
+func test_released_or_unhandled_suspects_go_back_to_the_street() -> void:
+	var ctx := _game()
+	_caught(ctx, SMOKE)
+	_plan(ctx, "ruiz", "arrest", SMOKE)
+	ctx.end_week()
+	ctx.end_week()  # no decision taken during the following week
+	check_eq(ctx.state.section(&"city_sim").people[SMOKE].status, "active", "released")
+	check(not ctx.state.section(&"jobs").custody.has(SMOKE), "custody cleared")
+	_done()
+
+
+func test_no_buy_when_the_corner_dealer_is_locked_up() -> void:
+	var ctx := _game()
+	ctx.bus.publish(&"person_arrested", {"person": SMOKE})
+	_plan(ctx, "ruiz", "hand_to_hand", CORNER)
+	ctx.end_week()
+	check_eq(_k(ctx).places[CORNER].evidence.size(), 0, "no buy evidence")
+	_done()

@@ -1,9 +1,13 @@
 extends SceneTree
 ## Plays a few weeks with fixed assignments and prints what the unit knows.
 ##   godot --headless --script res://tools/case_report.gd -- [weeks] [seed]
-## Each week: Ruiz does hand-to-hands and Baptiste takes photos at the
+## Each week: Ruiz arrests Smoke once there is probable cause (and the
+## arrest is charged), stops and IDs at the corner, then does hand-to-hands and Baptiste takes photos at the
 ## starting corner until their action points run out; Doherty pulls records
-## and subpoenas phones wherever the rules allow.
+## asks narcotics, and subpoenas phones and pulls records wherever allowed.
+
+const SMOKE_TARGET := "lt_smoke"
+
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -14,8 +18,13 @@ func _initialize() -> void:
 	var k: Dictionary = ctx.state.section(&"knowledge")
 	var corner: String = k.places.keys()[0]
 	for i in weeks:
+		for p: String in ctx.state.section(&"jobs").custody.keys():
+			print("  charging %s: %s" % [p, JobCommands.charge(ctx, p)])
+		JobCommands.plan(ctx, "ruiz", "arrest", SMOKE_TARGET if k.people.has(SMOKE_TARGET) else "")
+		JobCommands.plan(ctx, "ruiz", "stop_and_id", corner)
 		while JobCommands.plan(ctx, "ruiz", "hand_to_hand", corner) == "":
 			pass
+		JobCommands.plan(ctx, "doherty", "ask_narcotics", "")
 		while JobCommands.plan(ctx, "baptiste", "photos", corner) == "":
 			pass
 		for p: String in k.people:
