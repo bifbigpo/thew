@@ -203,3 +203,29 @@ func test_calls_stay_within_a_gang_and_rival_talk_names_rivals() -> void:
 			else:
 				check_eq(other, gang, "%s mentions another gang" % c.id)
 	check(rival_mentions > 0, "no rival mentions in 10 weeks")
+
+
+func test_gangs_earn_and_pay_weekly_costs() -> void:
+	var ctx := _game(1, 0)
+	var city := _city(ctx)
+	var start: int = city.gangs.harbour_boys.money
+	ctx.end_week()
+	var paid := {}
+	var total := 0
+	for e: Dictionary in city.spending:
+		if e.gang == "harbour_boys" and e.week == 1:
+			paid[e.kind] = true
+			total += e.amount
+	for kind in ["wages", "product", "cars"]:
+		check(paid.has(kind), "paid %s" % kind)
+	var corners: int = city.places.values().filter(func(p): return p.kind == "corner" and p.gang == "harbour_boys").size()
+	check_eq(city.gangs.harbour_boys.money, start + corners * int(city.gangs.harbour_boys.income_per_corner) - total, "money")
+
+
+func test_locked_up_members_cost_lawyers() -> void:
+	var ctx := _game(1, 0)
+	var city := _city(ctx)
+	city.people.lt_1_1.status = "jailed"
+	ctx.end_week()
+	var lawyers: Array = city.spending.filter(func(e): return e.gang == "harbour_boys" and e.kind == "lawyers")
+	check_eq(lawyers.size(), 1, "lawyer paid")

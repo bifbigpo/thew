@@ -104,3 +104,11 @@ func test_without_the_module_nobody_is_hit() -> void:
 	var ctx := _game(2, 12, ["city_sim", "knowledge"])
 	var city := _city(ctx)
 	check(city.people.keys().all(func(p): return city.people[p].status != "dead"), "nobody dead")
+
+
+func test_enforcers_never_exceed_the_structure_limit() -> void:
+	var ctx := _game(2, 30)
+	var city := _city(ctx)
+	for g: String in city.gangs:
+		var active: int = CityQueries.people_with_rank(city, "enforcer", g).filter(func(p): return city.people[p].status == "active").size()
+		check(active <= int(city.gangs[g].max_enforcers), "%s has %d enforcers" % [g, active])

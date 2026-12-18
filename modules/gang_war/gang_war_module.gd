@@ -11,14 +11,15 @@ extends GameModule
 ## - A corner with nobody left on it is taken over. The attacker staffs it
 ##   with a new crew if it can pay, under a lieutenant with room (up to 3
 ##   corners); otherwise the corner stays quiet.
-## - Each corner a gang holds earns it money every week. An aggressive leader
-##   with money hires extra enforcers, up to a limit that grows with aggression.
+## - An aggressive leader with money replaces lost enforcers, up to the
+##   gang's structure limit (no extra muscle for now). Income and weekly
+##   costs belong to city_sim.
 ## - A side that has lost give_up_corner_loss of its starting corners gives up
 ##   and the war ends. (To be made more detailed later.)
 ##
 ## The sim's truth lives in city_sim; this module asks it for changes with
-## events (person_killed, corner_taken, recruit_corner_crew, recruit_enforcer,
-## gang_money_changed) and publishes murder for the rest of the game.
+## events (person_killed, corner_taken, recruit_corner_crew, recruit_enforcer)
+## and publishes murder for the rest of the game.
 ##
 ## State section "gang_war":
 ##   wars    [{sides [a, b], active, start_corners {gang -> n}, targets {gang -> place}, loser, ended_week}]
@@ -50,11 +51,6 @@ func new_game(ctx: GameContext) -> void:
 
 
 func _on_city_acts(ctx: GameContext) -> void:
-	var city := _city(ctx)
-	for gang_id: String in city.gangs:
-		var income: int = city.gangs[gang_id].income_per_corner * _corners_held(city, gang_id).size()
-		if income > 0:
-			ctx.bus.publish(&"gang_money_changed", {"gang": gang_id, "amount": income})
 	for war: Dictionary in state(ctx).wars:
 		if not war.active:
 			continue
@@ -128,7 +124,7 @@ func _take_corner(ctx: GameContext, gang_id: String, place_id: String) -> void:
 func _hire_muscle(ctx: GameContext, gang_id: String) -> void:
 	var city := _city(ctx)
 	var gang: Dictionary = city.gangs[gang_id]
-	var limit: int = gang.max_enforcers + roundi(gang.aggression * 2.0)
+	var limit: int = gang.max_enforcers
 	var have := _active(city, CityQueries.people_with_rank(city, "enforcer", gang_id)).size()
 	if have < limit and gang.money >= gang.enforcer_cost and rng(ctx).randf() < gang.aggression:
 		ctx.bus.publish(&"recruit_enforcer", {"gang": gang_id})

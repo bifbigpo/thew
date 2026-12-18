@@ -9,7 +9,9 @@ extends GameModule
 ##   gang            the target gang: {id, name, discipline}
 ##   gangs           every gang: id -> {name, discipline, rank_value, bail_threshold,
 ##                   aggression, recklessness, money, income_per_corner,
-##                   recruit_cost, enforcer_cost, max_enforcers}
+##                   recruit_cost, enforcer_cost, max_enforcers, weekly_costs}
+##   spending        [{week, gang, kind, amount}]: every payment a gang makes.
+##                   Kept so spending can later leave evidence for the player.
 ##   people          id -> {gang, name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
 ##                   rank is the person's role (see GangBuilder).
 ##                   runs: the place a corner boss or stash runner is in charge of.
@@ -37,7 +39,6 @@ func register(ctx: GameContext) -> void:
 	# Changes other modules (such as gang_war) ask the sim to make.
 	ctx.bus.subscribe(&"person_killed", func(p: Dictionary): _set_status(ctx, p.person, "dead"))
 	ctx.bus.subscribe(&"corner_taken", func(p: Dictionary): _on_corner_taken(ctx, p))
-	ctx.bus.subscribe(&"gang_money_changed", func(p: Dictionary): state(ctx).gangs[p.gang].money += int(p.amount))
 	ctx.bus.subscribe(&"recruit_enforcer", func(p: Dictionary): _recruit(ctx, p.gang, "enforcer", _leader_of(ctx, p.gang), ""))
 	ctx.bus.subscribe(&"recruit_corner_crew", func(p: Dictionary): _recruit_crew(ctx, p.gang, p.place, p.lieutenant))
 
@@ -58,7 +59,8 @@ func new_game(ctx: GameContext) -> void:
 			"aggression": leader.get("aggression", 0.0), "recklessness": leader.get("recklessness", 0.0),
 			"money": int(gang.get("money", 0)), "income_per_corner": int(gang.get("income_per_corner", 0)),
 			"recruit_cost": int(gang.get("recruit_cost", 0)), "enforcer_cost": int(gang.get("enforcer_cost", 0)),
-			"max_enforcers": int(gang.structure.enforcers[1]), "prefix": gang.get("id_prefix", "")}
+			"max_enforcers": int(gang.structure.enforcers[1]), "prefix": gang.get("id_prefix", ""),
+			"weekly_costs": gang.get("weekly_costs", {}).duplicate(true)}
 		var built := GangBuilder.build(gang, rng(ctx), used)
 		s.places.merge(built.places)
 		var ids: Array = built.people.keys()
@@ -74,6 +76,7 @@ func new_game(ctx: GameContext) -> void:
 	s.calls = []
 	s.next_call = 1
 	s.next_recruit = 1
+	s.spending = []
 
 
 func _on_city_acts(ctx: GameContext) -> void:
@@ -81,6 +84,7 @@ func _on_city_acts(ctx: GameContext) -> void:
 	_fill_empty_corners(ctx, s)
 	var calls := CallGenerator.generate_week(s, _topics, ctx.state.week, rng(ctx))
 	s.calls.append_array(calls)
+	_run_economy(ctx, s)
 	ctx.bus.publish(&"city_calls_made", {"week": ctx.state.week, "calls": calls})
 
 
@@ -146,6 +150,53 @@ func _smartest(s: Dictionary, ids: Array, fits: Callable) -> String:
 	return best
 
 
+## Each gang earns from its working corners and pays its weekly costs.
+## Money can go below zero; debt has no effect yet.
+func _run_economy(ctx: GameContext, s: Dictionary) -> void:
+	for gang_id: String in s.gangs:
+		var gang: Dictionary = s.gangs[gang_id]
+		var costs: Dictionary = gang.weekly_costs
+		var corners := 0
+		for place_id: String in s.places:
+			var place: Dictionary = s.places[place_id]
+			if place.kind == "corner" and place.gang == gang_id and _corner_working(s, place_id):
+				corners += 1
+		gang.money += corners * gang.income_per_corner
+		var wages := 0
+		var lawyers := 0
+		var cars := 0
+		for p: String in s.people:
+			var person: Dictionary = s.people[p]
+			if person.gang != gang_id:
+				continue
+			if person.status == "active":
+				wages += int(costs.get("wages", {}).get(person.rank, 0))
+				if person.car != "":
+					cars += int(costs.get("car_upkeep", 0))
+			elif person.status in ["in_custody", "jailed"]:
+				lawyers += int(costs.get("lawyer_per_locked_up", 0))
+		_pay(ctx, s, gang_id, "wages", wages)
+		_pay(ctx, s, gang_id, "product", corners * int(costs.get("product_per_corner", 0)))
+		_pay(ctx, s, gang_id, "lawyers", lawyers)
+		_pay(ctx, s, gang_id, "cars", cars)
+
+
+func _pay(ctx: GameContext, s: Dictionary, gang_id: String, kind: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	s.gangs[gang_id].money -= amount
+	s.spending.append({"week": ctx.state.week, "gang": gang_id, "kind": kind, "amount": amount})
+
+
+## A corner earns while someone there can sell.
+func _corner_working(s: Dictionary, place_id: String) -> bool:
+	for p: String in s.people:
+		var person: Dictionary = s.people[p]
+		if person.status == "active" and (person.runs == place_id or person.works == place_id):
+			return true
+	return false
+
+
 ## A corner changes hands. Anyone still posted there (all locked up or dead)
 ## loses the post.
 func _on_corner_taken(ctx: GameContext, p: Dictionary) -> void:
@@ -178,7 +229,7 @@ func _recruit(ctx: GameContext, gang_id: String, role: String, boss: String, wor
 	var cost: int = gang.enforcer_cost if role == "enforcer" else gang.recruit_cost
 	if gang.money < cost:
 		return ""
-	gang.money -= cost
+	_pay(ctx, s, gang_id, "recruit " + role, cost)
 	var gang_file: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id])
 	var person := GangBuilder.recruit(gang_file, s.people, role, boss, rng(ctx))
 	person.works = works

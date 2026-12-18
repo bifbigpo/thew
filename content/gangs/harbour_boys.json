@@ -3,10 +3,17 @@
 	"id": "harbour_boys",
 	"name": "Harbour Boys",
 	"discipline": 0.4,
-	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and muscle hired), recklessness (extra hits). money is spent on recruits; corners earn income each week. Placeholder.",
+	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and lost enforcers replaced), recklessness (extra hits). money is spent on recruits and weekly costs; working corners earn income each week. Placeholder.",
 	"leader": {"aggression": 0.6, "recklessness": 0.4},
 	"money": 3000,
-	"income_per_corner": 150,
+	"income_per_corner": 250,
+	"_costs_note": "Weekly costs, paid at the end of each week. wages per active member by role; product per working corner; lawyers per member in custody or jail; car upkeep per active member with a car. Placeholder.",
+	"weekly_costs": {
+		"wages": {"leader": 0, "right_hand": 100, "enforcer": 50, "captain": 80, "lieutenant": 40, "stash_runner": 30, "corner_boss": 20, "money_taker": 10, "runner": 10, "lookout": 10},
+		"product_per_corner": 60,
+		"lawyer_per_locked_up": 50,
+		"car_upkeep": 30
+	},
 	"recruit_cost": 100,
 	"enforcer_cost": 300,
 	"structure": {

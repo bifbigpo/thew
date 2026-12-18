@@ -4,7 +4,20 @@ extends SceneTree
 ## Runs every test_* method in every tests/**/test_*.gd file and exits non-zero
 ## if any fail.
 
+## Counts script and engine errors, so a test that crashes part-way fails
+## instead of passing with no failed checks.
+class ErrorCounter:
+	extends Logger
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		count += 1
+
+
 func _initialize() -> void:
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
 	var passed := 0
 	var failed := 0
 	for path in _find_tests("res://tests"):
@@ -18,7 +31,10 @@ func _initialize() -> void:
 			if not name.begins_with("test_"):
 				continue
 			var test: TestCase = script.new()
+			var errors_before := errors.count
 			test.call(name)
+			if errors.count > errors_before:
+				test.failures.append("%d script or engine error(s), see above" % (errors.count - errors_before))
 			if test.failures.is_empty():
 				passed += 1
 			else:
