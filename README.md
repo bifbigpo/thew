@@ -101,11 +101,15 @@ side-on; click the cork board, the wire desk, the squad's desk, the files or
 the lieutenant's door to open that section. `OfficeHub.BACKGROUNDS` maps
 office level to background art, for upgrades later.
 
-The cork board (`office/sections/board_screen.gd`) pins everyone in the
-knowledge section: a photo once one is taken, real name and street name when
-known. Drag from one pin to another to tie red string, right-click a string
-to cut it, drag a card to move it. The `board` module keeps the strings and
-card positions (`BoardCommands`); the screen never reads the sim's truth.
+The cork board (`office/sections/board_screen.gd`) is an org chart laid out
+like a tournament bracket, from the leader down to the slingers on each
+corner (`modules/board/board_chart.gd`, sizes in `content/board/org_chart.json`).
+Known suspects start loose on the left: drag one into a slot to place them,
+out of the chart to take them off. Evidence, places and crimes start loose on
+the right: drag from a person's pin to one of them to tie it with string,
+right-click a string to cut it. Drag empty cork or use the wheel to look
+around. The `board` module keeps slots, card positions and strings
+(`BoardCommands`); placements are the player's guess and never checked.
 
 Portraits come from `PortraitGenerator.generate(seed, role, traits)`: a lit
 height-field face (sockets, cheekbones, nose, lips) with hair, clothes and

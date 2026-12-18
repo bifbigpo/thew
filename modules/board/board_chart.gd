@@ -1,0 +1,117 @@
+class_name BoardChart
+extends RefCounted
+## The org chart on the cork board: a bracket of slots from the leader at the
+## top down to the slingers on each corner, sized by content/board/org_chart.json.
+## Pure layout, in board-canvas pixels; no game state.
+##
+## A slot: {id, tier, parent, small, rect}
+##   tier    leader, command, captain, lieutenant, corner_boss or crew
+##   parent  the slot above it in the bracket ("" for the leader)
+##   small   crew slots are small photo tokens
+
+const PATH := "res://content/board/org_chart.json"
+
+const CARD := Vector2(64, 76)     # a person card, also a full-size slot
+const SMALL := Vector2(32, 38)    # a slinger token
+const COL_W := 72.0               # one corner column
+const POOL_W := 168.0             # loose suspects on the left
+const ITEM_POOL_W := 168.0        # evidence, places and crimes on the right
+const TOP := 22.0
+const TIER_STEP := 92.0
+const ITEM := Vector2(72, 44)
+
+static var _config: Dictionary = {}
+
+
+static func config() -> Dictionary:
+	if _config.is_empty():
+		_config = Content.load_json(PATH)
+	return _config
+
+
+static func tier_label(tier: String) -> String:
+	for t: Dictionary in config().tiers:
+		if t.id == tier:
+			return t.label
+	return tier.to_upper()
+
+
+static func tier_y(tier: String) -> float:
+	var i := 0
+	for t: Dictionary in config().tiers:
+		if t.id == tier:
+			return TOP + i * TIER_STEP
+		i += 1
+	return TOP
+
+
+static func chart_width() -> float:
+	var c := config()
+	return int(c.captains) * int(c.lieutenants_per_captain) * int(c.corners_per_lieutenant) * COL_W
+
+
+static func canvas_size() -> Vector2:
+	var crew_rows := ceili(int(config().crew_per_corner) / 2.0)
+	var bottom := tier_y("crew") + crew_rows * (SMALL.y + 4) + 16
+	return Vector2(POOL_W + chart_width() + ITEM_POOL_W + 24, bottom)
+
+
+static func chart_left() -> float:
+	return POOL_W + 8
+
+
+static func item_pool_left() -> float:
+	return chart_left() + chart_width() + 16
+
+
+## Every slot, top tier first.
+static func slots() -> Array[Dictionary]:
+	var c := config()
+	var out: Array[Dictionary] = []
+	var x0 := chart_left()
+	var mid := x0 + chart_width() / 2.0
+	out.append(_slot("leader", "leader", "", mid, false))
+	var command := ["right_hand"]
+	for e in int(c.enforcers):
+		command.append("enforcer_%d" % (e + 1))
+	for i in command.size():
+		var cx := mid + (i - (command.size() - 1) / 2.0) * COL_W
+		out.append(_slot(command[i], "command", "leader", cx, false))
+	var corners := int(c.corners_per_lieutenant)
+	var lts := int(c.lieutenants_per_captain)
+	var lt_w := corners * COL_W
+	for ci in int(c.captains):
+		var cap_id := "captain_%d" % (ci + 1)
+		var cap_left := x0 + ci * lts * lt_w
+		out.append(_slot(cap_id, "captain", "leader", cap_left + lts * lt_w / 2.0, false))
+		for li in lts:
+			var lt_id := "lt_%d_%d" % [ci + 1, li + 1]
+			var lt_left := cap_left + li * lt_w
+			out.append(_slot(lt_id, "lieutenant", cap_id, lt_left + lt_w / 2.0, false))
+			for k in corners:
+				var cb_id := "cb_%d_%d_%d" % [ci + 1, li + 1, k + 1]
+				var cx := lt_left + k * COL_W + COL_W / 2.0
+				out.append(_slot(cb_id, "corner_boss", lt_id, cx, false))
+				for m in int(c.crew_per_corner):
+					var s := _slot("crew_%d_%d_%d_%d" % [ci + 1, li + 1, k + 1, m + 1], "crew", cb_id, cx, true)
+					var col := m % 2
+					var row := m / 2
+					s.rect = Rect2(Vector2(cx - SMALL.x - 2 + col * (SMALL.x + 4), tier_y("crew") + row * (SMALL.y + 4)), SMALL)
+					out.append(s)
+	return out
+
+
+static func _slot(id: String, tier: String, parent: String, cx: float, small: bool) -> Dictionary:
+	var sz := SMALL if small else CARD
+	return {"id": id, "tier": tier, "parent": parent, "small": small,
+		"rect": Rect2(Vector2(roundf(cx - sz.x / 2.0), tier_y(tier)), sz)}
+
+
+## Bracket line from a parent slot down to a child: down, across, down.
+static func bracket(parent: Rect2, child: Rect2) -> PackedVector2Array:
+	var a := Vector2(roundf(parent.get_center().x), parent.end.y)
+	var b := Vector2(roundf(child.get_center().x), child.position.y)
+	var mid_y := roundf((a.y + b.y) / 2.0)
+	if child.size.y < CARD.y:  # crew hang straight off their boss
+		mid_y = a.y + 3
+	return PackedVector2Array([a, Vector2(a.x, mid_y), Vector2(b.x, mid_y), b])

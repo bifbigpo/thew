@@ -18,29 +18,35 @@ func _process(_d: float) -> bool:
 			root.get_texture().get_image().save_png("/tmp/shot_%s.png" % steps[f][1])
 	if frames == 33:
 		_demo_board()
+	if frames == 38:
+		var board: Control = office._sections[&"board"]
+		board.pan_to(Vector2(330, 0))
 	if frames == 41:
-		# drag a string from the first card's pin toward the right
+		root.get_texture().get_image().save_png("/tmp/shot_board_top.png")
 		var board: Control = office._sections[&"board"]
-		var cards: Dictionary = board.layout()
-		var first: Rect2 = cards[cards.keys()[0]]
-		_mouse(board, board.pin_point(first), true, true)
-		_mouse(board, Vector2(330, 200), false, false)
-	if frames == 43:
-		root.get_texture().get_image().save_png("/tmp/shot_board_drag.png")
+		board.pan_to(Vector2(0, 340))
+	if frames == 44:
+		root.get_texture().get_image().save_png("/tmp/shot_board_bottom.png")
 		var board: Control = office._sections[&"board"]
-		_mouse(board, Vector2(330, 200), true, false)
-	if frames == 45:
+		board.pan_to(Vector2(900, 0))
+	if frames == 47:
+		root.get_texture().get_image().save_png("/tmp/shot_board_evidence.png")
+		var board: Control = office._sections[&"board"]
+		board.pan_to(Vector2.ZERO)
+	if frames == 49:
+		root.get_texture().get_image().save_png("/tmp/shot_board_left.png")
+	if frames == 50:
 		# hover over the cork board in the hub
 		office.show_section(&"office")
-	if frames == 47:
+	if frames == 52:
 		var ev := InputEventMouseMotion.new(); ev.position = Vector2(60, 90); ev.global_position = ev.position
 		root.push_input(ev)
-	if frames == 52:
+	if frames == 57:
 		root.get_texture().get_image().save_png("/tmp/shot_hover.png")
-	if frames == 54:
+	if frames == 59:
 		office._on_end_week()
 		office.show_section(&"wire")
-	if frames == 60:
+	if frames == 65:
 		root.get_texture().get_image().save_png("/tmp/shot_wire2.png")
 		return true
 	return false
@@ -60,10 +66,28 @@ func _demo_board() -> void:
 			ctx.bus.publish(&"fact_learned", {"person": ids[i], "class": "photo", "value": "yes", "source": "demo"})
 		if i % 2 == 0:
 			ctx.bus.publish(&"fact_learned", {"person": ids[i], "class": "name", "value": p.name, "source": "demo"})
-	for pair in [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [5, 6], [3, 7]]:
-		if pair[1] < ids.size():
-			BoardCommands.add_link(ctx, ids[pair[0]], ids[pair[1]])
-	office._sections[&"board"].refresh()
+	var k: Dictionary = ctx.state.section(&"knowledge")
+	var place: String = k.places.keys()[0]
+	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": ids[4], "place": place,
+		"detail": "Photographed selling to an undercover officer", "source": "demo"})
+	ctx.bus.publish(&"evidence_found", {"kind": "buy", "place": place, "detail": "Bought product on the corner", "source": "demo"})
+	k["incidents"] = [{"kind": "murder", "place": place, "week": 1, "detail": "Man shot dead on the corner"}]
+	var slots := ["leader", "right_hand", "captain_1", "lt_1_1", "cb_1_1_1", "crew_1_1_1_1", "crew_1_1_1_2"]
+	for i in slots.size():
+		BoardCommands.place(ctx, slots[i], ids[i])
+	var board: Control = office._sections[&"board"]
+	for item: Dictionary in board.items(k):
+		if item.kind == "evidence" and item.title == "sale photo":
+			BoardCommands.add_link(ctx, ids[4], item.id)
+			BoardCommands.move(ctx, item.id, Vector2(14, 400))
+		if item.kind == "place":
+			BoardCommands.add_link(ctx, ids[4], item.id)
+			BoardCommands.add_link(ctx, ids[5], item.id)
+			BoardCommands.move(ctx, item.id, Vector2(14, 470))
+		if item.kind == "crime":
+			BoardCommands.add_link(ctx, ids[1], item.id)
+			BoardCommands.move(ctx, item.id, Vector2(470, 40))
+	board.refresh()
 
 
 func _mouse(target: Control, pos: Vector2, button: bool, pressed: bool) -> void:
