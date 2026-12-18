@@ -7,7 +7,7 @@ extends RefCounted
 ## swapped for the entry at the same index. Set VARIANT to "" for the base look.
 
 const PATH := "res://assets/palette/wiretap128.png"
-const VARIANT := "neon"
+const VARIANT := ""
 
 static var _colors: PackedColorArray = PackedColorArray()
 static var _labs: PackedVector3Array = PackedVector3Array()
