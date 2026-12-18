@@ -89,9 +89,8 @@ func _t(key: String, default: Variant) -> Variant:
 	return tr.get(key, default)
 
 
-## Lambert lighting of a height field, light from overhead (like the office
-## tubes). Returns [diffuse, side rim]; the rim is symmetric and faint.
-static func _shade(h: PackedFloat32Array, scale: float = 1.0, L := Vector3(0.0, -0.78, 0.62)) -> Array:
+## Lambert + rim lighting of a height field. Returns [diffuse, rim].
+static func _shade(h: PackedFloat32Array, scale: float = 1.0, L := Vector3(-0.65, -0.6, 0.48)) -> Array:
 	L = L.normalized()
 	var d := PackedFloat32Array(); d.resize(S * S)
 	var r := PackedFloat32Array(); r.resize(S * S)
@@ -108,7 +107,7 @@ static func _shade(h: PackedFloat32Array, scale: float = 1.0, L := Vector3(0.0, 
 			else: gy = (h[i + S] - h[i - S]) * 0.5
 			var n := Vector3(-gx * 6.0 * scale, -gy * 6.0 * scale, 1.0).normalized()
 			d[i] = clampf(n.dot(L), 0.0, 1.0)
-			r[i] = pow(absf(n.x), 3) * 0.08
+			r[i] = pow(clampf(n.x, 0.0, 1.0), 3) * 0.25
 	return [d, r]
 
 
@@ -256,7 +255,8 @@ func _hair_tex(mask: PackedByteArray, cxh: float, cyh: float, rr: float, curl: b
 		for x in S:
 			var i := y * S + x
 			var v: float = 0.06 + pow(sh[0][i], 1.2) + sh[1][i] * 0.35
-			v += 0.12 * exp(-pow((y - (cyh - rr * 0.45)) / 3.0, 2))
+			if (x - cxh) / rr < 0.2:
+				v += 0.12 * exp(-pow((y - (cyh - rr * 0.45)) / 3.0, 2))
 			val[i] = v
 	return _quantize(val, hair, 0.008, 0.25)
 
@@ -359,13 +359,13 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	var light := _field(func(x, y):
 		var i := int(y) * S + int(x)
 		var v := 0.08 + pow(clampf(sh[0][i], 0, 1), 1.35)
-		v -= _gauss(x, y, eL, eye_y - 0.5, 4.2, 2.6, 0.3) + _gauss(x, y, eR, eye_y - 0.5, 4.2, 2.6, 0.3)   # brow shades the eyes
+		v -= _gauss(x, y, eL, eye_y - 1, 4.2, 2.4, 0.22) + _gauss(x, y, eR, eye_y - 1, 4.2, 2.4, 0.28)
 		v -= _gauss(x, y, eL - 3.5, eye_y + 12, 2.6, 2.0, 0.07) + _gauss(x, y, eR + 3.5, eye_y + 12, 2.6, 2.0, 0.07)
-		v -= _gauss(x, y, fx - nose_w * 0.6 - 0.8, nose_y - 3, 1.2, 4, 0.08) + _gauss(x, y, fx + nose_w * 0.6 + 0.8, nose_y - 3, 1.2, 4, 0.08)
-		v -= pow(absf(x - cx) / rx, 3) * 0.1
-		v -= _gauss(x, y, fx, nose_y + 2.0, 3.0, 1.5, 0.45)   # nose shadow straight down
-		v -= _gauss(x, y, fx, mouth_y + 3.8, 3.6, 1.2, 0.26)
-		v -= clampf((y - (chin - 5)) / 4.0, 0, 1) * 0.36
+		v -= _gauss(x, y, fx + nose_w * 0.6 + 0.8, nose_y - 4, 1.3, 5, 0.2)
+		v -= pow(clampf((x - cx) / rx, 0, 1), 2) * 0.12
+		v -= _gauss(x, y, fx + 2.2, nose_y + 1.8, 3.2, 1.4, 0.42)
+		v -= _gauss(x, y, fx + 0.8, mouth_y + 3.6, 3.4, 1.1, 0.22)
+		v -= clampf((y - (chin - 4)) / 4.0, 0, 1) * 0.32
 		v += sh[1][i] * 0.6
 		return v)
 	for i in S * S:   # flatten: pull the light toward the middle so most of the face is one tone
@@ -420,7 +420,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	var neck := _mask(func(x, y): return absf(x - cx - yaw * 2) < neck_w and y > chin - 10 and y < 88)
 	var nl := _field(func(x, y):
 		if y <= chin: return 0.35
-		var v: float = 0.5 - pow(absf(x - cx) / neck_w, 2) * 0.15
+		var v: float = 0.55 - (x - cx) / neck_w * 0.25
 		if y > chin - 2: v -= clampf(1 - (y - chin) / 6.0, 0, 1) * 0.35
 		return v)
 	_paint(neck, _quantize(nl, skin_flat, 0.0, 0.0))
@@ -458,7 +458,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var m := PackedByteArray(); m.resize(S * S)
 		for i in S * S:
 			m[i] = 1 if v[i] and (body[i] or (neck[i] and i / S > chin + 4)) else 0
-		var sv := _field(func(x, y): return 0.5 - absf(x - cx) / 40.0 + clampf((sh_y - y) / 6.0, 0, 1) * 0.25 - clampf((y - sh_y) / 30.0, 0, 1) * 0.15)
+		var sv := _field(func(x, y): return 0.55 - (x - cx) / 30.0 + clampf((sh_y - y) / 6.0, 0, 1) * 0.2)
 		_paint(m, _quantize(sv, _flat(shirt, [1, 3, 5]), 0.0, 0.0))
 		for side in [-1, 1]:
 			var cm := _poly([[cx + side * 1, sh_y - 1], [cx + side * 8, sh_y - 7], [cx + side * 10, sh_y - 3], [cx + side * 4, sh_y + 4]])
@@ -471,7 +471,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 			var knot := _poly([[cx - 2.5 + off, sh_y - 2], [cx + 2.5 + off, sh_y - 2], [cx + 1.5 + off, sh_y + 2], [cx - 1.5 + off, sh_y + 2]])
 			var blade := _poly([[cx - 1.5 + off, sh_y + 2], [cx + 1.5 + off, sh_y + 2], [cx + 3.5 + off, S], [cx - 3.5 + off, S]])
 			for i in S * S: knot[i] = knot[i] | blade[i]
-			_paint(knot, _quantize(_field(func(x, _y): return 0.55 - absf(x - cx - off) / 8.0), _flat(tie, [1, 2, 3]), 0.0, 0.0))
+			_paint(knot, _quantize(_field(func(x, _y): return 0.55 - (x - cx - off) / 8.0), _flat(tie, [1, 2, 3]), 0.0, 0.0))
 			if loose:
 				_paint_c(_poly([[cx - 2, sh_y - 5], [cx + 1, sh_y - 5], [cx, sh_y - 1]]), skin[3])
 	elif outfit == "hoodie":
@@ -480,7 +480,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 			var w: float = neck_w + 9 - maxf(0, y - sh_y) * 0.3
 			if absf(x - cx) > w: return false
 			return not (absf(x - cx) < neck_w + 0.5) or y > sh_y + 1)
-		_paint(hood, _quantize(_field(func(x, _y): return 0.5 - absf(x - cx) / 40.0 + 0.15 * sin((x - cx) * 0.6)), cloth_flat, 0.0, 0.0))
+		_paint(hood, _quantize(_field(func(x, _y): return 0.45 - (x - cx) / 40.0 + 0.15 * sin((x - cx) * 0.6)), cloth_flat, 0.0, 0.0))
 		for s_ in [-4, 4]:
 			_paint_c(_mask(func(x, y): return absf(x - cx - s_) < 0.6 and y > sh_y + 4 and y < sh_y + 14 + absi(s_) % 3), cloth[cloth.size() - 1])
 	elif outfit == "tee":
@@ -493,12 +493,12 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		_paint_c(_mask(func(x, y): return body[int(y) * S + int(x)] and absf(absf(x - cx) - (prof[int(y)] - 4)) < 1.2 and y > sh_y), Vector3(225, 225, 232))
 		_paint_c(_mask(func(x, y): return absf(x - cx) < 0.6 and y > sh_y - 4), Vector3(170, 170, 180))
 		var collar := _mask(func(x, y): return absf(x - cx) < neck_w + 2 and y > sh_y - 7 and y < sh_y - 2 and not absf(x - cx) < 1)
-		_paint(collar, _quantize(_field(func(x, _y): return 0.55 - absf(x - cx) / 30.0), cloth_flat, 0.0, 0.0))
+		_paint(collar, _quantize(_field(func(x, _y): return 0.5 - (x - cx) / 20.0), cloth_flat, 0.0, 0.0))
 	if outfit == "jacket":
 		for side in [-1, 1]:
 			var lap := _poly([[cx + side * 3, sh_y + 3], [cx + side * 11, sh_y - 3], [cx + side * 20, S], [cx + side * 7, S]])
 			for i in S * S: lap[i] = lap[i] & body[i]
-			_paint(lap, _quantize(_field(func(_x, _y): return 0.4), cloth_flat, 0.0, 0.0))
+			_paint(lap, _quantize(_field(func(_x, _y): return 0.6 if side < 0 else 0.3), cloth_flat, 0.0, 0.0))
 	if chain:
 		var gold := _ramp("#d8a838", 5, 0.4, 1.4)
 		for k in 40:
@@ -515,7 +515,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var w: float = (left_w if side < 0 else right_w)[int(eye_y + 4)]
 		var ex: float = cx + side * (w + 0.5)
 		var em := _mask(func(x, y): return pow(absf((x - ex) / 2.6), 2) + pow((y - (eye_y + 5)) / 5.5, 2) < 1 and not face_mask[int(y) * S + int(x)])
-		var ev := _field(func(x, y): return 0.5 - clampf((y - eye_y) / 14.0, 0, 1) * 0.2 - _gauss(x, y, ex, eye_y + 5, 1, 2, 0.25))
+		var ev := _field(func(x, y): return 0.45 - side * 0.1 - _gauss(x, y, ex, eye_y + 5, 1, 2, 0.25))
 		_paint(em, _quantize(ev, skin_flat, 0.0, 0.0))
 		if earring and side < 0:
 			_put(ex, eye_y + 10, Vector3(255, 225, 130)); _put(ex, eye_y + 11, Vector3(190, 150, 60))
@@ -549,12 +549,12 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var mm := _mask(func(x, y):
 			var mt := clampf(absf(x - fx) / (mouth_w + 0.5), 0, 1)
 			return face_mask[int(y) * S + int(x)] and mt < 1 and y > mouth_y - 3 + mt * 1.2 and y < mouth_y - 0.3 + mt * 1.5)
-		_paint(mm, _quantize(_field(func(x, _y): return 0.4 - absf(x - fx) / 20.0 + N.randfn(0, 0.06)), hair, 0.02, 0.5))
+		_paint(mm, _quantize(_field(func(x, _y): return 0.4 - (x - fx) / 14.0 + N.randfn(0, 0.06)), hair, 0.02, 0.5))
 		if facial == "goatee":
 			var gm := _mask(func(x, y):
 				var gw := 3.2 - clampf((y - mouth_y - 2.5) / 12.0, 0, 1) * 1.2
 				return (face_mask[int(y) * S + int(x)] and absf(x - fx) < gw and y > mouth_y + 2.5) or (absf(x - fx) < 2 and y >= chin and y < chin + 1.5))
-			_paint(gm, _quantize(_field(func(x, _y): return 0.35 - absf(x - fx) / 16.0 + N.randfn(0, 0.06)), hair, 0.02, 0.5))
+			_paint(gm, _quantize(_field(func(x, _y): return 0.35 - (x - fx) / 12.0 + N.randfn(0, 0.06)), hair, 0.02, 0.5))
 
 	# ---------------- nose details
 	var nx_ := fx + yaw * 2.5
@@ -569,12 +569,12 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		_mul(x, ny_ + 1, 0.82)
 	for y in range(int(eye_y + 2), ny_ - 1):
 		var tt := (y - eye_y) / (nose_y - eye_y)
-		var i := _px(roundi(nx_), y)
-		if i >= 0 and tt > 0.3: img[i] = img[i] * 0.8 + skin[skin.size() - 2] * 0.2
-		_mul(roundi(nx_ - 1.4 - tt * nose_w * 0.3), y, 0.9)
-		_mul(roundi(nx_ + 1.4 + tt * nose_w * 0.3), y, 0.9)
-	_put(roundi(nx_), ny_ - 3, skin[skin.size() - 1])
-	_put(roundi(nx_), ny_ - 2, skin[skin.size() - 2])
+		var i := _px(roundi(nx_ - 0.8 - tt * 0.6), y)
+		if i >= 0: img[i] = img[i] * 0.8 + skin[skin.size() - 2] * 0.2
+		_mul(roundi(nx_ + 1.2 + tt * nose_w * 0.35), y, 0.82)
+	_put(roundi(nx_ - 0.6), ny_ - 2, skin[skin.size() - 1])
+	_put(roundi(nx_ - 0.6), ny_ - 1, skin[skin.size() - 2])
+	_put(roundi(nx_ + 0.4), ny_ - 1, skin[skin.size() - 2])
 
 	# ---------------- eyes
 	var pool: Array = (DARK_EYES + DARK_EYES + DARK_EYES + LIGHT_EYES) if light_skin \
@@ -595,6 +595,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 				if pow((x + 0.5 - ex) / ew, 2) + pow((y + 0.5 - eye_y) / eh, 2) >= 1: continue
 				var wsh := clampf((y + 0.5 - (eye_y - eh)) / (2 * eh), 0, 1)
 				img[i] = white * (0.62 + 0.3 * wsh) + img[i] * 0.08
+				if x + 0.5 > ex + ew * 0.55: img[i] = img[i] * 0.85
 				if pow((x + 0.5 - ix) / 1.7, 2) + pow((y + 0.5 - eye_y - 0.2) / 2.0, 2) < 1:
 					img[i] = iris[1]
 					if y + 0.5 > eye_y + 0.3: img[i] = iris[2]
@@ -645,16 +646,16 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var bow := 0.5 * exp(-pow((absf(t) - 0.28) / 0.16, 2)) - 0.35 * exp(-pow(t / 0.12, 2))
 		var utop := yl - up_h * taper - bow * taper
 		for y in range(floori(utop), roundi(yl)):
-			_put(x, y, lipR[0] if absf(t) > 0.7 else lipR[1])   # upper lip faces down: in shade
+			_put(x, y, lipR[1 if t < 0.35 else 0])
 		if taper > 0.2:
 			var i := _px(x, floori(utop) - 1)
 			if i >= 0: img[i] = img[i] * 0.9 + Vector3.ONE * 12
 		var lbot := yl + lo_h * taper
 		for y in range(roundi(yl) + 1, ceili(lbot) + 1):
-			var k := 3 if absf(t) < 0.6 else 2
+			var k := 3 if t < 0.3 else 2
 			if y == roundi(yl) + 1: k -= 1
 			_put(x, y, lipR[clampi(k, 0, 4)])
-		if absf(t) < 0.3 and lo_h * taper > 1.6:
+		if t > -0.55 and t < 0.05 and lo_h * taper > 1.6:
 			_put(x, roundi(yl) + 2, lipR[4])
 		if taper > 0.1: _mul(x, ceili(lbot) + 1, 0.8)
 		if absf(t) < 1.0: _put(x, roundi(yl), lipR[0] * 0.6)
@@ -729,7 +730,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var extra := 3.2 if beanie else 2.5
 		var bottom := hairline + 1 if beanie else hairline
 		var m := _mask(func(x, y): return absf(x - cx) <= _dome(y, extra, lift) and y >= top - lift and y <= bottom)
-		var hsh := _shade(_field(func(x, y): return sqrt(clampf(1 - pow((x - cx) / (rx + 3), 2) - pow((y - (top + 6)) / 14.0, 2), 0.01, 1)) * 2.5))
+		var hsh := _shade(_field(func(x, _y): return sqrt(clampf(1 - pow((x - cx) / (rx + 3), 2), 0.01, 1)) * 2.5))
 		var hv := _field(func(x, y):
 			var v: float = 0.25 + hsh[0][int(y) * S + int(x)] * 0.8
 			if beanie and y > hairline - 4: v += 0.08 * sin(x * 1.6)
@@ -740,7 +741,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 				var bt := clampf((x - fx) / (rx + 2), -1, 1)
 				var by: float = hairline - 2 + 2.5 * (1 - bt * bt)
 				return absf(x - fx) < rx + 2 and y >= by - 1.5 and y < by + 1.5)
-			_paint(brim, _quantize(_field(func(x, _y): return 0.3), _flat(hc, [1, 3, 4]), 0.0, 0.0))
+			_paint(brim, _quantize(_field(func(x, _y): return 0.35 - (x - fx) / 60.0), _flat(hc, [1, 3, 4]), 0.0, 0.0))
 			for y in S:
 				for x in S:
 					var i := y * S + x
