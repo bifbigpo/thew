@@ -83,7 +83,7 @@ func _demo_board() -> void:
 		if item.kind == "place":
 			BoardCommands.add_link(ctx, ids[4], item.id)
 			BoardCommands.add_link(ctx, ids[5], item.id)
-			BoardCommands.move(ctx, item.id, Vector2(14, 470))
+			BoardCommands.place(ctx, "corner_1_1_1", item.id)
 		if item.kind == "crime":
 			BoardCommands.add_link(ctx, ids[1], item.id)
 			BoardCommands.move(ctx, item.id, Vector2(470, 40))

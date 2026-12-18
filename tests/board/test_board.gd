@@ -29,7 +29,10 @@ func test_chart_runs_from_leader_to_slingers() -> void:
 	check_eq(tiers.command, 1 + int(c.enforcers), "right hand and enforcers")
 	var corners := int(c.captains) * int(c.lieutenants_per_captain) * int(c.corners_per_lieutenant)
 	check_eq(tiers.corner_boss, corners, "a boss per corner")
+	check_eq(tiers.corner, corners, "a corner card slot per corner")
 	check_eq(tiers.crew, corners * int(c.crew_per_corner), "slingers on every corner")
+	check_eq(by_id["corner_1_1_1"].parent, "cb_1_1_1", "corner hangs under its boss")
+	check_eq(by_id["crew_1_1_1_1"].parent, "corner_1_1_1", "slingers hang under their corner")
 	for s in slots:
 		if s.parent != "":
 			check(by_id.has(s.parent), "%s hangs off a real slot" % s.id)
@@ -56,6 +59,8 @@ func test_placing_swaps_and_unplacing_frees() -> void:
 	check_eq(BoardCommands.slot_of(ctx, ids[0]), "", "off the chart")
 	check_eq(BoardCommands.position(ctx, ids[0]), Vector2(20, 30), "loose where dropped")
 	check(not BoardCommands.place(ctx, "leader", "nobody_known"), "only known people")
+	check(BoardCommands.place(ctx, "corner_1_1_1", "place/dock"), "a corner card goes in a corner slot")
+	check_eq(BoardCommands.slot_of(ctx, "place/dock"), "corner_1_1_1", "corner card placed")
 
 
 func test_strings_tie_a_person_to_an_item() -> void:

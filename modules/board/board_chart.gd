@@ -5,9 +5,11 @@ extends RefCounted
 ## Pure layout, in board-canvas pixels; no game state.
 ##
 ## A slot: {id, tier, parent, small, rect}
-##   tier    leader, command, captain, lieutenant, corner_boss or crew
+##   tier    leader, command, captain, lieutenant, corner_boss, corner or crew
 ##   parent  the slot above it in the bracket ("" for the leader)
 ##   small   crew slots are small photo tokens
+## Corner slots take a place card (the corner itself); every other slot takes
+## a person. Each corner hangs under its boss, and its slingers under it.
 
 const PATH := "res://content/board/org_chart.json"
 
@@ -18,7 +20,8 @@ const POOL_W := 168.0             # loose suspects on the left
 const ITEM_POOL_W := 168.0        # evidence, places and crimes on the right
 const TOP := 22.0
 const TIER_STEP := 92.0
-const ITEM := Vector2(72, 44)
+const ITEM := Vector2(68, 44)
+const CORNER_STEP := 60.0       # the corner row is shorter than a person row
 
 static var _config: Dictionary = {}
 
@@ -37,12 +40,17 @@ static func tier_label(tier: String) -> String:
 
 
 static func tier_y(tier: String) -> float:
-	var i := 0
+	var y := TOP
 	for t: Dictionary in config().tiers:
 		if t.id == tier:
-			return TOP + i * TIER_STEP
-		i += 1
+			return y
+		y += CORNER_STEP if t.id == "corner" else TIER_STEP
 	return TOP
+
+
+## True for slots that take a place card rather than a person.
+static func takes_place(slot: Dictionary) -> bool:
+	return slot.tier == "corner"
 
 
 static func chart_width() -> float:
@@ -92,8 +100,12 @@ static func slots() -> Array[Dictionary]:
 				var cb_id := "cb_%d_%d_%d" % [ci + 1, li + 1, k + 1]
 				var cx := lt_left + k * COL_W + COL_W / 2.0
 				out.append(_slot(cb_id, "corner_boss", lt_id, cx, false))
+				var corner_id := "corner_%d_%d_%d" % [ci + 1, li + 1, k + 1]
+				var corner := _slot(corner_id, "corner", cb_id, cx, false)
+				corner.rect = Rect2(Vector2(roundf(cx - ITEM.x / 2.0), tier_y("corner")), ITEM)
+				out.append(corner)
 				for m in int(c.crew_per_corner):
-					var s := _slot("crew_%d_%d_%d_%d" % [ci + 1, li + 1, k + 1, m + 1], "crew", cb_id, cx, true)
+					var s := _slot("crew_%d_%d_%d_%d" % [ci + 1, li + 1, k + 1, m + 1], "crew", corner_id, cx, true)
 					var col := m % 2
 					var row := m / 2
 					s.rect = Rect2(Vector2(cx - SMALL.x - 2 + col * (SMALL.x + 4), tier_y("crew") + row * (SMALL.y + 4)), SMALL)
@@ -112,6 +124,6 @@ static func bracket(parent: Rect2, child: Rect2) -> PackedVector2Array:
 	var a := Vector2(roundf(parent.get_center().x), parent.end.y)
 	var b := Vector2(roundf(child.get_center().x), child.position.y)
 	var mid_y := roundf((a.y + b.y) / 2.0)
-	if child.size.y < CARD.y:  # crew hang straight off their boss
+	if child.size.y < CARD.y:  # corners and crew hang straight down
 		mid_y = a.y + 3
 	return PackedVector2Array([a, Vector2(a.x, mid_y), Vector2(b.x, mid_y), b])

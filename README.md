@@ -106,7 +106,8 @@ office level to background art, for upgrades later.
 The cork board (`office/sections/board_screen.gd`) is an org chart laid out
 like a tournament bracket, from the leader down to the slingers on each
 corner (`modules/board/board_chart.gd`, sizes in `content/board/org_chart.json`).
-Known suspects start loose on the left: drag one into a slot to place them,
+Known suspects start loose on the left: drag one into a slot to place them
+(corner cards go in the corner row between the bosses and the slingers),
 out of the chart to take them off. Evidence, places and crimes start loose on
 the right: drag from a person's pin to one of them to tie it with string,
 right-click a string to cut it. Drag empty cork or use the wheel to look

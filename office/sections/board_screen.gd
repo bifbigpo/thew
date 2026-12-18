@@ -19,7 +19,7 @@ const STRING_GRAB := 3.0
 const BAR_H := 12
 const EDGE := 18.0
 const EDGE_SPEED := 4.0
-const HINT := "DRAG SUSPECTS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
+const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
 
 var _canvas: Control
 var _cork: Texture2D
@@ -213,6 +213,10 @@ func layout() -> Dictionary:
 	var n := 0
 	for item in items(k):
 		_items[item.id] = item
+		var in_slot := BoardCommands.slot_of(Game.ctx, item.id)
+		if in_slot != "" and slot_rects.has(in_slot):
+			out[item.id] = slot_rects[in_slot]
+			continue
 		var p: Variant = BoardCommands.position(Game.ctx, item.id)
 		if p == null:
 			p = Vector2(BoardChart.item_pool_left() + 4 + (n % 2) * (BoardChart.ITEM.x + 8), BoardChart.TOP + 14 + (n / 2) * (BoardChart.ITEM.y + 8))
@@ -294,9 +298,13 @@ func _card_at(p: Vector2, skip := "") -> String:
 	return best
 
 
-func _slot_at(p: Vector2) -> String:
+## The slot under p that can take the card being dragged, or "".
+func _slot_at(p: Vector2, card_id: String) -> String:
+	var is_place := card_id.begins_with("place/")
+	if _items.has(card_id) and not is_place:
+		return ""  # evidence and crimes stay loose
 	for s in _slots:
-		if (s.rect as Rect2).grow(2).has_point(p):
+		if BoardChart.takes_place(s) == is_place and (s.rect as Rect2).grow(2).has_point(p):
 			return s.id
 	return ""
 
@@ -324,14 +332,12 @@ func _release() -> void:
 		if to != "":
 			BoardCommands.add_link(ctx, _string_from, to)
 	elif _drag != "":
-		if _items.has(_drag):
-			BoardCommands.move(ctx, _drag, _clamp_card(_drag_pos, BoardChart.ITEM))
+		var slot_id := _slot_at(_mouse, _drag)
+		var sz := BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD
+		if slot_id != "":
+			BoardCommands.place(ctx, slot_id, _drag)
 		else:
-			var slot_id := _slot_at(_mouse)
-			if slot_id != "":
-				BoardCommands.place(ctx, slot_id, _drag)
-			else:
-				BoardCommands.unplace(ctx, _drag, _clamp_card(_drag_pos, BoardChart.CARD))
+			BoardCommands.unplace(ctx, _drag, _clamp_card(_drag_pos, sz))
 	_string_from = ""
 	_drag = ""
 	_panning = false
@@ -340,7 +346,7 @@ func _release() -> void:
 
 func _update_hover() -> void:
 	_hover = _card_at(_mouse, _drag)
-	_hover_slot = _slot_at(_mouse) if _drag != "" and not _items.has(_drag) else ""
+	_hover_slot = _slot_at(_mouse, _drag) if _drag != "" else ""
 	_hover_link = []
 	if _hover != "" or _drag != "" or _string_from != "":
 		return
@@ -443,7 +449,9 @@ func _draw_chart(c: Control) -> void:
 			if hot:
 				c.draw_rect(r, empty_bg)
 			_dotted_rect(c, r, UiStyle.AMBER if hot else empty_edge)
-			if not s.small:
+			if BoardChart.takes_place(s):
+				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "CORNER?", empty_edge, false)
+			elif not s.small:
 				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "?", empty_edge, false)
 
 

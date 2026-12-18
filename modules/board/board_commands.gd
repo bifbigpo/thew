@@ -40,10 +40,12 @@ static func slot_of(ctx: GameContext, person_id: String) -> String:
 	return ""
 
 
-## Puts a known person in a slot. Whoever was there swaps into the person's
-## old slot, or comes loose at the person's old spot if they had no slot.
+## Puts a card in a slot: a known person, or a place card ("place/<id>") for a
+## corner slot. Whoever was there swaps into the card's old slot, or comes
+## loose at the card's old spot if it had no slot. Which slot takes which kind
+## of card is BoardChart.takes_place.
 static func place(ctx: GameContext, slot_id: String, person_id: String) -> bool:
-	if not is_person(ctx, person_id):
+	if not (is_person(ctx, person_id) or person_id.begins_with("place/")):
 		return false
 	var s := _s(ctx)
 	var old_slot := slot_of(ctx, person_id)
@@ -66,7 +68,7 @@ static func place(ctx: GameContext, slot_id: String, person_id: String) -> bool:
 	return true
 
 
-## Takes a person out of the chart and leaves their card loose at pos.
+## Takes a card out of the chart and leaves it loose at pos.
 static func unplace(ctx: GameContext, person_id: String, pos: Vector2) -> void:
 	var slot_id := slot_of(ctx, person_id)
 	if slot_id != "":

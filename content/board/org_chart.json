@@ -11,6 +11,7 @@
 		{"id": "captain", "label": "CAPTAINS"},
 		{"id": "lieutenant", "label": "LIEUTENANTS"},
 		{"id": "corner_boss", "label": "CORNER BOSSES"},
+		{"id": "corner", "label": "CORNERS"},
 		{"id": "crew", "label": "SLINGERS"}
 	]
 }
