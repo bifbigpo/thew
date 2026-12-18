@@ -586,8 +586,8 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	for e in 2:
 		var ex: float = eL if e == 0 else eR
 		var far := (e == 0 and yaw > 0) or (e == 1 and yaw < 0)
-		var ew := 3.9 * ((1 - absf(yaw) * 0.5) if far else 1.0)
-		var eh := 2.1 if sex == "m" else 2.4
+		var ew := 4.3 * ((1 - absf(yaw) * 0.5) if far else 1.0)
+		var eh := 2.4 if sex == "m" else 2.7
 		var ix := ex + yaw * 1.5
 		for y in S:
 			for x in S:
@@ -596,11 +596,11 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 				var wsh := clampf((y + 0.5 - (eye_y - eh)) / (2 * eh), 0, 1)
 				img[i] = white * (0.62 + 0.3 * wsh) + img[i] * 0.08
 				if x + 0.5 > ex + ew * 0.55: img[i] = img[i] * 0.85
-				if pow((x + 0.5 - ix) / 1.7, 2) + pow((y + 0.5 - eye_y - 0.2) / 2.0, 2) < 1:
+				if pow((x + 0.5 - ix) / 1.95, 2) + pow((y + 0.5 - eye_y - 0.2) / 2.3, 2) < 1:
 					img[i] = iris[1]
 					if y + 0.5 > eye_y + 0.3: img[i] = iris[2]
 					if y + 0.5 > eye_y + 1.0 and x + 0.5 < ix: img[i] = iris[3]
-				if pow((x + 0.5 - ix) / 0.8, 2) + pow((y + 0.5 - eye_y) / 0.9, 2) < 1:
+				if pow((x + 0.5 - ix) / 0.9, 2) + pow((y + 0.5 - eye_y) / 1.0, 2) < 1:
 					img[i] = Vector3(12, 8, 8)
 		for x in range(int(ex - ew - 0.5), int(ex + ew + 1.5)):
 			var t := (x + 0.5 - ex) / (ew + 0.5)
@@ -623,7 +623,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		for k in 10:
 			var t := k / 9.0
 			var x := ex - side * 3.5 + side * t * 8
-			var y := eye_y - 4.2 - sin(t * PI * 0.9) * 1.6
+			var y := eye_y - 4.8 - sin(t * PI * 0.9) * 1.6
 			if mood == "angry": y += (1 - t) * 2.2 - 0.6
 			if mood == "tired": y -= (1 - t) * 1.2 - 0.6
 			if mood == "smug" and side > 0: y -= 1.2
