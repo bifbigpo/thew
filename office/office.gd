@@ -23,7 +23,7 @@ func _ready() -> void:
 	var hub := OfficeHub.new()
 	hub.section_chosen.connect(show_section)
 	_add_section(&"office", hub)
-	_add_section(&"board", _closeup("CORK BOARD", "Close-up coming soon"))
+	_add_section(&"board", BoardScreen.new())
 	_add_section(&"wire", WireScreen.new())
 	_add_section(&"staff", StaffScreen.new())
 	_add_section(&"files", _closeup("CASE FILES", "Close-up coming soon"))

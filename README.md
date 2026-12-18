@@ -101,6 +101,12 @@ side-on; click the cork board, the wire desk, the squad's desk, the files or
 the lieutenant's door to open that section. `OfficeHub.BACKGROUNDS` maps
 office level to background art, for upgrades later.
 
+The cork board (`office/sections/board_screen.gd`) pins everyone in the
+knowledge section: a photo once one is taken, real name and street name when
+known. Drag from one pin to another to tie red string, right-click a string
+to cut it, drag a card to move it. The `board` module keeps the strings and
+card positions (`BoardCommands`); the screen never reads the sim's truth.
+
 Portraits come from `PortraitGenerator.generate(seed, role, traits)`: a lit
 height-field face (sockets, cheekbones, nose, lips) with hair, clothes and
 accessories, plus mood (tired, angry, smug) and flaws (alcoholic). Officers'
