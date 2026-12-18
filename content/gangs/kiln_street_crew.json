@@ -3,6 +3,8 @@
 	"id": "kiln_street_crew",
 	"id_prefix": "ksc_",
 	"name": "Kiln Street Crew",
+	"_comms_note": "How the gang talks about what it does: smart, lazy or dumb (see content/city/lingo.json). Placeholder.",
+	"comms_style": "smart",
 	"discipline": 0.6,
 	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and lost enforcers replaced), recklessness (extra hits). money is spent on recruits and weekly costs; working corners earn income each week. Placeholder.",
 	"leader": {"aggression": 0.7, "recklessness": 0.6},

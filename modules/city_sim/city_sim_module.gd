@@ -10,6 +10,7 @@ extends GameModule
 ##   gangs           every gang: id -> {name, discipline, rank_value, bail_threshold,
 ##                   aggression, recklessness, money, income_per_corner,
 ##                   recruit_cost, enforcer_cost, max_enforcers, weekly_costs}
+##   gangs[].comms_style  smart, lazy or dumb: how the gang talks about what it does
 ##   spending        [{week, gang, kind, amount}]: every payment a gang makes.
 ##                   Kept so spending can later leave evidence for the player.
 ##   people          id -> {gang, name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
@@ -20,18 +21,27 @@ extends GameModule
 ##   places          id -> {gang, kind, name, watchable}
 ##   starting_intel  {gang_name, places, people}: what narcotics hands over at the start
 ##   calls           every call so far (see CallGenerator)
+##
+## Other modules report what a gang really does with
+##   gang_action {kind, gang, from, to, week, day, minute, place?, crime?}
+## and the gang decides how to talk about it: a call worded from
+## content/city/lingo.json in the gang's comms_style, or no call at all.
 
 const SETUP_PATH := "res://content/city/setup.json"
 const TOPICS_PATH := "res://content/city/call_topics.json"
+const LINGO_PATH := "res://content/city/lingo.json"
 const GANGS_DIR := "res://content/gangs"
 ## Statuses that leave a post empty.
 const GONE: Array[String] = ["jailed", "dead"]
 
 var _topics: Dictionary = {}
+var _lingo: Dictionary = {}
 
 
 func register(ctx: GameContext) -> void:
 	_topics = Content.load_json(TOPICS_PATH)
+	_lingo = Content.load_json(LINGO_PATH)
+	ctx.bus.subscribe(&"gang_action", func(p: Dictionary): _on_gang_action(ctx, p))
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts)
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _set_status(ctx, p.person, "in_custody"))
 	ctx.bus.subscribe(&"suspect_released", func(p: Dictionary): _set_status(ctx, p.person, "active"))
@@ -60,7 +70,8 @@ func new_game(ctx: GameContext) -> void:
 			"money": int(gang.get("money", 0)), "income_per_corner": int(gang.get("income_per_corner", 0)),
 			"recruit_cost": int(gang.get("recruit_cost", 0)), "enforcer_cost": int(gang.get("enforcer_cost", 0)),
 			"max_enforcers": int(gang.structure.enforcers[1]), "prefix": gang.get("id_prefix", ""),
-			"weekly_costs": gang.get("weekly_costs", {}).duplicate(true)}
+			"weekly_costs": gang.get("weekly_costs", {}).duplicate(true),
+			"comms_style": gang.get("comms_style", "lazy")}
 		var built := GangBuilder.build(gang, rng(ctx), used)
 		s.places.merge(built.places)
 		var ids: Array = built.people.keys()
@@ -266,6 +277,39 @@ func _on_charged(ctx: GameContext, person_id: String) -> void:
 	else:
 		_set_status(ctx, person_id, "jailed")
 		ctx.bus.publish(&"suspect_jailed", {"person": person_id})
+
+
+## The gang talks about something it did, in its own style. A style with no
+## lines for the action means it's handled face to face: no call.
+func _on_gang_action(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	var action: Dictionary = _lingo.actions.get(p.kind, {})
+	if action.is_empty() or p.from == "" or p.to == "" or p.from == p.to:
+		return
+	for who: String in [p.from, p.to]:
+		if s.people[who].status != "active":
+			return
+	var style: String = s.gangs[p.gang].comms_style
+	var lines: Array = action.get(style, [])
+	if lines.is_empty():
+		return
+	var r := rng(ctx)
+	var line: Dictionary = lines[r.randi_range(0, lines.size() - 1)]
+	var minute: int = p.minute
+	if action.has("before"):
+		minute -= r.randi_range(action.before[0], action.before[1])
+	if action.has("after"):
+		minute += r.randi_range(action.after[0], action.after[1])
+	var place: String = p.get("place", "")
+	var place_name: String = s.places[place].name if place != "" else ""
+	s.calls.append({
+		"id": "w%d_c%d" % [p.week, s.next_call], "week": p.week, "day": p.day, "minute": clampi(minute, 0, 1439),
+		"from": p.from, "to": p.to, "from_phone": s.people[p.from].phone, "to_phone": s.people[p.to].phone,
+		"topic": action.topic, "pertinent": true, "mentions": [place] if place != "" else [],
+		"about": {"kind": p.kind, "crime": p.get("crime", "")}, "style": style,
+		"line": line.text.replace("{place}", place_name), "meaning": line.meaning.replace("{place}", place_name),
+	})
+	s.next_call += 1
 
 
 func _set_status(ctx: GameContext, person_id: String, status: String) -> void:

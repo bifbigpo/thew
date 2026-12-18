@@ -4,7 +4,7 @@ extends GameModule
 ##   fact_learned     {person, class, value, source}
 ##   evidence_found   {kind, person?, place?, detail, source}
 ##   numbers_learned  {phone, contacts {phone -> call count}, source}
-##   murder           {crime, victim, place, week}: murders across the city are reported to police
+##   murder           {crime, victim, place, week, day, minute}: murders across the city are reported to police
 ##   item_found       {item, kind, where, source, person?}: a physical item the unit now holds
 ##   item_tag_learned {item, tag, value, source}: something a test showed about an item
 ##   scene_searched   {crime}: the unit has what was recovered at that murder scene
@@ -16,7 +16,7 @@ extends GameModule
 ##   gang_name   the target gang's name, once known
 ##   people      city person id -> {label, facts {class -> {value, source, week}}, evidence []}
 ##   places      city place id -> {name, kind, evidence []}
-##   incidents   [{id, week, kind, place_name, victim_name, searched}]: what the police hear about
+##   incidents   [{id, week, day, minute, kind, place_name, victim_name, searched}]: what the police hear about
 ##   items       sim item id -> {label, kind, where, source, week, person, tags {tag -> value}}:
 ##               physical evidence the unit holds. Tags are filled in one test at a time.
 ##   numbers     phone -> {contacts {phone -> call count}, source, week}: the
@@ -95,7 +95,8 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 ## The body is found and identified; the police don't learn who did it.
 func _on_murder(ctx: GameContext, p: Dictionary) -> void:
 	var city: Dictionary = ctx.state.section(&"city_sim")
-	state(ctx).incidents.append({"id": p.get("crime", ""), "week": p.week, "kind": "murder",
+	state(ctx).incidents.append({"id": p.get("crime", ""), "week": p.week, "day": p.get("day", 0),
+		"minute": p.get("minute", -1), "kind": "murder",
 		"place_name": city.places[p.place].name, "victim_name": city.people[p.victim].name, "searched": false})
 	ctx.bus.publish(&"knowledge_changed", {})
 

@@ -4,7 +4,11 @@ extends RefCounted
 ## content/city/call_topics.json. Calls are structured facts; the wiretap module
 ## turns them into coded, slangy intercept text later.
 ##
-## A call: {id, week, day, from, to, from_phone, to_phone, topic, pertinent, mentions}
+## A call: {id, week, day, minute, from, to, from_phone, to_phone, topic, pertinent, mentions,
+##          about, style, line, meaning}
+## minute is the time of day (0-1439). Calls made here are routine traffic:
+## about is {} and line is "". Calls about something the gang really did come
+## from city_sim's gang_action handler instead, worded from content/city/lingo.json.
 ## mentions lists other people or places the call names, which is how a call
 ## links the player to someone new to watch. People only call their own
 ## gang; talk about other gangs can name someone in a rival gang.
@@ -21,10 +25,11 @@ static func generate_week(city: Dictionary, topics: Dictionary, week: int, rng: 
 			if not call.is_empty():
 				call.week = week
 				call.day = rng.randi_range(1, 7)
+				call.minute = rng.randi_range(0, 1439)
 				call.seq = drafts.size()
 				drafts.append(call)
 	drafts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return a.day < b.day or (a.day == b.day and a.seq < b.seq))
+		return [a.day, a.minute, a.seq] < [b.day, b.minute, b.seq])
 	for call: Dictionary in drafts:
 		call.erase("seq")
 		call.id = "w%d_c%d" % [week, city.next_call]
@@ -53,6 +58,7 @@ static func _make_call(city: Dictionary, topics: Dictionary, caller_id: String, 
 		"topic": topic.id,
 		"pertinent": topic.pertinent,
 		"mentions": _mentions(city, topic.get("mentions", ""), caller_id, partner_id, rng),
+		"about": {}, "style": "", "line": "", "meaning": "",
 	}
 
 

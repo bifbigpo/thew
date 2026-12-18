@@ -12,6 +12,8 @@ extends GameModule
 ##   shooter's prints) and, rarely, the gun itself at the scene.
 ## - Afterwards the shooter gets rid of the gun by their smarts: the ocean
 ##   (gone), a drain near the scene (a weapon search can find it), or they keep it.
+## - The shooter reports where the gun went (gang_action gun_dumped_sewer or
+##   gun_dumped_ocean); city_sim words it in the gang's style, or makes no call.
 ## - A gun found on someone the unit arrests is seized.
 ##
 ## Player side (jobs in content/jobs/jobs.json marked "module": "evidence"):
@@ -37,7 +39,7 @@ extends GameModule
 ##   items   id -> {kind (gun, casing), location (carried, scene, sewer, ocean, police),
 ##           holder (person id while carried), place (scene or drain), crime (where it was left),
 ##           gun (the gun that fired it; a gun's own id), prints [person ids], crimes [crime ids]}
-##   crimes  id -> {kind, week, place, victim, shooter, gun}
+##   crimes  id -> {kind, week, day, minute, place, victim, shooter, gun}
 ##   guns    person id -> the gun item they carry
 ##   next_item
 
@@ -73,6 +75,7 @@ func _on_shooting(ctx: GameContext, p: Dictionary) -> void:
 	var gun: Dictionary = s.items[gun_id]
 	gun.crimes.append(p.crime)
 	s.crimes[p.crime] = {"kind": "murder" if p.killed else "shooting", "week": p.week,
+		"day": p.get("day", 1), "minute": p.get("minute", 0),
 		"place": p.place, "victim": p.victim, "shooter": p.shooter, "gun": gun_id}
 	var careless := 1.0 - float(shooter.smarts)
 	var r := rng(ctx)
@@ -88,10 +91,18 @@ func _on_shooting(ctx: GameContext, p: Dictionary) -> void:
 			gun.crime = p.crime
 			return
 	var disposal: Dictionary = _rules.disposal
+	var dumped := ""
 	if float(shooter.smarts) >= float(disposal.ocean_min_smarts):
 		_drop(s, p.shooter, gun_id, "ocean", "")
+		dumped = "gun_dumped_ocean"
 	elif float(shooter.smarts) >= float(disposal.sewer_min_smarts):
 		_drop(s, p.shooter, gun_id, "sewer", p.place)
+		dumped = "gun_dumped_sewer"
+	if dumped != "":
+		# The shooter tells whoever sent them, in the gang's own style.
+		ctx.bus.publish(&"gang_action", {"kind": dumped, "gang": shooter.gang, "from": p.shooter,
+			"to": p.get("authorised_by", shooter.boss), "week": p.week, "day": p.get("day", 1),
+			"minute": p.get("minute", 0), "place": p.place, "crime": p.crime})
 
 
 ## The gun this person carries; a fresh one if they have none.

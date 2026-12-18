@@ -1,0 +1,56 @@
+{
+	"_note": "How a gang words a call about something it really did (Liam, 2026-12-18). The gang's comms_style picks the column. smart: never says anything important on the phone, only innocent-sounding lines and meet set-ups; the evidence is who called whom and when. lazy: talks in code from this table, which the player can learn to read. dumb: says it openly or uses weak, well-known codes. A style with no lines for an action makes no call (it's done face to face). {place} is the corner or place the action concerns. meaning is the truth, never shown to the player. All lines are placeholders for Liam to replace.",
+	"actions": {
+		"hit_ordered": {
+			"topic": "violence",
+			"before": [3, 30],
+			"smart": [
+				{"text": "Need you to fix the car. Today.", "meaning": "Carry out the hit now"},
+				{"text": "Come see me. The usual place.", "meaning": "Meet to get the order for a hit"}
+			],
+			"lazy": [
+				{"text": "Them boys on {place} need sending home.", "meaning": "Kill someone on {place}"},
+				{"text": "Go holla at {place}. Bring your friend.", "meaning": "Go to {place} armed and shoot someone"}
+			],
+			"dumb": [
+				{"text": "Go slime one of them on {place}.", "meaning": "Kill someone on {place}"},
+				{"text": "Take the strap and light up {place}.", "meaning": "Shoot people on {place}"}
+			]
+		},
+		"hit_done": {
+			"topic": "violence",
+			"after": [5, 90],
+			"smart": [],
+			"lazy": [
+				{"text": "Homie got sent home.", "meaning": "The target is dead"},
+				{"text": "That thing on {place} is taken care of.", "meaning": "The hit on {place} is done"}
+			],
+			"dumb": [
+				{"text": "I slimed him. He's done.", "meaning": "I killed him"},
+				{"text": "Dropped one of them on {place}.", "meaning": "I killed someone on {place}"}
+			]
+		},
+		"gun_dumped_sewer": {
+			"topic": "evidence",
+			"after": [30, 240],
+			"smart": [],
+			"lazy": [
+				{"text": "Put the thing to sleep by {place}.", "meaning": "Dumped the gun in a drain near {place}"}
+			],
+			"dumb": [
+				{"text": "Threw the gun down the drain on {place}.", "meaning": "Dumped the gun in a drain near {place}"}
+			]
+		},
+		"gun_dumped_ocean": {
+			"topic": "evidence",
+			"after": [60, 300],
+			"smart": [],
+			"lazy": [
+				{"text": "Took the thing for a swim.", "meaning": "Threw the gun in the ocean"}
+			],
+			"dumb": [
+				{"text": "Gun's in the sea, we good.", "meaning": "Threw the gun in the ocean"}
+			]
+		}
+	}
+}

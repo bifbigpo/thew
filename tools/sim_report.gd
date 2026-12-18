@@ -28,6 +28,8 @@ func _initialize() -> void:
 		city.places[city.starting_intel.places[0]].name, city.people[city.starting_intel.people[0]].name])
 	for c: Dictionary in city.calls:
 		var mentions := ", ".join(c.mentions.map(func(m): return city.people[m].alias if city.people.has(m) else city.places[m].name))
-		print("  wk%d day%d  %-7s -> %-7s  %-11s %s%s" % [c.week, c.day, city.people[c.from].alias, city.people[c.to].alias,
-			c.topic, "" if c.pertinent else "(not pertinent)", (" mentions " + mentions) if mentions != "" else ""])
+		print("  wk%d day%d %02d:%02d  %-7s -> %-7s  %-11s %s%s%s" % [c.week, c.day, c.minute / 60, c.minute % 60,
+			city.people[c.from].alias, city.people[c.to].alias,
+			c.topic, "" if c.pertinent else "(not pertinent)", (" mentions " + mentions) if mentions != "" else "",
+			(' "%s" (%s)' % [c.line, c.style]) if c.line != "" else ""])
 	quit()
