@@ -1,0 +1,33 @@
+{
+	"_note": "What each coded word or phrase really means. Used to score decodes and to build the wrong options offered beside the true one. Keys are lower case, as they appear between [brackets] in content/city/lingo.json and content/wiretap/routine.json. Placeholders for Liam to replace.",
+	"codes": {
+		"fix the car": "Carry out a hit",
+		"the usual place": "The gang's regular meeting spot",
+		"bring your friend": "Come armed",
+		"sending home": "Killing",
+		"got sent home": "Was killed",
+		"slime": "Kill",
+		"slimed": "Killed",
+		"strap": "Gun",
+		"light up": "Shoot at",
+		"dropped": "Shot dead",
+		"taken care of": "Done (the hit)",
+		"thing": "Gun",
+		"to sleep": "Hidden for good",
+		"for a swim": "Thrown in the water",
+		"cookies": "Crack cocaine",
+		"girl": "Cocaine",
+		"tickets": "Cash",
+		"the shop": "The stash house",
+		"pick up the laundry": "Collect the drug money",
+		"the cake": "The re-up of product",
+		"a party": "A meeting",
+		"the other team": "The rival gang",
+		"the old man": "The leader",
+		"heat": "Police attention",
+		"store": "A drug corner",
+		"new shoes": "Fresh product",
+		"cousin": "An enforcer",
+		"school": "Jail"
+	}
+}

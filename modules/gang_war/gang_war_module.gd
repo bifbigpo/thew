@@ -20,12 +20,15 @@ extends GameModule
 ## The sim's truth lives in city_sim; this module asks it for changes with
 ## events (person_killed, corner_taken, recruit_corner_crew, recruit_enforcer)
 ## and publishes for the rest of the game:
-##   shooting  {crime, gang, shooter, victim, place, week, killed}: every hit
-##   murder    {crime, victim, place, week}: hits that kill
+##   shooting     {crime, gang, shooter, authorised_by, victim, place, week, day, minute, killed}: every hit
+##   murder       {crime, victim, place, week, day, minute}: hits that kill
+##   gang_action  hit_ordered (who authorised it -> the enforcer, before the hit)
+##                and hit_done (enforcer -> who authorised it, after a kill), so
+##                the gang can talk about it in its own style
 ##
 ## State section "gang_war":
 ##   wars    [{sides [a, b], active, start_corners {gang -> n}, targets {gang -> place}, loser, ended_week}]
-##   hits    [{crime, week, gang, enforcer, victim, place, killed}]
+##   hits    [{crime, week, day, minute, gang, enforcer, authorised_by, victim, place, killed}]
 
 const SETUP_PATH := "res://content/city/setup.json"
 const MAX_CORNERS_PER_LIEUTENANT := 3
@@ -65,7 +68,8 @@ func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) 
 	var city := _city(ctx)
 	var gang: Dictionary = city.gangs[gang_id]
 	var r := rng(ctx)
-	if not _can_authorise(city, gang_id):
+	var boss := _authoriser(city, gang_id)
+	if boss == "":
 		return
 	var hits := (1 if r.randf() < gang.aggression else 0) + (1 if r.randf() < gang.recklessness else 0)
 	var target := _target_corner(city, war, gang_id, rival)
@@ -80,24 +84,30 @@ func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) 
 		var victim: String = victims[r.randi_range(0, victims.size() - 1)]
 		var killed := r.randf() < float(_setup.get("hit_chance", 0.5))
 		var crime := "crime_%d" % (state(ctx).hits.size() + 1)
-		state(ctx).hits.append({"crime": crime, "week": ctx.state.week, "gang": gang_id, "enforcer": enforcer,
-			"victim": victim, "place": target, "killed": killed})
-		ctx.bus.publish(&"shooting", {"crime": crime, "gang": gang_id, "shooter": enforcer, "victim": victim,
-			"place": target, "week": ctx.state.week, "killed": killed})
+		var when := {"week": ctx.state.week, "day": r.randi_range(1, 7), "minute": r.randi_range(0, 1439)}
+		state(ctx).hits.append({"crime": crime, "gang": gang_id, "enforcer": enforcer, "authorised_by": boss,
+			"victim": victim, "place": target, "killed": killed}.merged(when))
+		var action := {"gang": gang_id, "place": target, "crime": crime}.merged(when)
+		ctx.bus.publish(&"gang_action", {"kind": "hit_ordered", "from": boss, "to": enforcer}.merged(action))
+		ctx.bus.publish(&"shooting", {"crime": crime, "gang": gang_id, "shooter": enforcer, "authorised_by": boss,
+			"victim": victim, "place": target, "killed": killed}.merged(when))
 		if killed:
 			ctx.bus.publish(&"person_killed", {"person": victim})
-			ctx.bus.publish(&"murder", {"crime": crime, "victim": victim, "place": target, "week": ctx.state.week})
+			ctx.bus.publish(&"murder", {"crime": crime, "victim": victim, "place": target}.merged(when))
+			ctx.bus.publish(&"gang_action", {"kind": "hit_done", "from": enforcer, "to": boss}.merged(action))
 	if _people_on(city, target).is_empty() and _nobody_can_fill(city, target):
 		_take_corner(ctx, gang_id, target)
 		war.targets.erase(gang_id)
 	_hire_muscle(ctx, gang_id)
 
 
-func _can_authorise(city: Dictionary, gang_id: String) -> bool:
-	for role in ["leader", "right_hand"]:
-		if not _active(city, CityQueries.people_with_rank(city, role, gang_id)).is_empty():
-			return true
-	return false
+## Who authorises hits: the right hand if free, otherwise the leader, or "".
+func _authoriser(city: Dictionary, gang_id: String) -> String:
+	for role in ["right_hand", "leader"]:
+		var free := _active(city, CityQueries.people_with_rank(city, role, gang_id))
+		if not free.is_empty():
+			return free[0]
+	return ""
 
 
 ## The rival corner this gang is going after: kept until taken, otherwise the
