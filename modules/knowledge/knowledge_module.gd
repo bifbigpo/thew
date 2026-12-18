@@ -4,6 +4,10 @@ extends GameModule
 ##   fact_learned     {person, class, value, source}
 ##   evidence_found   {kind, person?, place?, detail, source}
 ##   numbers_learned  {phone, contacts {phone -> call count}, source}
+##   murder           {crime, victim, place, week}: murders across the city are reported to police
+##   item_found       {item, kind, where, source, person?}: a physical item the unit now holds
+##   item_tag_learned {item, tag, value, source}: something a test showed about an item
+##   scene_searched   {crime}: the unit has what was recovered at that murder scene
 ## Facts pass through the "intel_fact" pipeline first, so a later module (for
 ## example lying informants) can change or drop them. A filter that returns
 ## null drops the fact.
@@ -12,6 +16,9 @@ extends GameModule
 ##   gang_name   the target gang's name, once known
 ##   people      city person id -> {label, facts {class -> {value, source, week}}, evidence []}
 ##   places      city place id -> {name, kind, evidence []}
+##   incidents   [{id, week, kind, place_name, victim_name, searched}]: what the police hear about
+##   items       sim item id -> {label, kind, where, source, week, person, tags {tag -> value}}:
+##               physical evidence the unit holds. Tags are filled in one test at a time.
 ##   numbers     phone -> {contacts {phone -> call count}, source, week}: the
 ##               network of numbers from phone records. A number is not tied to
 ##               a person until the player learns that person's phone.
@@ -19,13 +26,17 @@ extends GameModule
 ## People are keyed by the sim's ids so jobs can find them, but screens must
 ## show only label and facts, never the id.
 
-const INFO_CLASSES: Array[String] = ["street_name", "photo", "name", "home", "car", "property", "phone", "aliases"]
+const INFO_CLASSES: Array[String] = ["street_name", "photo", "role", "name", "home", "car", "property", "phone", "aliases"]
 
 
 func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _on_fact(ctx, p))
 	ctx.bus.subscribe(&"evidence_found", func(p: Dictionary): _on_evidence(ctx, p))
 	ctx.bus.subscribe(&"numbers_learned", func(p: Dictionary): _on_numbers(ctx, p))
+	ctx.bus.subscribe(&"murder", func(p: Dictionary): _on_murder(ctx, p))
+	ctx.bus.subscribe(&"item_found", func(p: Dictionary): _on_item_found(ctx, p))
+	ctx.bus.subscribe(&"item_tag_learned", func(p: Dictionary): _on_item_tag(ctx, p))
+	ctx.bus.subscribe(&"scene_searched", func(p: Dictionary): _on_scene_searched(ctx, p))
 
 
 func new_game(ctx: GameContext) -> void:
@@ -34,7 +45,10 @@ func new_game(ctx: GameContext) -> void:
 	s.people = {}
 	s.places = {}
 	s.numbers = {}
+	s.incidents = []
+	s.items = {}
 	s.next_label = 1
+	s.next_item_label = {}
 	# Starting intel handed over at the start of the case.
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var intel: Dictionary = city.starting_intel
@@ -76,6 +90,40 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 	if ev.get("person", "") != "":
 		_ensure_person(s, ev.person).evidence.append(entry)
 	ctx.bus.publish(&"knowledge_changed", {"person": ev.get("person", ""), "place": ev.get("place", "")})
+
+
+## The body is found and identified; the police don't learn who did it.
+func _on_murder(ctx: GameContext, p: Dictionary) -> void:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	state(ctx).incidents.append({"id": p.get("crime", ""), "week": p.week, "kind": "murder",
+		"place_name": city.places[p.place].name, "victim_name": city.people[p.victim].name, "searched": false})
+	ctx.bus.publish(&"knowledge_changed", {})
+
+
+func _on_item_found(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	if s.items.has(p.item):
+		return
+	var n: int = s.next_item_label.get(p.kind, 0) + 1
+	s.next_item_label[p.kind] = n
+	s.items[p.item] = {"label": "%s %d" % [p.kind.capitalize(), n], "kind": p.kind, "where": p.where,
+		"source": p.source, "week": ctx.state.week, "person": p.get("person", ""), "tags": {}}
+	ctx.bus.publish(&"knowledge_changed", {"item": p.item})
+
+
+func _on_item_tag(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	if not s.items.has(p.item):
+		return
+	s.items[p.item].tags[p.tag] = p.value
+	ctx.bus.publish(&"knowledge_changed", {"item": p.item})
+
+
+func _on_scene_searched(ctx: GameContext, p: Dictionary) -> void:
+	for incident: Dictionary in state(ctx).incidents:
+		if incident.id == p.crime:
+			incident.searched = true
+	ctx.bus.publish(&"knowledge_changed", {})
 
 
 func _on_numbers(ctx: GameContext, p: Dictionary) -> void:

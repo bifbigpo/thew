@@ -1,6 +1,6 @@
 extends TestCase
 
-const CORNER := "corner_dock_mill"
+const CORNER := "corner_1_1_1"
 
 
 func _game() -> GameContext:

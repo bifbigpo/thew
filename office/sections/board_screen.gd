@@ -155,6 +155,18 @@ static func items(k: Dictionary) -> Array[Dictionary]:
 		var p: Dictionary = places[place_id]
 		out.append({"id": "place/" + place_id, "kind": "place", "title": String(p.get("kind", "place")).replace("_", " "),
 			"line": String(p.get("name", "")), "detail": "%s: %s" % [p.get("kind", "place"), p.get("name", "")]})
+	var things: Dictionary = k.get("items", {})
+	var thing_ids := things.keys()
+	thing_ids.sort()
+	for item_id: String in thing_ids:
+		var t: Dictionary = things[item_id]
+		var tags: Array[String] = []
+		for tag: String in t.get("tags", {}):
+			tags.append("%s %s" % [tag.replace("_", " "), t.tags[tag]])
+		out.append({"id": "item/" + item_id, "kind": "evidence", "title": String(t.get("label", t.get("kind", "item"))),
+			"line": String(t.get("where", "")) if String(t.get("where", "")) != "" else "WEEK %d" % int(t.get("week", 0)),
+			"detail": "%s, %s, WEEK %d%s" % [t.get("label", ""), t.get("where", ""), int(t.get("week", 0)),
+				(": " + ", ".join(tags)) if not tags.is_empty() else ""]})
 	var incidents: Array = k.get("incidents", [])
 	for i in incidents.size():
 		var c: Dictionary = incidents[i] if incidents[i] is Dictionary else {}
@@ -162,9 +174,11 @@ static func items(k: Dictionary) -> Array[Dictionary]:
 		var where := String(c.get("place_name", c.get("place", "")))
 		if where != "" and places.has(where):
 			where = String(places[where].name)
-		out.append({"id": "crime/%d" % i, "kind": "crime", "title": kind.replace("_", " "),
+		var crime_id := String(c.get("id", ""))
+		var victim := String(c.get("victim_name", ""))
+		out.append({"id": "crime/" + (crime_id if crime_id != "" else str(i)), "kind": "crime", "title": kind.replace("_", " "),
 			"line": where if where != "" else "WEEK %d" % int(c.get("week", 0)),
-			"detail": String(c.get("detail", kind))})
+			"detail": String(c.get("detail", "%s%s, %s, WEEK %d" % [kind, (" of " + victim) if victim != "" else "", where, int(c.get("week", 0))]))})
 	return out
 
 
