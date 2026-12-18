@@ -46,3 +46,21 @@ static func person_with_phone(knowledge: Dictionary, phone: String) -> String:
 		if fact(knowledge, person_id, "phone") == phone:
 			return person_id
 	return ""
+
+
+## Prints are on file for anyone the unit has arrested.
+static func prints_on_file(knowledge: Dictionary, person_id: String) -> bool:
+	if not knowledge.people.has(person_id):
+		return false
+	for e: Dictionary in knowledge.people[person_id].evidence:
+		if e.kind == "arrest":
+			return true
+	return false
+
+
+## The incident with this id, or {}.
+static func incident(knowledge: Dictionary, incident_id: String) -> Dictionary:
+	for i: Dictionary in knowledge.incidents:
+		if i.id == incident_id and incident_id != "":
+			return i
+	return {}

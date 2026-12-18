@@ -26,6 +26,8 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 	var j := job(job_id)
 	if j.is_empty():
 		return "No such job."
+	if j.has("module") and not ctx.has_module(StringName(j.module)):
+		return "%s needs the %s module." % [j.name, j.module]
 	var knowledge: Dictionary = ctx.state.section(&"knowledge")
 	match j.target:
 		"place":
@@ -36,6 +38,12 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"person":
 			if not knowledge.people.has(target):
 				return "The unit doesn't know that person."
+		"incident":
+			if KnowledgeQueries.incident(knowledge, target).is_empty():
+				return "The unit doesn't know of that incident."
+		"item":
+			if not knowledge.get("items", {}).has(target):
+				return "The unit doesn't hold that item."
 	match job_id:
 		"arrest":
 			if not KnowledgeQueries.has_probable_cause(knowledge, target):
@@ -50,7 +58,8 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 				return "A subpoena needs a phone number."
 			if not KnowledgeQueries.has_probable_cause(knowledge, target):
 				return "A subpoena needs probable cause: evidence of a crime."
-	return ""
+	# Modules that own jobs add their own checks here.
+	return ctx.pipelines.run(&"job_check", "", {"job": job_id, "target": target})
 
 
 static func chance(officer: Dictionary, j: Dictionary) -> float:

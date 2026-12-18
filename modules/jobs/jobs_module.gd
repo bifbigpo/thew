@@ -27,6 +27,11 @@ extends GameModule
 ##                 (evidence of a crime). A subpoena gives the numbers that
 ##                 phone called or was called by in recent weeks, with counts.
 ##
+## A job marked "module" in jobs.json belongs to that module: the job is
+## announced with run_job {officer, officer_name, job, target, summary} and the
+## module fills in summary. It can add checks on the "job_check" pipeline
+## (value: the reason it can't be done, "" if it can; context {job, target}).
+##
 ## Each officer can take several actions a week, paid in action points.
 ## Jobs with a money_cost publish money_spent when they succeed; the budget
 ## module, if on, records it, and JobCommands.plan checks there is money.
@@ -81,7 +86,13 @@ func _resolve(ctx: GameContext) -> void:
 			result.summary = "Came back with nothing."
 		else:
 			result.success = true
-			result.summary = call("_do_" + w.job.id, ctx, w, buys)
+			if w.job.has("module"):
+				var run := {"officer": w.officer, "officer_name": officer.name, "job": w.job.id,
+					"target": w.target, "summary": ""}
+				ctx.bus.publish(&"run_job", run)
+				result.summary = run.summary if run.summary != "" else "Nothing came of it."
+			else:
+				result.summary = call("_do_" + w.job.id, ctx, w, buys)
 			var money := int(w.job.get("money_cost", 0))
 			if money > 0 and not result.summary.begins_with("Nobody"):
 				ctx.bus.publish(&"money_spent", {"amount": money, "reason": w.job.name})

@@ -19,11 +19,13 @@ extends GameModule
 ##
 ## The sim's truth lives in city_sim; this module asks it for changes with
 ## events (person_killed, corner_taken, recruit_corner_crew, recruit_enforcer)
-## and publishes murder for the rest of the game.
+## and publishes for the rest of the game:
+##   shooting  {crime, gang, shooter, victim, place, week, killed}: every hit
+##   murder    {crime, victim, place, week}: hits that kill
 ##
 ## State section "gang_war":
 ##   wars    [{sides [a, b], active, start_corners {gang -> n}, targets {gang -> place}, loser, ended_week}]
-##   hits    [{week, gang, enforcer, victim, place, killed}]
+##   hits    [{crime, week, gang, enforcer, victim, place, killed}]
 
 const SETUP_PATH := "res://content/city/setup.json"
 const MAX_CORNERS_PER_LIEUTENANT := 3
@@ -77,11 +79,14 @@ func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) 
 		var enforcer: String = enforcers[r.randi_range(0, enforcers.size() - 1)]
 		var victim: String = victims[r.randi_range(0, victims.size() - 1)]
 		var killed := r.randf() < float(_setup.get("hit_chance", 0.5))
-		state(ctx).hits.append({"week": ctx.state.week, "gang": gang_id, "enforcer": enforcer,
+		var crime := "crime_%d" % (state(ctx).hits.size() + 1)
+		state(ctx).hits.append({"crime": crime, "week": ctx.state.week, "gang": gang_id, "enforcer": enforcer,
 			"victim": victim, "place": target, "killed": killed})
+		ctx.bus.publish(&"shooting", {"crime": crime, "gang": gang_id, "shooter": enforcer, "victim": victim,
+			"place": target, "week": ctx.state.week, "killed": killed})
 		if killed:
 			ctx.bus.publish(&"person_killed", {"person": victim})
-			ctx.bus.publish(&"murder", {"victim": victim, "place": target, "week": ctx.state.week})
+			ctx.bus.publish(&"murder", {"crime": crime, "victim": victim, "place": target, "week": ctx.state.week})
 	if _people_on(city, target).is_empty() and _nobody_can_fill(city, target):
 		_take_corner(ctx, gang_id, target)
 		war.targets.erase(gang_id)

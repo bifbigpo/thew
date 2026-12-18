@@ -1,0 +1,7 @@
+{
+	"_note": "Evidence rules (Liam, 2026-12-18). Gang actions can leave evidence with hidden tags. Every number here is a placeholder.",
+	"_disposal_note": "After a shooting the shooter gets rid of the gun by their smarts: at least ocean_min_smarts throws it in the ocean (gone for good); at least sewer_min_smarts drops it down a drain near the scene (recoverable with effort, not built yet); below that they keep it and use it again.",
+	"disposal": {"ocean_min_smarts": 0.5, "sewer_min_smarts": 0.35},
+	"_scene_note": "What a murder can leave at the scene. casings_chance: shell casings left behind. casing_prints_chance: the shooter's prints on a casing, scaled by (1 - smarts). gun_dropped_chance: the gun left behind, scaled by (1 - smarts).",
+	"scene": {"casings_chance": 0.7, "casing_prints_chance": 0.4, "gun_dropped_chance": 0.15}
+}
