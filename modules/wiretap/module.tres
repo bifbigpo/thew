@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/wiretap/wiretap_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"wiretap"
+display_name = "Wiretap"
+description = "Phone taps on warrant, weekly intercepts in coded street talk, decoding, voice attribution and tap goals."
+depends_on = Array[StringName]([&"city_sim", &"knowledge"])
+module_script = ExtResource("2_mod")

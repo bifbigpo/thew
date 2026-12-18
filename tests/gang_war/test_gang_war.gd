@@ -112,3 +112,50 @@ func test_enforcers_never_exceed_the_structure_limit() -> void:
 	for g: String in city.gangs:
 		var active: int = CityQueries.people_with_rank(city, "enforcer", g).filter(func(p): return city.people[p].status == "active").size()
 		check(active <= int(city.gangs[g].max_enforcers), "%s has %d enforcers" % [g, active])
+
+
+func _action_calls(ctx: GameContext, kind: String) -> Array:
+	return _city(ctx).calls.filter(func(c): return c.about.get("kind", "") == kind)
+
+
+func test_every_hit_order_is_communicated_before_the_hit() -> void:
+	var ctx := _game(2, 12)
+	var hits: Array = ctx.state.section(&"gang_war").hits
+	var orders := _action_calls(ctx, "hit_ordered")
+	check_eq(orders.size(), hits.size(), "one order call per hit (both styles talk about orders)")
+	for h: Dictionary in hits:
+		var c: Dictionary = orders.filter(func(o): return o.about.crime == h.crime)[0]
+		check_eq([c.from, c.to], [h.authorised_by, h.enforcer], "boss calls enforcer")
+		check_eq([c.week, c.day], [h.week, h.day], "same day")
+		check(c.minute <= h.minute, "before the hit")
+		check(c.line != "" and c.meaning != "", "worded")
+		check_eq(c.style, _city(ctx).gangs[h.gang].comms_style, "gang's style")
+
+
+func test_smart_gangs_never_report_a_kill_on_the_phone() -> void:
+	var ctx := _game(2, 20)
+	var city := _city(ctx)
+	var done := _action_calls(ctx, "hit_done")
+	check(not done.is_empty(), "the lazy gang talks about kills")
+	for c: Dictionary in done:
+		check_eq(city.gangs[city.people[c.from].gang].comms_style, "lazy", "only lazy or dumb gangs report kills")
+	for c: Dictionary in _action_calls(ctx, "hit_ordered"):
+		if c.style == "smart":
+			check(not c.line.contains(city.places[c.mentions[0]].name), "smart lines don't name the corner")
+
+
+func test_a_dumb_gang_says_where_the_gun_went() -> void:
+	var ctx := GameContext.create(PackedStringArray(["city_sim", "gang_war", "knowledge", "evidence"]))
+	ctx.new_game(2)
+	var city := _city(ctx)
+	for g: String in city.gangs:
+		city.gangs[g].comms_style = "dumb"
+	for p: String in city.people:
+		if city.people[p].rank == "enforcer":
+			city.people[p].smarts = 0.4  # drain
+	for i in 8:
+		ctx.end_week()
+	var calls := _action_calls(ctx, "gun_dumped_sewer")
+	check(not calls.is_empty(), "no disposal calls")
+	for c: Dictionary in calls:
+		check(c.line.contains(city.places[c.mentions[0]].name), "names the corner: " + c.line)

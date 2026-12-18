@@ -1,0 +1,8 @@
+{
+	"_note": "Wiretap rules. A tap needs the suspect's phone number and probable cause (Liam: phone tap warrant only, for now). Taps are goal-based (Liam: e.g. find 1 piece of info in the next 4 weeks or lose it): a tap lasts tap_weeks and must catch goal_pertinent pertinent calls in that time. Met, it renews for another tap_weeks with the same goal; missed, it lapses. decoy_options: wrong meanings offered next to the true one for each coded phrase. Numbers are placeholders.",
+	"tap_weeks": 4,
+	"goal_pertinent": 1,
+	"decoy_options": 3,
+	"duration_seconds": {"pertinent": [20, 90], "chatter": [40, 300]},
+	"replies": ["Bet.", "Say less.", "Aight.", "Yeah, yeah.", "Heard.", "On it.", "Cool."]
+}

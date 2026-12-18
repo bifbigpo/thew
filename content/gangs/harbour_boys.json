@@ -2,6 +2,8 @@
 	"_note": "Placeholder names until Liam names the gang, its places and its people. People and corners are generated from the structure and name pools with the save's seed.",
 	"id": "harbour_boys",
 	"name": "Harbour Boys",
+	"_comms_note": "How the gang talks about what it does: smart, lazy or dumb (see content/city/lingo.json). Placeholder.",
+	"comms_style": "lazy",
 	"discipline": 0.4,
 	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and lost enforcers replaced), recklessness (extra hits). money is spent on recruits and weekly costs; working corners earn income each week. Placeholder.",
 	"leader": {"aggression": 0.6, "recklessness": 0.4},
