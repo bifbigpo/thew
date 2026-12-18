@@ -109,7 +109,7 @@ func test_each_tag_takes_its_own_step() -> void:
 	var who := KnowledgeQueries.display_name(_k(ctx), SHOOTER)
 	check_eq(_k(ctx).items[casing].tags.print_match, "Matches " + who, "matched")
 	var kinds: Array = _k(ctx).people[SHOOTER].evidence.map(func(e): return e.kind)
-	check("prints_on_item" in kinds, "evidence on the shooter")
+	check("prints_on_casing" in kinds, "evidence on the shooter")
 	_done()
 
 
@@ -156,3 +156,43 @@ func test_gang_war_hits_leave_evidence() -> void:
 		check(h.crime in _ev(ctx).items[crime.gun].crimes, "gun tagged")
 	for i: Dictionary in _k(ctx).incidents:
 		check(_ev(ctx).crimes.has(i.id), "incident has a crime id")
+
+
+func test_weapon_search_finds_drain_guns_sometimes_and_ocean_guns_never() -> void:
+	for c: Array in [[0.4, true], [0.9, false]]:
+		var ctx := _game(MODULES, {"gun_dropped_chance": 0.0, "casings_chance": 0.0})
+		ctx.get_module(&"evidence")._rules.search.sewer_find_chance = 1.0
+		ctx.state.section(&"city_sim").people[SHOOTER].smarts = c[0]
+		_shoot(ctx, "crime_1")
+		_plan(ctx, "search_weapon", "crime_1")
+		ctx.end_week()
+		check_eq(_k(ctx).items.size() == 1, c[1], "found at smarts %s" % c[0])
+	_done()
+
+
+func test_sewer_search_odds_come_from_content() -> void:
+	var ctx := _game(MODULES, {"gun_dropped_chance": 0.0, "casings_chance": 0.0})
+	ctx.get_module(&"evidence")._rules.search.sewer_find_chance = 0.0
+	ctx.state.section(&"city_sim").people[SHOOTER].smarts = 0.4
+	_shoot(ctx, "crime_1")
+	for i in 3:
+		_plan(ctx, "search_weapon", "crime_1")
+		ctx.end_week()
+	check(_k(ctx).items.is_empty(), "never found at 0%")
+	check_eq(_ev(ctx).items["item_1"].location, "sewer", "still in the drain")
+	_done()
+
+
+func test_probable_cause_is_a_score() -> void:
+	var ctx := _game()
+	var k := _k(ctx)
+	ctx.bus.publish(&"fact_learned", {"person": SHOOTER, "class": "street_name", "value": "x", "source": "test"})
+	check_eq(KnowledgeQueries.probable_cause(k, SHOOTER), 0, "nothing yet")
+	ctx.bus.publish(&"evidence_found", {"kind": "witness", "person": SHOOTER, "detail": "", "source": "test"})
+	check_eq(KnowledgeQueries.probable_cause(k, SHOOTER), 2, "witness +2")
+	check(not KnowledgeQueries.has_probable_cause(k, SHOOTER), "below 5")
+	check(JobRules.check(ctx, "arrest", SHOOTER).contains("2 of 5"), JobRules.check(ctx, "arrest", SHOOTER))
+	ctx.bus.publish(&"evidence_found", {"kind": "prints_on_gun", "person": SHOOTER, "detail": "", "source": "test"})
+	check_eq(KnowledgeQueries.probable_cause(k, SHOOTER), 7, "gun prints +5")
+	check(KnowledgeQueries.has_probable_cause(k, SHOOTER), "at or over 5")
+	_done()

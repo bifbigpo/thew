@@ -11,15 +11,20 @@ extends GameModule
 ## - A murder can leave shell casings (fired by that gun, sometimes with the
 ##   shooter's prints) and, rarely, the gun itself at the scene.
 ## - Afterwards the shooter gets rid of the gun by their smarts: the ocean
-##   (gone), a drain near the scene (recoverable later), or they keep it.
+##   (gone), a drain near the scene (a weapon search can find it), or they keep it.
 ## - A gun found on someone the unit arrests is seized.
 ##
 ## Player side (jobs in content/jobs/jobs.json marked "module": "evidence"):
 ##   liaise_scene   on a murder the police know of: the officer liaises with
 ##                  the officers on scene and gets what was recovered there.
+##   search_weapon  on a murder the police know of: searches the drains near
+##                  the scene. A gun dumped there is found at sewer_find_chance;
+##                  a gun thrown in the ocean never is, and the result reads the same.
 ##   lab_prints     on an item: are there prints on it, and how many sets.
 ##   print_match    on an item with prints: matches them against people whose
-##                  prints are on file (anyone the unit has arrested).
+##                  prints are on file (anyone the unit has arrested). A match
+##                  is evidence on that person (prints_on_gun or prints_on_casing),
+##                  which counts towards probable cause.
 ##   ballistics     on a gun or casing: which other recovered items the same
 ##                  gun fired, and so which crimes it is tied to.
 ## Results reach the player only through events the knowledge module stores:
@@ -37,7 +42,7 @@ extends GameModule
 ##   next_item
 
 const RULES_PATH := "res://content/evidence/evidence.json"
-const JOBS: Array[String] = ["liaise_scene", "lab_prints", "print_match", "ballistics"]
+const JOBS: Array[String] = ["liaise_scene", "search_weapon", "lab_prints", "print_match", "ballistics"]
 
 var _rules: Dictionary = {}
 
@@ -172,6 +177,23 @@ func _do_liaise_scene(ctx: GameContext, p: Dictionary) -> String:
 	return "The officers on scene handed over %d item%s." % [found, "" if found == 1 else "s"]
 
 
+func _do_search_weapon(ctx: GameContext, p: Dictionary) -> String:
+	var s := state(ctx)
+	var city := _city(ctx)
+	var place: String = s.crimes[p.target].place
+	var place_name: String = city.places[place].name
+	for item_id: String in _sorted(s.items):
+		var item: Dictionary = s.items[item_id]
+		if item.location == "sewer" and item.place == place:
+			if rng(ctx).randf() < float(_rules.search.sewer_find_chance):
+				item.location = "police"
+				ctx.bus.publish(&"item_found", {"item": item_id, "kind": item.kind,
+					"where": "Found in a drain near %s" % place_name, "source": "weapon search, %s" % p.officer_name})
+				return "Found a gun in a drain near %s." % place_name
+			break
+	return "Searched the drains near %s. No weapon found." % place_name
+
+
 func _do_lab_prints(ctx: GameContext, p: Dictionary) -> String:
 	var item: Dictionary = state(ctx).items[p.target]
 	var n: int = item.prints.size()
@@ -193,7 +215,7 @@ func _do_print_match(ctx: GameContext, p: Dictionary) -> String:
 			continue
 		var name := KnowledgeQueries.display_name(knowledge, person_id)
 		names.append(name)
-		ctx.bus.publish(&"evidence_found", {"kind": "prints_on_item", "person": person_id,
+		ctx.bus.publish(&"evidence_found", {"kind": "prints_on_" + item.kind, "person": person_id,
 			"detail": "Prints on %s" % label, "source": source})
 	var unmatched: int = item.prints.size() - names.size()
 	var value := ""

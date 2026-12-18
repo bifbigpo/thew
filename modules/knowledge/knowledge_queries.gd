@@ -26,18 +26,32 @@ static func display_name(knowledge: Dictionary, person_id: String) -> String:
 	return knowledge.people[person_id].label if knowledge.people.has(person_id) else "?"
 
 
-## Evidence kinds that show the person committed a crime.
-const CRIME_EVIDENCE: Array[String] = ["photographed_buy"]
+const PC_PATH := "res://content/knowledge/probable_cause.json"
+static var _pc: Dictionary = {}
 
 
-## Evidence of a crime on the person: what an arrest or subpoena needs.
-static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
+## Points and threshold from content/knowledge/probable_cause.json.
+static func pc_rules() -> Dictionary:
+	if _pc.is_empty():
+		_pc = Content.load_json(PC_PATH)
+	return _pc
+
+
+## The probable cause score on a person: the points of every piece of
+## evidence the unit holds on them.
+static func probable_cause(knowledge: Dictionary, person_id: String) -> int:
 	if not knowledge.people.has(person_id):
-		return false
+		return 0
+	var points: Dictionary = pc_rules().points
+	var total := 0
 	for e: Dictionary in knowledge.people[person_id].evidence:
-		if e.kind in CRIME_EVIDENCE:
-			return true
-	return false
+		total += int(points.get(e.kind, 0))
+	return total
+
+
+## Enough evidence for an arrest or a subpoena.
+static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
+	return probable_cause(knowledge, person_id) >= int(pc_rules().threshold)
 
 
 ## The known person whose phone this is, or "".
