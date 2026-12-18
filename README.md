@@ -115,6 +115,12 @@ right-click a string to cut it. Drag empty cork or use the wheel to look
 around. The `board` module keeps slots, card positions and strings
 (`BoardCommands`); placements are the player's guess and never checked.
 
+The wire room (`office/sections/wire_screen.gd`) is a computer screen:
+intercepted calls on the left, the chosen transcript on the right. Click a
+highlighted coded word to pick its meaning (shown as a note over the word),
+and click WHO? beside a voice to pick the suspect. It reads the `wiretap`
+section and acts through `WiretapCommands`.
+
 Portraits come from `PortraitGenerator.generate(seed, role, traits)`: a lit
 height-field face (sockets, cheekbones, nose, lips) with hair, clothes and
 accessories, plus mood (tired, angry, smug) and flaws (alcoholic). Officers'

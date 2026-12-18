@@ -16,7 +16,20 @@ func _process(_d: float) -> bool:
 			office.show_section(steps[f][0])
 		if frames == f + 4:
 			root.get_texture().get_image().save_png("/tmp/shot_%s.png" % steps[f][1])
+	if frames == 20:
+		_demo_wire()
+	if frames == 31:
+		# open the decode list on the first coded word, and save that too
+		var wire: Control = office._sections[&"wire"]
+		for h: Dictionary in wire._hits:
+			if h.kind == "phrase":
+				wire._act(h)
+				wire._hover = (h.rect as Rect2).end + Vector2(4, 16)
+				wire.queue_redraw()
+				break
 	if frames == 33:
+		root.get_texture().get_image().save_png("/tmp/shot_wire_decode.png")
+		office._sections[&"wire"]._popup = {}
 		_demo_board()
 	if frames == 38:
 		var board: Control = office._sections[&"board"]
@@ -88,6 +101,37 @@ func _demo_board() -> void:
 			BoardCommands.add_link(ctx, ids[1], item.id)
 			BoardCommands.move(ctx, item.id, Vector2(470, 40))
 	board.refresh()
+
+
+## Taps a suspect and runs two weeks so the wire room has calls, then decodes
+## a word and names a voice for the shots.
+func _demo_wire() -> void:
+	var ctx: GameContext = root.get_node("Game").ctx
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var k: Dictionary = ctx.state.section(&"knowledge")
+	var target := ""
+	for id: String in city.people:
+		if city.people[id].get("rank", "") == "right_hand":
+			target = id
+	if target == "":
+		target = k.people.keys()[0]
+	ctx.bus.publish(&"fact_learned", {"person": target, "class": "street_name", "value": city.people[target].alias, "source": "demo"})
+	ctx.bus.publish(&"fact_learned", {"person": target, "class": "phone", "value": city.people[target].phone, "source": "demo"})
+	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": target, "detail": "demo", "source": "demo"})
+	var why: String = WiretapCommands.request_tap(ctx, target)
+	if why != "":
+		push_warning("demo tap: " + why)
+	office._on_end_week()
+	office._on_end_week()
+	var wire: Dictionary = ctx.state.section(&"wiretap")
+	for c: Dictionary in wire.intercepts:
+		if not c.phrases.is_empty():
+			WiretapCommands.decode(ctx, c.id, c.phrases[0].id, 0)
+			WiretapCommands.attribute(ctx, c.id, "a", target)
+			var screen: Control = office._sections[&"wire"]
+			screen._selected = c.id
+			WiretapCommands.mark_read(ctx, c.id)
+			break
 
 
 func _mouse(target: Control, pos: Vector2, button: bool, pressed: bool) -> void:
