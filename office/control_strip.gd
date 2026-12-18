@@ -109,7 +109,7 @@ func _draw() -> void:
 		UiStyle.text_centered(self, r, r.position.y + 44, str(i + 1), UiStyle.EDGE, false)
 
 	var e := _end_rect()
-	draw_rect(e, UiStyle.RED_DARK if _hover != -1 else UiStyle.RED_DARK.lightened(0.15))
+	draw_rect(e, UiStyle.RED_DARK if _hover != -1 else GamePalette.snap(UiStyle.RED_DARK.lightened(0.15)))
 	UiStyle.frame(self, e, UiStyle.RED)
 	draw_rect(Rect2(e.position + Vector2(1, 1), Vector2(e.size.x - 2, 1)), UiStyle.RED)
 	UiStyle.text_centered(self, e, e.position.y + 14, "END", UiStyle.LIGHT)

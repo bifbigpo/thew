@@ -61,3 +61,22 @@ func test_officer_portrait_traits_follow_personality_and_flaw() -> void:
 	check_eq(t.get("sex"), "f", "fixed trait kept")
 	check_eq(t.get("mood"), "tired", "mood from personality")
 	check_eq(t.get("flaws"), ["alcoholic"], "alcoholic flaw")
+
+
+func test_palette_has_128_colours() -> void:
+	check_eq(GamePalette.colors().size(), 128, "palette size")
+
+
+func test_portraits_use_only_palette_colours() -> void:
+	var pal := {}
+	for c in GamePalette.colors():
+		pal[c.to_rgba32()] = true
+	var img := PortraitGenerator.generate(5, "staff", {"flaws": ["alcoholic"]})
+	var stray := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			c.a = 1.0
+			if not pal.has(c.to_rgba32()):
+				stray += 1
+	check_eq(stray, 0, "pixels outside the palette")

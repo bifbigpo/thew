@@ -15,7 +15,8 @@ extends RefCounted
 ##   braids), facial (none, stubble, beard, goatee, moustache), outfit
 ##   (shirt_tie, shirt, jacket, hoodie, tee, tracktop), cloth (hex), hat (none,
 ##   beanie, cap), glasses, scar, chain, earring (bools), eyes (hex),
-##   mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]).
+##   mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]),
+##   palette (bool, default true: snap to the shared 128-colour palette).
 ## The same seed and traits always give the same picture.
 
 const S := 96
@@ -783,4 +784,6 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 				c = Vector3(10, 8, 18)
 			c = c.clamp(Vector3.ZERO, Vector3.ONE * 255) / 255.0
 			out.set_pixel(x, y, Color(c.x, c.y, c.z))
+	if _t("palette", true):
+		GamePalette.snap_image(out)
 	return out

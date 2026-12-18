@@ -111,7 +111,15 @@ godot --headless --script res://tools/portrait_sheet.gd -- /tmp/faces.png 1
 ```
 
 The office background is drawn by `tools/art/office_scene.py` (Python with
-Pillow) and saved as `assets/office/office_bg.png`. To screenshot the office
+Pillow) and saved as `assets/office/office_bg.png`.
+
+Everything on screen uses one shared 128-colour palette,
+`assets/palette/wiretap128.png` (`GamePalette` in Godot). Generated
+portraits snap to it automatically. After redrawing any art in Python, snap
+it with `python3 tools/art/apply_palette.py <image.png>...`. To rebuild the
+palette itself from sample art: `python3 tools/art/build_palette.py <images>`.
+
+To screenshot the office
 screens (needs a display, for example xvfb-run):
 
 ```
