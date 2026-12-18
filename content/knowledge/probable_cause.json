@@ -1,0 +1,10 @@
+{
+	"_note": "Probable cause (Liam, 2026-12-18): a score per suspect. Each piece of evidence on them adds its points; at threshold or above the unit has probable cause for arrests, subpoenas and, later, warrants and court orders. Evidence kinds not listed add nothing. witness and prints_on_gun are Liam's numbers; the rest are placeholders.",
+	"threshold": 5,
+	"points": {
+		"photographed_buy": 5,
+		"prints_on_gun": 5,
+		"prints_on_casing": 3,
+		"witness": 2
+	}
+}

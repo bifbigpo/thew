@@ -1,5 +1,5 @@
 {
-	"_note": "Job types. skill = the officer skill rolled. target = place or person. Chance of success = base_chance + per_skill_point * skill, capped at max_chance. AP cost = ap_cost minus one for every skill_points_per_ap_off points of the job's skill above 1, never below 1. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
+	"_note": "Job types. skill = the officer skill rolled. target = place or person. Chance of success = base_chance + per_skill_point * skill, capped at max_chance. AP cost = ap_cost minus one for every skill_points_per_ap_off points of the job's skill above 1, never below 1. module = the module that runs the job (it needs to be switched on). chance = a fixed chance of success that ignores skill. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
 	"skill_points_per_ap_off": 2,
 	"phone_records_weeks": 4,
 	"base_chance": 0.35,
@@ -15,6 +15,11 @@
 		{"id": "arrest", "name": "Arrest", "skill": "street", "target": "person", "ap_cost": 3, "order": 3},
 		{"id": "ask_narcotics", "name": "Ask narcotics", "skill": "investigation", "target": "none", "ap_cost": 1, "order": 4},
 		{"id": "pull_records", "name": "Pull records", "skill": "investigation", "target": "person", "ap_cost": 1, "order": 5},
-		{"id": "phone_records", "name": "Subpoena phone records", "skill": "investigation", "target": "person", "ap_cost": 2, "order": 6}
+		{"id": "phone_records", "name": "Subpoena phone records", "skill": "investigation", "target": "person", "ap_cost": 2, "order": 6},
+		{"id": "liaise_scene", "name": "Liaise with scene officers", "module": "evidence", "skill": "investigation", "target": "incident", "ap_cost": 1, "order": 7},
+		{"id": "search_weapon", "name": "Search for the weapon", "module": "evidence", "skill": "investigation", "target": "incident", "ap_cost": 1, "chance": 1.0, "order": 7},
+		{"id": "lab_prints", "name": "Lab: test for prints", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 1, "order": 8},
+		{"id": "print_match", "name": "Match prints", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 1, "order": 9},
+		{"id": "ballistics", "name": "Ballistics", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 2, "order": 10}
 	]
 }

@@ -1,0 +1,39 @@
+{
+	"_note": "Placeholder rival gang. Same structure rules as the target gang, smaller. id_prefix keeps its people's and places' ids apart from the target gang's.",
+	"id": "kiln_street_crew",
+	"id_prefix": "ksc_",
+	"name": "Kiln Street Crew",
+	"discipline": 0.6,
+	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and lost enforcers replaced), recklessness (extra hits). money is spent on recruits and weekly costs; working corners earn income each week. Placeholder.",
+	"leader": {"aggression": 0.7, "recklessness": 0.6},
+	"money": 2500,
+	"income_per_corner": 250,
+	"_costs_note": "Weekly costs, paid at the end of each week. wages per active member by role; product per working corner; lawyers per member in custody or jail; car upkeep per active member with a car. Placeholder.",
+	"weekly_costs": {
+		"wages": {"leader": 0, "right_hand": 100, "enforcer": 50, "captain": 80, "lieutenant": 40, "stash_runner": 30, "corner_boss": 20, "money_taker": 10, "runner": 10, "lookout": 10},
+		"product_per_corner": 60,
+		"lawyer_per_locked_up": 50,
+		"car_upkeep": 30
+	},
+	"recruit_cost": 100,
+	"enforcer_cost": 300,
+	"structure": {
+		"enforcers": [3, 4],
+		"captains": 1,
+		"lieutenants_per_captain": 2,
+		"corners_per_lieutenant": [2, 3],
+		"stash_houses_per_captain": 1,
+		"corner_crew": ["money_taker", "runner", "lookout", "lookout"]
+	},
+	"rank_value": {"leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 3, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
+	"bail_threshold": 5,
+	"starting_intel": {},
+	"pools": {
+		"first": ["Marcus", "Owen", "Dwayne", "Lewis", "Tyrell", "Gary", "Darnell", "Jordan", "Ben", "Kerry", "Callum", "Reece", "Aaron", "Mikey", "Tariq", "Shaun", "Kyle", "Nathan", "Jamal", "Connor", "Dean", "Kieran", "Ryan", "Jerome", "Leon", "Marlon", "Tyler", "Josh", "Kofi", "Andre", "Lee", "Wayne", "Craig", "Danny", "Rico", "Femi", "Kwame", "Sammy", "Devon", "Kai"],
+		"last": ["Ellis", "Morgan", "Baker", "Osei", "Riley", "Parsons", "Doherty", "Simms", "Hart", "Quinn", "Lowe", "Fisher", "Hayes", "Ward", "Bishop", "Oduya", "Stone", "Webb", "Ford", "Marsh", "Day", "Rowe", "Banks", "Nash", "Akintola"],
+		"alias": ["Kilo", "Razor", "Smokey", "Blade", "Dread", "Cutter", "Magic", "Shadow", "Bullet", "Hammer", "Vex", "Zeus", "Snake", "Fury", "Rex", "Storm", "Jinx", "Bolt", "Diesel", "Jester", "Rogue", "Mamba", "Cobra", "Viper", "Sniper", "Havoc", "Brick", "Gunner", "Kaos", "Fang", "Wolf", "Hawk", "Raven", "Blaze", "Steel", "Ice", "Frost", "Tornado", "Echo", "Onyx", "Ruckus", "Scope"],
+		"voice": ["deep, unhurried", "soft, precise", "gravelly, short-tempered", "flat, barely speaks", "fast, loud", "nasal, sarcastic", "husky", "high, nervous", "mumbling", "sharp", "raspy", "sleepy, slow", "young, quick", "drawling", "croaky", "calm, low", "loud, swears a lot", "whispery", "booming"],
+		"streets": ["Kiln Street", "Brick Lane", "Furnace Road", "Clay Pit Way", "Ash Grove", "Cinder Row", "Potter Street", "Glaze Court", "Chimney Walk", "Slag Lane", "Forge Street", "Ember Close"],
+		"cars": ["black Audi Q7", "white BMW X5", "grey Ford Ranger", "red Seat Leon", "silver Toyota Prius", "black Mercedes Sprinter"]
+	}
+}

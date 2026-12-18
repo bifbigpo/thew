@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/evidence/evidence_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"evidence"
+display_name = "Evidence"
+description = "Physical evidence that gang crimes leave behind, with hidden tags, and the jobs that recover and test it."
+depends_on = Array[StringName]([&"city_sim"])
+module_script = ExtResource("2_mod")

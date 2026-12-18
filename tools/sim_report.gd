@@ -13,9 +13,15 @@ func _initialize() -> void:
 		ctx.end_week()
 	var city: Dictionary = ctx.state.section(&"city_sim")
 
-	print("%s (discipline %.1f), seed %d\n" % [city.gang.name, city.gang.discipline, seed_value])
+	print("Target: %s (discipline %.1f), seed %d" % [city.gang.name, city.gang.discipline, seed_value])
+	for g: String in city.gangs:
+		var size: int = city.people.values().filter(func(x): return x.gang == g).size()
+		print("  %s: %d members" % [city.gangs[g].name, size])
+	print("")
 	for p: String in city.people:
 		var person: Dictionary = city.people[p]
+		if person.gang != city.gang.id:
+			continue
 		var runs: String = (" runs " + city.places[person.runs].name) if person.runs != "" else ""
 		print("  %-13s %-16s \"%s\"  %s%s" % [person.rank, person.name, person.alias, person.phone, runs])
 	print("\nStarting intel: gang name, %s, %s\n" % [

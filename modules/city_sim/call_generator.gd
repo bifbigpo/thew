@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## A call: {id, week, day, from, to, from_phone, to_phone, topic, pertinent, mentions}
 ## mentions lists other people or places the call names, which is how a call
-## links the player to someone new to watch.
+## links the player to someone new to watch. People only call their own
+## gang; talk about other gangs can name someone in a rival gang.
 
 const SAME_CREW_WEIGHT := 3.0
 
@@ -60,6 +61,7 @@ static func _partners_for(city: Dictionary, caller_id: String, topic: Dictionary
 	if topic.pairs is String and topic.pairs == "linked":
 		return linked_people(city, caller_id)
 	var rank: String = city.people[caller_id].rank
+	var gang: String = city.people[caller_id].gang
 	var wanted := {}
 	for pair: Array in topic.pairs:
 		if pair[0] == rank:
@@ -68,7 +70,7 @@ static func _partners_for(city: Dictionary, caller_id: String, topic: Dictionary
 			wanted[pair[0]] = true
 	var out := []
 	for other: String in _active_ids(city):
-		if other != caller_id and wanted.has(city.people[other].rank):
+		if other != caller_id and city.people[other].gang == gang and wanted.has(city.people[other].rank):
 			out.append(other)
 	return out
 
@@ -105,27 +107,31 @@ static func _pick_partner(city: Dictionary, caller_id: String, partners: Array, 
 
 
 static func _mentions(city: Dictionary, kind: String, a: String, b: String, rng: RandomNumberGenerator) -> Array:
+	var gang: String = city.people[a].gang
 	match kind:
 		"corner", "stash_house":
 			for who in [a, b]:
-				var runs: String = city.people[who].runs
-				if runs != "" and city.places[runs].kind == kind:
-					return [runs]
-			return _random_of(_places_of_kind(city, kind), rng)
+				for at: String in [city.people[who].runs, city.people[who].works]:
+					if at != "" and city.places[at].kind == kind:
+						return [at]
+			return _random_of(_places_of_kind(city, kind, gang), rng)
 		"place":
-			var ids: Array = city.places.keys()
+			var ids: Array = city.places.keys().filter(func(p): return city.places[p].gang == gang)
 			ids.sort()
 			return _random_of(ids, rng)
 		"person":
-			var others := _active_ids(city).filter(func(p): return p != a and p != b)
+			var others := _active_ids(city).filter(func(p): return p != a and p != b and city.people[p].gang == gang)
 			return _random_of(others, rng)
+		"rival":
+			var rivals := _active_ids(city).filter(func(p): return city.people[p].gang != gang)
+			return _random_of(rivals, rng)
 	return []
 
 
-static func _places_of_kind(city: Dictionary, kind: String) -> Array:
+static func _places_of_kind(city: Dictionary, kind: String, gang: String) -> Array:
 	var out := []
 	for place_id: String in city.places:
-		if city.places[place_id].kind == kind:
+		if city.places[place_id].kind == kind and city.places[place_id].gang == gang:
 			out.append(place_id)
 	out.sort()
 	return out
