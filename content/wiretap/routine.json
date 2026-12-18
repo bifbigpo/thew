@@ -1,0 +1,40 @@
+{
+	"_note": "Wording for routine calls (call topics in content/city/call_topics.json), as alternating lines between the caller and the person called. [Brackets] mark coded words (see codes.json). {place} is the place the call mentions, {person} the person it mentions (their street name). A line that needs {place} or {person} is only used when the call mentions one. Placeholders for Liam to replace.",
+	"topics": {
+		"re_up": [
+			["Running low on [cookies] at {place}.", "[The cake] coming tonight."],
+			["Need [new shoes] down {place}.", "I'll send the boy round."],
+			["We out at {place}. Need [the cake].", "Give it an hour."]
+		],
+		"stash_move": [
+			["Moving everything out of [the shop] Thursday.", "Where to?", "Tell you face to face."],
+			["[The shop] at {place} is hot. Clean it out.", "Done by tonight."]
+		],
+		"meeting": [
+			["[A party] at {place}, ten o'clock.", "I'll be there."],
+			["[The old man] wants you at [the usual place].", "What for?", "Just come."]
+		],
+		"plans": [
+			["We need more [tickets] this month.", "I'm on it."],
+			["Time to open another [store].", "Where at?", "Not on the phone."]
+		],
+		"other_gangs": [
+			["[The other team] been round {place}.", "Keep eyes on them."],
+			["Saw {person} from [the other team] last night.", "Where at?", "Don't worry about it."]
+		],
+		"violence": [
+			["Get [cousin] ready. Might need him.", "He stays ready."],
+			["{person} been talking. Might need to [fix the car].", "Say the word."]
+		],
+		"beef": [
+			["{person} been short on [tickets] again.", "I'll talk to him."],
+			["Me and {person} gonna have a problem.", "Not over the phone, man."]
+		],
+		"chatter": [
+			["You watch the game?", "Nah, missed it.", "Man, you missed out."],
+			["Where you at?", "At my mum's.", "Call me later."],
+			["You got a charger I can borrow?", "Yeah, come by."],
+			["What you eating?", "Chicken. Why?", "Bring me some."]
+		]
+	}
+}

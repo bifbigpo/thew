@@ -66,6 +66,7 @@ skipped with a warning.
 | `jobs` | Prices actions in AP and resolves hand-to-hands, photos, stop and ID, arrests (then charge or release), asking narcotics, record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
 | `budget` | The unit's money (`content/budget/budget.json`): weekly funds, and spending recorded from `money_spent` events. Off means nothing costs money |
 | `evidence` | Physical evidence with hidden tags (`content/evidence/evidence.json`): enforcers' guns carry their prints and crimes, murders can leave casings or the gun at the scene, and shooters dump guns by smarts (ocean, drain, or keep). Adds the jobs liaise with scene officers, search for the weapon, lab prints, print match and ballistics. Off means no evidence and those jobs are refused |
+| `wiretap` | Phone taps (`content/wiretap/`): `WiretapCommands.request_tap` needs a known number and probable cause. Every call on a tapped phone becomes an intercept with lines, coded phrases to decode from a list, voices to attribute, and a goal per tap (catch a pertinent call within the tap period or it lapses). Wrong decodes are never flagged. Off means no wire |
 | `debug_log` | Example module that prints each phase. Off by default |
 
 ## Running
