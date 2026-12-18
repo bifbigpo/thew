@@ -1,23 +1,24 @@
 class_name UiStyle
 extends RefCounted
 ## Colours and drawing helpers shared by the office screens, matching the
-## approved office art (cold blue, neon accents).
+## approved office art. Colours go through GamePalette so they follow the
+## palette variant.
 
-const BG := Color("07091c")
-const PANEL := Color("10163a")
-const PANEL_HI := Color("1c2860")
-const EDGE := Color("2e3f8a")
-const EDGE_HI := Color("9ec2ff")
-const ACCENT := Color("3ff0ff")
-const TEXT := Color("e0ecff")
-const TEXT_DIM := Color("a6b8e8")
-const TEXT_FAINT := Color("2e3f8a")
-const SHADOW := Color("04040c")
-const GREEN := Color("3fe07a")
-const AMBER := Color("ffb03a")
-const RED := Color("ff3b4e")
-const RED_DARK := Color("9e1430")
-const LIGHT := Color("f4f8ff")
+static var BG := GamePalette.snap(Color("07091c"))
+static var PANEL := GamePalette.snap(Color("10163a"))
+static var PANEL_HI := GamePalette.snap(Color("1c2860"))
+static var EDGE := GamePalette.snap(Color("2e3f8a"))
+static var EDGE_HI := GamePalette.snap(Color("9ec2ff"))
+static var ACCENT := GamePalette.snap(Color("3ff0ff"))
+static var TEXT := GamePalette.snap(Color("e0ecff"))
+static var TEXT_DIM := GamePalette.snap(Color("a6b8e8"))
+static var TEXT_FAINT := GamePalette.snap(Color("2e3f8a"))
+static var SHADOW := GamePalette.snap(Color("04040c"))
+static var GREEN := GamePalette.snap(Color("3fe07a"))
+static var AMBER := GamePalette.snap(Color("ffb03a"))
+static var RED := GamePalette.snap(Color("ff3b4e"))
+static var RED_DARK := GamePalette.snap(Color("9e1430"))
+static var LIGHT := GamePalette.snap(Color("f4f8ff"))
 
 
 ## A 1px rectangle outline, pixel exact.

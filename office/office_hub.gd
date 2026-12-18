@@ -21,7 +21,7 @@ const HOTSPOTS := [
 var level := 1:
 	set(value):
 		level = value
-		_background = load(BACKGROUNDS.get(level, BACKGROUNDS[1]))
+		_background = GamePalette.texture(BACKGROUNDS.get(level, BACKGROUNDS[1]))
 		queue_redraw()
 
 var _background: Texture2D

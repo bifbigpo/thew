@@ -27,7 +27,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(640, 72)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for id in SECTIONS:
-		_icons[id] = load("res://assets/ui/icons/%s.png" % id)
+		_icons[id] = GamePalette.texture("res://assets/ui/icons/%s.png" % id)
 
 
 func _button_rect(i: int) -> Rect2:

@@ -1,29 +1,42 @@
 class_name GamePalette
 extends RefCounted
 ## The game's shared 128-colour palette (assets/palette/wiretap128.png, built
-## by tools/art/build_palette.py). Generated art, such as portraits, is snapped
-## to it so everything on screen comes from the same 128 colours.
+## by tools/art/build_palette.py). All art is drawn in those 128 colours, then
+## shown through a graded copy of the palette with the same order (for example
+## wiretap128_grime.png, from tools/art/grade_palette.py): each base colour is
+## swapped for the entry at the same index. Set VARIANT to "" for the base look.
 
 const PATH := "res://assets/palette/wiretap128.png"
+const VARIANT := "grime"
 
 static var _colors: PackedColorArray = PackedColorArray()
 static var _labs: PackedVector3Array = PackedVector3Array()
 static var _cache: Dictionary = {}
+static var _textures: Dictionary = {}
 
 
+static func _swatch(path: String) -> PackedColorArray:
+	var out := PackedColorArray()
+	var img: Image = (load(path) as Texture2D).get_image()
+	img.convert(Image.FORMAT_RGB8)
+	for y in img.get_height():
+		for x in img.get_width():
+			out.append(img.get_pixel(x, y))
+	return out
+
+
+## The 128 colours as shown on screen (the graded variant), in base order.
 static func colors() -> PackedColorArray:
 	if _colors.is_empty():
-		var img: Image = (load(PATH) as Texture2D).get_image()
-		img.convert(Image.FORMAT_RGB8)
-		for y in img.get_height():
-			for x in img.get_width():
-				var c := img.get_pixel(x, y)
-				_colors.append(c)
-				_labs.append(_lab(c))
+		var base := _swatch(PATH)
+		for c in base:
+			_labs.append(_lab(c))
+		_colors = base if VARIANT == "" else _swatch(PATH.replace(".png", "_%s.png" % VARIANT))
 	return _colors
 
 
-## The nearest palette colour (by perceived difference, in Lab).
+## Snaps a colour to the nearest base colour (by perceived difference, in Lab)
+## and returns how that entry is shown.
 static func snap(c: Color) -> Color:
 	var key := c.to_rgba32()
 	if _cache.has(key):
@@ -41,7 +54,7 @@ static func snap(c: Color) -> Color:
 	return pal[best]
 
 
-## Snaps every pixel of an image in place.
+## Snaps every pixel of an image in place, keeping alpha.
 static func snap_image(img: Image) -> void:
 	for y in img.get_height():
 		for x in img.get_width():
@@ -49,6 +62,18 @@ static func snap_image(img: Image) -> void:
 			var s := snap(c)
 			s.a = c.a
 			img.set_pixel(x, y, s)
+
+
+## Loads art drawn in the base palette and returns it in the shown palette.
+static func texture(path: String) -> Texture2D:
+	if _textures.has(path):
+		return _textures[path]
+	var img: Image = (load(path) as Texture2D).get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	snap_image(img)
+	var tex := ImageTexture.create_from_image(img)
+	_textures[path] = tex
+	return tex
 
 
 static func _lab(c: Color) -> Vector3:

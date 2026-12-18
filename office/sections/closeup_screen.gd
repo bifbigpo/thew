@@ -22,10 +22,10 @@ func refresh() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("0b1024"))
+	draw_rect(Rect2(Vector2.ZERO, size), GamePalette.snap(Color("0b1024")))
 	# faint scanline texture
 	for y in range(0, int(size.y), 3):
-		draw_rect(Rect2(0, y, size.x, 1), Color("0e142c"))
+		draw_rect(Rect2(0, y, size.x, 1), GamePalette.snap(Color("0e142c")))
 	var panel := Rect2(8, 8, size.x - 16, size.y - 14)
 	draw_rect(panel, UiStyle.PANEL)
 	UiStyle.frame(self, panel, UiStyle.EDGE)

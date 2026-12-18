@@ -119,6 +119,13 @@ portraits snap to it automatically. After redrawing any art in Python, snap
 it with `python3 tools/art/apply_palette.py <image.png>...`. To rebuild the
 palette itself from sample art: `python3 tools/art/build_palette.py <images>`.
 
+The game shows the art through a graded copy of the palette, picked by
+`GamePalette.VARIANT` (now `"grime"`, from `assets/palette/wiretap128_grime.png`).
+Each base colour is swapped for the entry at the same index, so art stays
+drawn in the base palette and a new look is one swatch. Make one with
+`python3 tools/art/grade_palette.py grime`; set `VARIANT` to `""` for the
+base colours.
+
 To screenshot the office
 screens (needs a display, for example xvfb-run):
 

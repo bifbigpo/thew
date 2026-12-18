@@ -80,3 +80,10 @@ func test_portraits_use_only_palette_colours() -> void:
 			if not pal.has(c.to_rgba32()):
 				stray += 1
 	check_eq(stray, 0, "pixels outside the palette")
+
+
+func test_shown_palette_swaps_base_colours_by_index() -> void:
+	var base := Image.load_from_file(ProjectSettings.globalize_path(GamePalette.PATH))
+	check_eq(base.get_width() * base.get_height(), GamePalette.colors().size(), "variant matches base size")
+	var first := base.get_pixel(0, 0)
+	check(GamePalette.snap(first).is_equal_approx(GamePalette.colors()[0]), "base entry 0 shows as variant entry 0")
