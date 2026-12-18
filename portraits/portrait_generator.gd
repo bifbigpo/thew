@@ -124,6 +124,14 @@ func _quantize(val: PackedFloat32Array, pal: PackedVector3Array, noise: float, d
 	return out
 
 
+## A few tones picked from a full ramp, for flat, poster-like areas.
+static func _flat(full: PackedVector3Array, picks: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in picks:
+		out.append(full[i])
+	return out
+
+
 func _field(f: Callable) -> PackedFloat32Array:
 	var out := PackedFloat32Array(); out.resize(S * S)
 	for y in S:
@@ -183,9 +191,11 @@ func _mix(x: float, y: float, col: Vector3, keep: float) -> void:
 
 # ---------------------------------------------------------------- build
 
-var skin: PackedVector3Array
-var hair: PackedVector3Array
+var skin: PackedVector3Array        # full ramp, used for small details
+var skin_flat: PackedVector3Array   # 4 tones for the face and neck planes
+var hair: PackedVector3Array        # full ramp: hair keeps its detail
 var cloth: PackedVector3Array
+var cloth_flat: PackedVector3Array  # 3 tones for clothes
 var cx: float; var top: float; var chin: float; var rx: float; var jaw: float
 var cheek_y := 48.0
 var yaw: float
@@ -290,6 +300,8 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	var flush := _ramp("#c0605a", 7)
 	hair = _ramp(hair_hex, 7, 0.25, 1.2 if hair_hex in GREYS else 1.6)
 	cloth = _ramp(cloth_hex, 6, 0.3, 1.5)
+	skin_flat = _flat(skin, [1, 3, 5, 6])
+	cloth_flat = _flat(cloth, [1, 3, 4])
 
 	# ---------------- geometry
 	yaw = R.randf_range(-0.22, 0.22)
@@ -356,15 +368,17 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		v -= clampf((y - (chin - 4)) / 4.0, 0, 1) * 0.32
 		v += sh[1][i] * 0.6
 		return v)
-	var face_rgb := _quantize(light, skin, 0.006, 0.18)
+	for i in S * S:   # flatten: pull the light toward the middle so most of the face is one tone
+		light[i] = 0.62 + (light[i] - 0.62) * 0.8
+	var face_rgb := _quantize(light, skin_flat, 0.0, 0.0)
 	if alcoholic:
-		var fr := _quantize(light, flush, 0.006, 0.18)
+		var fr := _quantize(light, _flat(flush, [1, 3, 5, 6]), 0.0, 0.0)
 		for y in S:
 			for x in S:
 				var i := y * S + x
 				var fl := _gauss(x, y, eL - 2, eye_y + 6, 3.5, 2.5) + _gauss(x, y, eR + 2, eye_y + 6, 3.5, 2.5) \
 					+ _gauss(x, y, fx + yaw * 2.5, nose_y - 1.5, 2.6, 2.6) * 1.4
-				var a := clampf(fl * 0.75, 0, 0.8)
+				var a := 0.6 if fl > 0.45 else 0.0
 				face_rgb[i] = face_rgb[i] * (1 - a) + fr[i] * a
 
 	# ---------------- background
@@ -409,7 +423,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var v: float = 0.55 - (x - cx) / neck_w * 0.25
 		if y > chin - 2: v -= clampf(1 - (y - chin) / 6.0, 0, 1) * 0.35
 		return v)
-	_paint(neck, _quantize(nl, skin, 0.006, 0.2))
+	_paint(neck, _quantize(nl, skin_flat, 0.0, 0.0))
 
 	var sh_y := 80.0 + (1.0 if sex == "f" else 0.0)
 	var shoulder_w := 30.0 if sex == "m" else 25.0
@@ -430,7 +444,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	var bodyval := _field(func(x, y):
 		var i := int(y) * S + int(x)
 		return 0.15 + bsh[0][i] * 0.8 + bsh[1][i] * 0.3)
-	_paint(body, _quantize(bodyval, cloth, 0.004, 0.2))
+	_paint(body, _quantize(bodyval, cloth_flat, 0.0, 0.0))
 
 	if outfit in ["shirt_tie", "shirt", "jacket"]:
 		var shirt := _ramp("#dcdfe6", 6, 0.35, 1.15) if outfit != "shirt" else _ramp(_pick(["#d8dce4", "#9ab0cc", "#c8b89a"]), 6, 0.35, 1.2)
@@ -445,11 +459,11 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		for i in S * S:
 			m[i] = 1 if v[i] and (body[i] or (neck[i] and i / S > chin + 4)) else 0
 		var sv := _field(func(x, y): return 0.55 - (x - cx) / 30.0 + clampf((sh_y - y) / 6.0, 0, 1) * 0.2)
-		_paint(m, _quantize(sv, shirt, 0.02, 0.6))
+		_paint(m, _quantize(sv, _flat(shirt, [1, 3, 5]), 0.0, 0.0))
 		for side in [-1, 1]:
 			var cm := _poly([[cx + side * 1, sh_y - 1], [cx + side * 8, sh_y - 7], [cx + side * 10, sh_y - 3], [cx + side * 4, sh_y + 4]])
 			var flat := _field(func(_x, _y): return 0.75 if side < 0 else 0.45)
-			_paint(cm, _quantize(flat, shirt, 0.02, 0.5))
+			_paint(cm, _quantize(flat, _flat(shirt, [1, 3, 5]), 0.0, 0.0))
 		if outfit == "shirt_tie":
 			var tie := _ramp(_pick(["#7a1e2c", "#1e3270", "#2a4a34", "#5a4020", "#3a3a3a"]), 5, 0.4, 1.3)
 			var loose := mood == "tired" or alcoholic
@@ -457,7 +471,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 			var knot := _poly([[cx - 2.5 + off, sh_y - 2], [cx + 2.5 + off, sh_y - 2], [cx + 1.5 + off, sh_y + 2], [cx - 1.5 + off, sh_y + 2]])
 			var blade := _poly([[cx - 1.5 + off, sh_y + 2], [cx + 1.5 + off, sh_y + 2], [cx + 3.5 + off, S], [cx - 3.5 + off, S]])
 			for i in S * S: knot[i] = knot[i] | blade[i]
-			_paint(knot, _quantize(_field(func(x, _y): return 0.55 - (x - cx - off) / 8.0), tie, 0.02, 0.6))
+			_paint(knot, _quantize(_field(func(x, _y): return 0.55 - (x - cx - off) / 8.0), _flat(tie, [1, 2, 3]), 0.0, 0.0))
 			if loose:
 				_paint_c(_poly([[cx - 2, sh_y - 5], [cx + 1, sh_y - 5], [cx, sh_y - 1]]), skin[3])
 	elif outfit == "hoodie":
@@ -466,7 +480,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 			var w: float = neck_w + 9 - maxf(0, y - sh_y) * 0.3
 			if absf(x - cx) > w: return false
 			return not (absf(x - cx) < neck_w + 0.5) or y > sh_y + 1)
-		_paint(hood, _quantize(_field(func(x, _y): return 0.45 - (x - cx) / 40.0 + 0.15 * sin((x - cx) * 0.6)), cloth, 0.02, 0.6))
+		_paint(hood, _quantize(_field(func(x, _y): return 0.45 - (x - cx) / 40.0 + 0.15 * sin((x - cx) * 0.6)), cloth_flat, 0.0, 0.0))
 		for s_ in [-4, 4]:
 			_paint_c(_mask(func(x, y): return absf(x - cx - s_) < 0.6 and y > sh_y + 4 and y < sh_y + 14 + absi(s_) % 3), cloth[cloth.size() - 1])
 	elif outfit == "tee":
@@ -479,12 +493,12 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		_paint_c(_mask(func(x, y): return body[int(y) * S + int(x)] and absf(absf(x - cx) - (prof[int(y)] - 4)) < 1.2 and y > sh_y), Vector3(225, 225, 232))
 		_paint_c(_mask(func(x, y): return absf(x - cx) < 0.6 and y > sh_y - 4), Vector3(170, 170, 180))
 		var collar := _mask(func(x, y): return absf(x - cx) < neck_w + 2 and y > sh_y - 7 and y < sh_y - 2 and not absf(x - cx) < 1)
-		_paint(collar, _quantize(_field(func(x, _y): return 0.5 - (x - cx) / 20.0), cloth, 0.02, 0.5))
+		_paint(collar, _quantize(_field(func(x, _y): return 0.5 - (x - cx) / 20.0), cloth_flat, 0.0, 0.0))
 	if outfit == "jacket":
 		for side in [-1, 1]:
 			var lap := _poly([[cx + side * 3, sh_y + 3], [cx + side * 11, sh_y - 3], [cx + side * 20, S], [cx + side * 7, S]])
 			for i in S * S: lap[i] = lap[i] & body[i]
-			_paint(lap, _quantize(_field(func(_x, _y): return 0.6 if side < 0 else 0.3), cloth, 0.03, 0.6))
+			_paint(lap, _quantize(_field(func(_x, _y): return 0.6 if side < 0 else 0.3), cloth_flat, 0.0, 0.0))
 	if chain:
 		var gold := _ramp("#d8a838", 5, 0.4, 1.4)
 		for k in 40:
@@ -502,7 +516,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 		var ex: float = cx + side * (w + 0.5)
 		var em := _mask(func(x, y): return pow(absf((x - ex) / 2.6), 2) + pow((y - (eye_y + 5)) / 5.5, 2) < 1 and not face_mask[int(y) * S + int(x)])
 		var ev := _field(func(x, y): return 0.45 - side * 0.1 - _gauss(x, y, ex, eye_y + 5, 1, 2, 0.25))
-		_paint(em, _quantize(ev, skin, 0.01, 0.5))
+		_paint(em, _quantize(ev, skin_flat, 0.0, 0.0))
 		if earring and side < 0:
 			_put(ex, eye_y + 10, Vector3(255, 225, 130)); _put(ex, eye_y + 11, Vector3(190, 150, 60))
 
@@ -721,13 +735,13 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 			var v: float = 0.25 + hsh[0][int(y) * S + int(x)] * 0.8
 			if beanie and y > hairline - 4: v += 0.08 * sin(x * 1.6)
 			return v)
-		_paint(m, _quantize(hv, hc, 0.02, 0.6))
+		_paint(m, _quantize(hv, _flat(hc, [1, 3, 4]), 0.0, 0.0))
 		if not beanie:
 			var brim := _mask(func(x, y):
 				var bt := clampf((x - fx) / (rx + 2), -1, 1)
 				var by: float = hairline - 2 + 2.5 * (1 - bt * bt)
 				return absf(x - fx) < rx + 2 and y >= by - 1.5 and y < by + 1.5)
-			_paint(brim, _quantize(_field(func(x, _y): return 0.35 - (x - fx) / 60.0), hc, 0.02, 0.5))
+			_paint(brim, _quantize(_field(func(x, _y): return 0.35 - (x - fx) / 60.0), _flat(hc, [1, 3, 4]), 0.0, 0.0))
 			for y in S:
 				for x in S:
 					var i := y * S + x
