@@ -1,0 +1,416 @@
+class_name WireScreen
+extends CloseupScreen
+## The wire room close-up: a computer screen. Intercepted calls are listed on
+## the left (day, time, other number, length; a dot for unread). The chosen
+## call's transcript is on the right, with each voice's description. Coded
+## words are highlighted: click one to pick what it means from a list, and the
+## pick is written over the word like a handwritten note. Click WHO? beside a
+## voice to pick which suspect it is. Nothing says whether a pick is right.
+## Reads the wiretap section; changes go through WiretapCommands.
+
+const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+const CH := 6                 # character width of the pixel font
+const LIST_W := 168
+const LIST_ROW := 11
+const LINE_H := 19            # transcript row: a note above, the words below
+
+var _selected := ""
+var _list_scroll := 0
+var _text_scroll := 0
+var _hits: Array[Dictionary] = []   # clickable areas found while drawing
+var _popup: Dictionary = {}         # {rect, title, options, pick Callable}
+var _hover := Vector2(-1, -1)
+
+
+func _ready() -> void:
+	super()
+	title = "WIRE ROOM"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	refresh()
+
+
+func refresh() -> void:
+	placeholder = ""
+	if not Game.ctx.has_module(&"wiretap"):
+		placeholder = "Wiretap module is switched off."
+	elif _selected == "" or WiretapQueries.intercept(_wire(), _selected).is_empty():
+		var list := _intercepts()
+		_selected = list[0].id if not list.is_empty() else ""
+		_text_scroll = 0
+	queue_redraw()
+
+
+func _wire() -> Dictionary:
+	return Game.ctx.state.section(&"wiretap")
+
+
+## Newest first.
+func _intercepts() -> Array:
+	var list: Array = _wire().get("intercepts", []).duplicate()
+	list.sort_custom(func(a, b): return [a.week, a.day, a.minute] > [b.week, b.day, b.minute])
+	return list
+
+
+## The computer's screen, inside the monitor.
+func screen_rect() -> Rect2:
+	return Rect2(30, 18, size.x - 60, size.y - 44)
+
+
+# ---------------------------------------------------------------- text
+
+## A transcript line without the [ ] marks, and where each coded phrase sits.
+## Returns {text, spans [{from, to, phrase}]}.
+static func parse_line(text: String, phrase_ids: Array) -> Dictionary:
+	var out := ""
+	var spans: Array = []
+	var i := 0
+	var n := 0
+	while i < text.length():
+		var open := text.find("[", i)
+		if open < 0:
+			out += text.substr(i)
+			break
+		var close := text.find("]", open)
+		if close < 0:
+			out += text.substr(i)
+			break
+		out += text.substr(i, open - i)
+		var word := text.substr(open + 1, close - open - 1)
+		spans.append({"from": out.length(), "to": out.length() + word.length(),
+			"phrase": phrase_ids[n] if n < phrase_ids.size() else ""})
+		out += word
+		n += 1
+		i = close + 1
+	return {"text": out, "spans": spans}
+
+
+## Word-wraps to chars per row. Returns [{start, text}] with start offsets
+## into the original string, so highlights can follow the words.
+static func wrap_text(text: String, chars: int) -> Array:
+	var rows: Array = []
+	var start := 0
+	while start < text.length():
+		while start < text.length() and text[start] == " ":
+			start += 1
+		if start >= text.length():
+			break
+		var end := mini(start + chars, text.length())
+		if end < text.length():
+			var space := text.rfind(" ", end)
+			if space > start:
+				end = space
+		rows.append({"start": start, "text": text.substr(start, end - start)})
+		start = end
+	return rows
+
+
+static func clock(minute: int) -> String:
+	return "%02d:%02d" % [(minute / 60) % 24, minute % 60]
+
+
+static func length_text(seconds: int) -> String:
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+func _name(person_id: String) -> String:
+	if person_id == "":
+		return "WHO?"
+	return KnowledgeQueries.display_name(Game.ctx.state.section(&"knowledge"), person_id).to_upper()
+
+
+# ---------------------------------------------------------------- input
+
+func _gui_input(event: InputEvent) -> void:
+	if not Game.ctx.has_module(&"wiretap"):
+		return
+	if event is InputEventMouseMotion:
+		_hover = event.position
+		queue_redraw()
+	elif event is InputEventMouseButton and event.pressed:
+		var p: Vector2 = event.position
+		var s := screen_rect()
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				var d := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+				if p.x < s.position.x + LIST_W + 6:
+					_list_scroll = clampi(_list_scroll + d, 0, maxi(0, _intercepts().size() - 4))
+				else:
+					_text_scroll = maxi(0, _text_scroll + d * LINE_H)
+			MOUSE_BUTTON_LEFT:
+				_click(p)
+			MOUSE_BUTTON_RIGHT:
+				_popup = {}
+		queue_redraw()
+
+
+func _click(p: Vector2) -> void:
+	if not _popup.is_empty():
+		var r: Rect2 = _popup.rect
+		if r.has_point(p):
+			var i := int((p.y - r.position.y - 12) / 10)
+			if i >= 0 and i < _popup.options.size():
+				_popup.pick.call(i)
+		_popup = {}
+		return
+	for h in _hits:
+		if (h.rect as Rect2).has_point(p):
+			_act(h)
+			return
+
+
+func _act(h: Dictionary) -> void:
+	var ctx := Game.ctx
+	match h.kind:
+		"call":
+			_selected = h.id
+			_text_scroll = 0
+			WiretapCommands.mark_read(ctx, h.id)
+		"phrase":
+			var phrase: Dictionary = h.phrase
+			var intercept_id: String = _selected
+			_open_popup(h.rect, "WHAT DOES \"%s\" MEAN?" % String(phrase.text).to_upper(), phrase.options,
+				func(i: int): WiretapCommands.decode(ctx, intercept_id, phrase.id, i))
+		"voice":
+			var people := _known_people()
+			var names: Array = ["UNKNOWN"]
+			for id in people:
+				names.append(_name(id))
+			var intercept_id: String = _selected
+			var side: String = h.side
+			_open_popup(h.rect, "WHO IS VOICE %s?" % side.to_upper(), names,
+				func(i: int): WiretapCommands.attribute(ctx, intercept_id, side, "" if i == 0 else people[i - 1]))
+
+
+func _known_people() -> Array:
+	var k: Dictionary = Game.ctx.state.section(&"knowledge")
+	var ids: Array = k.get("people", {}).keys()
+	ids.sort_custom(func(a, b): return _name(a) < _name(b))
+	return ids
+
+
+func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable) -> void:
+	var w := UiStyle.text_width(heading) + 12
+	for o in options:
+		w = maxi(w, UiStyle.text_width(String(o).to_upper()) + 16)
+	var h := 16 + options.size() * 10
+	var s := screen_rect()
+	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
+	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - w - 2)
+	if pos.y + h > s.end.y - 2:
+		pos.y = anchor.position.y - h - 2
+	_popup = {"rect": Rect2(pos.round(), Vector2(w, h)), "title": heading, "options": options, "pick": pick}
+
+
+# ---------------------------------------------------------------- drawing
+
+func _draw() -> void:
+	_hits.clear()
+	_draw_monitor()
+	if placeholder != "":
+		UiStyle.text_centered(self, screen_rect(), screen_rect().get_center().y - 4, placeholder, UiStyle.TEXT_DIM)
+		return
+	var s := screen_rect()
+	_draw_header(s)
+	var body := Rect2(s.position + Vector2(0, 14), s.size - Vector2(0, 26))
+	_draw_list(Rect2(body.position, Vector2(LIST_W, body.size.y)))
+	var tx := Rect2(body.position + Vector2(LIST_W + 6, 0), Vector2(body.size.x - LIST_W - 6, body.size.y))
+	_draw_transcript(tx)
+	_draw_footer(s)
+	if not _popup.is_empty():
+		_draw_popup()
+
+
+func _draw_monitor() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), GamePalette.snap(Color("07091c")))
+	# desk edge
+	draw_rect(Rect2(0, size.y - 10, size.x, 10), GamePalette.snap(Color("3a2414")))
+	draw_rect(Rect2(0, size.y - 10, size.x, 1), GamePalette.snap(Color("5e3c22")))
+	var bezel := Rect2(18, 6, size.x - 36, size.y - 18)
+	var plastic := GamePalette.snap(Color("2e3448"))
+	var plastic_hi := GamePalette.snap(Color("4a5470"))
+	var plastic_lo := GamePalette.snap(Color("1a1e2c"))
+	draw_rect(bezel, plastic)
+	draw_rect(Rect2(bezel.position, Vector2(bezel.size.x, 1)), plastic_hi)
+	draw_rect(Rect2(bezel.position, Vector2(1, bezel.size.y)), plastic_hi)
+	draw_rect(Rect2(bezel.position + Vector2(0, bezel.size.y - 1), Vector2(bezel.size.x, 1)), plastic_lo)
+	draw_rect(Rect2(bezel.position + Vector2(bezel.size.x - 1, 0), Vector2(1, bezel.size.y)), plastic_lo)
+	var s := screen_rect()
+	draw_rect(s.grow(2), plastic_lo)
+	draw_rect(s, GamePalette.snap(Color("040c14")))
+	var scan := GamePalette.snap(Color("07091c"))
+	for y in range(int(s.position.y), int(s.end.y), 2):
+		draw_rect(Rect2(s.position.x, y, s.size.x, 1), scan)
+	# power light and maker's badge
+	draw_rect(Rect2(bezel.end.x - 16, bezel.end.y - 7, 3, 2), UiStyle.GREEN)
+	UiStyle.text(self, Vector2(bezel.position.x + 8, bezel.end.y - 9), "INTERCEPT-9", plastic_hi, false)
+
+
+func _draw_header(s: Rect2) -> void:
+	var bar := Rect2(s.position, Vector2(s.size.x, 12))
+	draw_rect(bar, UiStyle.PANEL_HI)
+	var taps := WiretapQueries.active_taps(_wire())
+	var parts: Array[String] = []
+	for phone: String in taps:
+		var t: Dictionary = _wire().taps[phone]
+		parts.append("%s WK %d/%d GOAL %d/%d" % [String(t.get("label", "?")).to_upper(),
+			Game.ctx.state.week - int(t.started_week) + 1, int(t.ends_week) - int(t.started_week) + 1,
+			int(t.goal.found), int(t.goal.needed)])
+	var line := "TAPS: " + (" | ".join(parts) if not parts.is_empty() else "NONE ACTIVE")
+	UiStyle.text(self, bar.position + Vector2(4, 2), line.left(int((s.size.x - 90) / CH)), UiStyle.TEXT, false)
+	var unread := "%d UNREAD" % WiretapQueries.unread_count(_wire())
+	UiStyle.text(self, Vector2(bar.end.x - 4 - UiStyle.text_width(unread), bar.position.y + 2), unread, UiStyle.AMBER, false)
+
+
+func _draw_list(r: Rect2) -> void:
+	draw_rect(r, UiStyle.BG)
+	UiStyle.frame(self, r, UiStyle.EDGE)
+	var list := _intercepts()
+	if list.is_empty():
+		UiStyle.text(self, r.position + Vector2(5, 5), "NO CALLS YET", UiStyle.TEXT_DIM, false)
+		return
+	var y := r.position.y + 3
+	var last_week := -1
+	var rows := 0
+	for i in range(_list_scroll, list.size()):
+		var c: Dictionary = list[i]
+		if int(c.week) != last_week:
+			last_week = int(c.week)
+			if y + LIST_ROW > r.end.y - 2:
+				break
+			UiStyle.text(self, Vector2(r.position.x + 4, y + 1), "WEEK %d" % last_week, UiStyle.ACCENT, false)
+			y += LIST_ROW
+		if y + LIST_ROW > r.end.y - 2:
+			break
+		var row := Rect2(r.position.x + 1, y, r.size.x - 2, LIST_ROW)
+		var sel: bool = c.id == _selected
+		if sel:
+			draw_rect(row, UiStyle.PANEL_HI)
+		elif row.has_point(_hover):
+			draw_rect(row, UiStyle.PANEL)
+		if not c.get("read", false):
+			draw_rect(Rect2(row.position + Vector2(3, 4), Vector2(3, 3)), UiStyle.AMBER)
+		var text := "%s %s %s %s" % [DAYS[clampi(int(c.day) - 1, 0, 6)], clock(int(c.minute)),
+			String(c.other_phone), length_text(int(c.get("duration_seconds", 0)))]
+		UiStyle.text(self, row.position + Vector2(9, 2), text, UiStyle.TEXT if sel else UiStyle.TEXT_DIM, false)
+		_hits.append({"rect": row, "kind": "call", "id": c.id})
+		y += LIST_ROW
+		rows += 1
+
+
+func _draw_transcript(r: Rect2) -> void:
+	draw_rect(r, UiStyle.BG)
+	UiStyle.frame(self, r, UiStyle.EDGE)
+	var c: Dictionary = WiretapQueries.intercept(_wire(), _selected) if _selected != "" else {}
+	if c.is_empty():
+		UiStyle.text(self, r.position + Vector2(5, 5), "SELECT A CALL", UiStyle.TEXT_DIM, false)
+		return
+	var x := r.position.x + 5
+	var y := r.position.y + 4
+	var head := "CALL %s  %s %s  %s" % [String(c.id).to_upper(), DAYS[clampi(int(c.day) - 1, 0, 6)],
+		clock(int(c.minute)), length_text(int(c.get("duration_seconds", 0)))]
+	UiStyle.text(self, Vector2(x, y), head, UiStyle.ACCENT, false)
+	y += 11
+	var tap_label := ""
+	var tap: Dictionary = _wire().get("taps", {}).get(c.tap_phone, {})
+	if not tap.is_empty():
+		tap_label = " (TAP ON %s)" % String(tap.get("label", "")).to_upper()
+	UiStyle.text(self, Vector2(x, y), "A %s%s  B %s" % [c.tap_phone, tap_label, c.other_phone], UiStyle.TEXT_DIM, false)
+	y += 12
+	# voices
+	for side in ["a", "b"]:
+		var desc := String(c.get("voices", {}).get(side, "")).to_upper()
+		UiStyle.text(self, Vector2(x, y), "VOICE %s: %s" % [side.to_upper(), desc], _voice_col(side), false)
+		var who := _name(String(c.get("attributed", {}).get(side, "")))
+		var label := who
+		var bx := r.end.x - 6 - UiStyle.text_width(label)
+		var br := Rect2(bx - 2, y - 1, UiStyle.text_width(label) + 4, 10)
+		draw_rect(br, UiStyle.PANEL_HI if br.has_point(_hover) else UiStyle.PANEL)
+		UiStyle.text(self, Vector2(bx, y), label, UiStyle.AMBER if who == "WHO?" else UiStyle.TEXT, false)
+		_hits.append({"rect": br, "kind": "voice", "side": side})
+		y += 11
+	draw_rect(Rect2(r.position.x + 2, y + 1, r.size.x - 4, 1), UiStyle.EDGE)
+	y += 4
+	# lines, scrolled, clipped to the pane
+	var phrases := {}
+	for ph: Dictionary in c.get("phrases", []):
+		phrases[ph.id] = ph
+	var chars := int((r.size.x - 10) / CH) - 3
+	var top := y
+	var ty := top - _text_scroll
+	for line: Dictionary in c.get("lines", []):
+		var parsed := parse_line(String(line.text).to_upper(), line.get("phrase_ids", []))
+		var rows := wrap_text(parsed.text, chars)
+		for ri in rows.size():
+			var row: Dictionary = rows[ri]
+			var ry := ty + 8  # words sit under the note space
+			if ry >= top and ry + 9 <= r.end.y - 2:
+				if ri == 0:
+					UiStyle.text(self, Vector2(x, ry), String(line.speaker).to_upper() + ":", _voice_col(String(line.speaker)), false)
+				UiStyle.text(self, Vector2(x + 3 * CH, ry), row.text, UiStyle.TEXT, false)
+				for span: Dictionary in parsed.spans:
+					_draw_span(c, phrases, span, row, Vector2(x + 3 * CH, ry), ry - 9 >= top - 1)
+			ty += LINE_H
+		ty += 3
+	var content_h := ty + _text_scroll - top
+	var view_h := r.end.y - 2 - top
+	_text_scroll = clampi(_text_scroll, 0, maxi(0, int(content_h - view_h)))
+
+
+## Highlights the part of a coded phrase on this row; the note goes above it.
+func _draw_span(c: Dictionary, phrases: Dictionary, span: Dictionary, row: Dictionary, origin: Vector2, note_room: bool) -> void:
+	var a := maxi(int(span.from), int(row.start))
+	var b := mini(int(span.to), int(row.start) + String(row.text).length())
+	if a >= b:
+		return
+	var px := origin.x + (a - int(row.start)) * CH
+	var word := String(row.text).substr(a - int(row.start), b - a)
+	var rect := Rect2(px - 1, origin.y - 1, (b - a) * CH + 1, 10)
+	var hot := rect.has_point(_hover)
+	draw_rect(rect, UiStyle.PANEL_HI if hot else UiStyle.PANEL)
+	UiStyle.text(self, Vector2(px, origin.y), word, UiStyle.AMBER, false)
+	draw_rect(Rect2(px, origin.y + 8, (b - a) * CH - 1, 1), UiStyle.AMBER)
+	if not phrases.has(span.phrase):
+		return
+	var phrase: Dictionary = phrases[span.phrase]
+	_hits.append({"rect": rect, "kind": "phrase", "phrase": phrase})
+	var chosen: Variant = c.get("decoded", {}).get(span.phrase)
+	if chosen != null and note_room and a == int(span.from):
+		_draw_note(Vector2(px, origin.y - 10), String(phrase.options[int(chosen)]).to_upper())
+
+
+## A meaning written over the word, like a scrawled note on a yellow tab.
+func _draw_note(p: Vector2, s: String) -> void:
+	var w := UiStyle.text_width(s) + 4
+	var paper := GamePalette.snap(Color("e8d870"))
+	var ink := GamePalette.snap(Color("1a1a2a"))
+	draw_rect(Rect2(p + Vector2(-2, 0), Vector2(w, 9)), paper)
+	draw_rect(Rect2(p + Vector2(-2, 8), Vector2(w, 1)), paper.darkened(0.3))
+	# a slight hand-drawn wobble: every other letter dips a pixel
+	var font := get_theme_default_font()
+	for i in s.length():
+		var dy := 1 if i % 3 == 1 else 0
+		draw_string(font, p + Vector2(i * CH, 7 + dy), s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+
+
+func _voice_col(side: String) -> Color:
+	return UiStyle.ACCENT if side == "a" else UiStyle.GREEN
+
+
+func _draw_footer(s: Rect2) -> void:
+	var y := s.end.y - 11
+	draw_rect(Rect2(s.position.x, y - 1, s.size.x, 12), UiStyle.PANEL)
+	var msg := "CLICK A CALL TO READ IT. CLICK A HIGHLIGHTED WORD TO DECODE IT. CLICK WHO? TO NAME A VOICE"
+	UiStyle.text(self, Vector2(s.position.x + 4, y + 1), msg.left(int((s.size.x - 8) / CH)), UiStyle.TEXT_DIM, false)
+
+
+func _draw_popup() -> void:
+	var r: Rect2 = _popup.rect
+	draw_rect(Rect2(r.position + Vector2(2, 2), r.size), UiStyle.SHADOW)
+	draw_rect(r, UiStyle.PANEL)
+	UiStyle.frame(self, r, UiStyle.ACCENT)
+	UiStyle.text(self, r.position + Vector2(5, 3), _popup.title, UiStyle.ACCENT, false)
+	for i in _popup.options.size():
+		var row := Rect2(r.position.x + 1, r.position.y + 12 + i * 10, r.size.x - 2, 10)
+		if row.has_point(_hover):
+			draw_rect(row, UiStyle.PANEL_HI)
+		UiStyle.text(self, row.position + Vector2(7, 1), String(_popup.options[i]).to_upper(), UiStyle.TEXT, false)

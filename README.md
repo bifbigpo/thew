@@ -1,6 +1,6 @@
 # Wiretap (working title)
 
-An 8-bit, turn-based game about a police unit building cases against a criminal
+A hi-bit pixel art, turn-based game about a police unit building cases against a criminal
 network through surveillance, informants and wiretaps. Built in Godot 4.8 with
 GDScript, PC first.
 
@@ -17,7 +17,9 @@ plus **feature modules** that plug into it.
 | `core/` | Game state, the weekly turn runner, the event bus, pipelines, seeded random numbers, the module loader, save and load |
 | `modules/<id>/` | One feature each, with a `module.tres` manifest |
 | `config/modules.cfg` | Which modules are switched on |
-| `office/` | The office hub scene that hosts each module's screens |
+| `office/` | The office hub: the room and its section close-ups on top, the control strip along the bottom |
+| `portraits/` | The portrait generator (96x96 faces from a seed) |
+| `assets/` | Art: office background, pixel font, strip icons |
 | `content/` | Gangs, officers, intercept templates, code words (data, not code) |
 | `tests/` | Headless tests |
 
@@ -92,6 +94,82 @@ To play a few weeks with fixed assignments and print the board (weeks, then seed
 
 ```
 godot --headless --script res://tools/case_report.gd -- 5 1
+```
+
+## Screen and art
+
+The game renders at 640x360, scaled 3x to 1920x1080 with integer scaling.
+The bottom 72 pixels are the control strip: week, money and heat, then one
+button per section (Office, Board, Wire, Staff, Files, Boss; keys 1 to 6)
+and End week. The rest shows the chosen section. Office is the room itself,
+side-on; click the cork board, the wire desk, the squad's desk, the files or
+the lieutenant's door to open that section. `OfficeHub.BACKGROUNDS` maps
+office level to background art, for upgrades later.
+
+The cork board (`office/sections/board_screen.gd`) is an org chart laid out
+like a tournament bracket, from the leader down to the slingers on each
+corner (`modules/board/board_chart.gd`, sizes in `content/board/org_chart.json`).
+Known suspects start loose on the left: drag one into a slot to place them
+(corner cards go in the corner row between the bosses and the slingers),
+out of the chart to take them off. Evidence, places and crimes start loose on
+the right: drag from a person's pin to one of them to tie it with string,
+right-click a string to cut it. Drag empty cork or use the wheel to look
+around. The `board` module keeps slots, card positions and strings
+(`BoardCommands`); placements are the player's guess and never checked.
+
+The squad screen (`office/sections/staff_screen.gd`) plans the week: pick an
+officer, ADD ACTION to choose a job (AP cost and odds shown, greyed with the
+reason when it can't be done) and then its target; X takes an action off.
++ HIRE lists the officers command offers (traits, wage, when the offer ends)
+with free slots and the wage bill; DISMISS lets an officer go.
+
+The lieutenant's office (`office/sections/boss_screen.gd`) shows command: the
+lieutenant's face follows its mood, with a satisfaction bar, the current goal
+and any request from upstairs, and a ledger of what moved its mood.
+
+The case files (`office/sections/files_screen.gd`) are a manila folder with
+three tabs: suspects (each known person's file: photo, PC, custody and tap
+stamps, every detail class with the week and source it came from, and a
+history), evidence (everything collected, with what it shows), and crimes
+(incidents the unit knows of). Everything comes from the knowledge state, so
+the files only show what the unit has learned.
+
+The wire room (`office/sections/wire_screen.gd`) is a computer screen:
+intercepted calls on the left, the chosen transcript on the right. Click a
+highlighted coded word to pick its meaning (shown as a note over the word),
+and click WHO? beside a voice to pick the suspect. It reads the `wiretap`
+section and acts through `WiretapCommands`.
+
+Portraits come from `PortraitGenerator.generate(seed, role, traits)`: a lit
+height-field face (sockets, cheekbones, nose, lips) with hair, clothes and
+accessories, plus mood (tired, angry, smug) and flaws (alcoholic). Officers'
+looks are in `content/portraits/officers.json`. To see a sheet of faces:
+
+```
+godot --headless --script res://tools/portrait_sheet.gd -- /tmp/faces.png 1
+```
+
+The office background is drawn by `tools/art/office_scene.py` (Python with
+Pillow) and saved as `assets/office/office_bg.png`.
+
+Everything on screen uses one shared 128-colour palette,
+`assets/palette/wiretap128.png` (`GamePalette` in Godot). Generated
+portraits snap to it automatically. After redrawing any art in Python, snap
+it with `python3 tools/art/apply_palette.py <image.png>...`. To rebuild the
+palette itself from sample art: `python3 tools/art/build_palette.py <images>`.
+
+The game shows the art through a graded copy of the palette, picked by
+`GamePalette.VARIANT` (now `""`, the base colours; `"grime"` and `"neon"` are also there).
+Each base colour is swapped for the entry at the same index, so art stays
+drawn in the base palette and a new look is one swatch. Make one with
+`python3 tools/art/grade_palette.py grime`; set `VARIANT` to `""` for the
+base colours.
+
+To screenshot the office
+screens (needs a display, for example xvfb-run):
+
+```
+xvfb-run -a godot --rendering-driver opengl3 --script res://tools/office_screenshots.gd
 ```
 
 To watch the gang war week by week (weeks, then seed):

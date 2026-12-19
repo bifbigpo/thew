@@ -1,0 +1,17 @@
+{
+	"_comment": "Slots on the cork board's org chart. Placeholder sizes from Liam's gang structure: leader, right hand, 3-5 enforcers, captains with 2 lieutenants, lieutenants with up to 3 corners, each corner a boss and 4 youngsters.",
+	"enforcers": 5,
+	"captains": 2,
+	"lieutenants_per_captain": 2,
+	"corners_per_lieutenant": 3,
+	"crew_per_corner": 4,
+	"tiers": [
+		{"id": "leader", "label": "LEADER"},
+		{"id": "command", "label": "RIGHT HAND + ENFORCERS"},
+		{"id": "captain", "label": "CAPTAINS"},
+		{"id": "lieutenant", "label": "LIEUTENANTS"},
+		{"id": "corner_boss", "label": "CORNER BOSSES"},
+		{"id": "corner", "label": "CORNERS"},
+		{"id": "crew", "label": "SLINGERS"}
+	]
+}

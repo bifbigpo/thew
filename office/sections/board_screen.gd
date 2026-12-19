@@ -1,0 +1,656 @@
+class_name BoardScreen
+extends CloseupScreen
+## The cork board close-up: an org chart of the target gang, laid out like a
+## tournament bracket from the leader at the top to the slingers at the bottom
+## (BoardChart). Suspects the unit knows about start loose on the left; drag a
+## card into a slot to put them in the organisation, drag it out to take them
+## off. Evidence, places and crimes start loose on the right; drag from a
+## person's pin to one of those cards to tie them together with string.
+## The board is bigger than the screen: drag empty cork (or use the wheel) to
+## look around. Everything shown comes from the knowledge section; what the
+## player did with it lives in the board module (BoardCommands).
+
+const PHOTO := 48
+const PHOTO_SRC := Rect2(24, 16, 48, 48)    # face crop of a 96x96 portrait
+const SMALL_PHOTO := 28
+const SMALL_SRC := Rect2(34, 26, 28, 28)
+const PIN_GRAB := 5.0
+const STRING_GRAB := 3.0
+const BAR_H := 12
+const EDGE := 18.0
+const EDGE_SPEED := 4.0
+const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
+
+var _canvas: Control
+var _cork: Texture2D
+var _pan := Vector2.ZERO
+var _slots: Array[Dictionary] = []
+var _cards: Dictionary = {}       # card id -> Rect2 on the canvas, rebuilt as needed
+var _items: Dictionary = {}       # item card id -> item
+var _hover := ""                  # card under the mouse
+var _hover_link: Array = []
+var _hover_slot := ""
+var _drag := ""                   # card being moved
+var _drag_offset := Vector2.ZERO
+var _drag_pos := Vector2.ZERO
+var _string_from := ""
+var _panning := false
+var _mouse := Vector2.ZERO        # in canvas coordinates
+
+
+func _ready() -> void:
+	super()
+	title = "CORK BOARD"
+	_slots = BoardChart.slots()
+	_canvas = Control.new()
+	_canvas.clip_contents = true
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_canvas.draw.connect(_draw_canvas)
+	_canvas.gui_input.connect(_on_input)
+	add_child(_canvas)
+	resized.connect(_fit_canvas)
+	_fit_canvas()
+	refresh()
+
+
+## While dragging near the edge of the view, the board scrolls along.
+func _process(_delta: float) -> void:
+	if not visible or (_drag == "" and _string_from == ""):
+		return
+	var local := _mouse - _pan
+	var view := _view_size()
+	var step := Vector2.ZERO
+	if local.x < EDGE: step.x = -EDGE_SPEED
+	elif local.x > view.x - EDGE: step.x = EDGE_SPEED
+	if local.y < EDGE: step.y = -EDGE_SPEED
+	elif local.y > view.y - EDGE: step.y = EDGE_SPEED
+	if step != Vector2.ZERO:
+		var before := _pan
+		pan_to(_pan + step)
+		_mouse += _pan - before
+		if _drag != "":
+			_drag_pos = _mouse - _drag_offset
+		_update_hover()
+
+
+func _fit_canvas() -> void:
+	if _canvas:
+		var r := board_rect()
+		_canvas.position = r.position
+		_canvas.size = r.size
+		_pan = _clamp_pan(_pan)
+
+
+func refresh() -> void:
+	placeholder = ""
+	subtitle = ""
+	if not _available():
+		placeholder = "Board or knowledge module is switched off."
+	else:
+		var gang: String = _knowledge().get("gang_name", "")
+		subtitle = "TARGET: " + (gang.to_upper() if gang != "" else "UNKNOWN GANG")
+	if _canvas:
+		_canvas.visible = _available()
+		_canvas.queue_redraw()
+	queue_redraw()
+
+
+func _available() -> bool:
+	return Game.ctx.has_module(&"board") and Game.ctx.has_module(&"knowledge")
+
+
+func _knowledge() -> Dictionary:
+	return Game.ctx.state.section(&"knowledge")
+
+
+## The visible window onto the board, inside the panel below the title bar.
+func board_rect() -> Rect2:
+	return Rect2(9, 26, size.x - 18, size.y - 33)
+
+
+func _view_size() -> Vector2:
+	return board_rect().size - Vector2(0, BAR_H)
+
+
+func _clamp_pan(p: Vector2) -> Vector2:
+	var limit := (BoardChart.canvas_size() - _view_size()).max(Vector2.ZERO)
+	return p.clamp(Vector2.ZERO, limit).round()
+
+
+## Shows a part of the board: the top-left corner of the view, in canvas pixels.
+func pan_to(p: Vector2) -> void:
+	_pan = _clamp_pan(p)
+	_canvas.queue_redraw()
+
+
+# ---------------------------------------------------------------- items
+
+## Evidence, places and crimes the player knows about, as board cards.
+## Each: {id, kind (evidence, place or crime), title, line, detail}
+static func items(k: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen := {}
+	var places: Dictionary = k.get("places", {})
+	var lists: Array = []
+	for person_id: String in k.get("people", {}):
+		lists.append(k.people[person_id].get("evidence", []))
+	for place_id: String in places:
+		lists.append(places[place_id].get("evidence", []))
+	for list: Array in lists:
+		for e: Dictionary in list:
+			var id := "ev/%d" % absi(hash(var_to_str(e)))
+			if seen.has(id):
+				continue
+			seen[id] = true
+			var where := ""
+			if e.get("place", "") != "" and places.has(e.place):
+				where = String(places[e.place].name)
+			out.append({"id": id, "kind": "evidence", "title": evidence_title(String(e.get("kind", ""))),
+				"line": where if where != "" else "WEEK %d" % int(e.get("week", 0)),
+				"detail": "%s (WEEK %d, %s)" % [e.get("detail", ""), int(e.get("week", 0)), e.get("source", "")]})
+	var place_ids := places.keys()
+	place_ids.sort()
+	for place_id: String in place_ids:
+		var p: Dictionary = places[place_id]
+		var place_title := String(p.get("kind", "place")).replace("_", " ")
+		if p.get("abandoned", false):
+			place_title = "abandoned"
+		out.append({"id": "place/" + place_id, "kind": "place", "title": place_title,
+			"line": String(p.get("name", "")), "detail": "%s: %s%s" % [p.get("kind", "place"), p.get("name", ""),
+				("  PROBABLE CAUSE %d" % KnowledgeQueries.place_probable_cause(k, place_id)) if String(p.get("kind", "")) == "stash_house" else ""]})
+	var things: Dictionary = k.get("items", {})
+	var thing_ids := things.keys()
+	thing_ids.sort()
+	for item_id: String in thing_ids:
+		var t: Dictionary = things[item_id]
+		var tags: Array[String] = []
+		for tag: String in t.get("tags", {}):
+			tags.append("%s %s" % [tag.replace("_", " "), t.tags[tag]])
+		out.append({"id": "item/" + item_id, "kind": "evidence", "title": String(t.get("label", t.get("kind", "item"))),
+			"line": String(t.get("where", "")) if String(t.get("where", "")) != "" else "WEEK %d" % int(t.get("week", 0)),
+			"detail": "%s, %s, WEEK %d%s" % [t.get("label", ""), t.get("where", ""), int(t.get("week", 0)),
+				(": " + ", ".join(tags)) if not tags.is_empty() else ""]})
+	var incidents: Array = k.get("incidents", [])
+	for i in incidents.size():
+		var c: Dictionary = incidents[i] if incidents[i] is Dictionary else {}
+		var kind := String(c.get("kind", "crime"))
+		var where := String(c.get("place_name", c.get("place", "")))
+		if where != "" and places.has(where):
+			where = String(places[where].name)
+		var crime_id := String(c.get("id", ""))
+		var victim := String(c.get("victim_name", ""))
+		out.append({"id": "crime/" + (crime_id if crime_id != "" else str(i)), "kind": "crime", "title": kind.replace("_", " "),
+			"line": where if where != "" else "WEEK %d" % int(c.get("week", 0)),
+			"detail": String(c.get("detail", "%s%s, %s, WEEK %d" % [kind, (" of " + victim) if victim != "" else "", where, int(c.get("week", 0))]))})
+	return out
+
+
+static func evidence_title(kind: String) -> String:
+	var names := {"buy": "u/c buy", "photographed_buy": "sale photo", "arrest": "arrest"}
+	return names.get(kind, kind.replace("_", " "))
+
+
+# ---------------------------------------------------------------- layout
+
+## Card rects on the canvas for every suspect and item.
+func layout() -> Dictionary:
+	var out := {}
+	var k := _knowledge()
+	var slot_rects := {}
+	for s in _slots:
+		slot_rects[s.id] = s.rect
+	var ids: Array = k.get("people", {}).keys()
+	ids.sort()
+	var loose := 0
+	for id: String in ids:
+		var slot_id := BoardCommands.slot_of(Game.ctx, id)
+		if slot_id != "" and slot_rects.has(slot_id):
+			out[id] = slot_rects[slot_id]
+			continue
+		var p: Variant = BoardCommands.position(Game.ctx, id)
+		if p == null:
+			p = Vector2(10 + (loose % 2) * (BoardChart.CARD.x + 12), BoardChart.TOP + 14 + (loose / 2) * (BoardChart.CARD.y + 10))
+			loose += 1
+		out[id] = Rect2(_clamp_card(p, BoardChart.CARD), BoardChart.CARD)
+	_items.clear()
+	var n := 0
+	for item in items(k):
+		_items[item.id] = item
+		var in_slot := BoardCommands.slot_of(Game.ctx, item.id)
+		if in_slot != "" and slot_rects.has(in_slot):
+			out[item.id] = slot_rects[in_slot]
+			continue
+		var p: Variant = BoardCommands.position(Game.ctx, item.id)
+		if p == null:
+			p = Vector2(BoardChart.item_pool_left() + 4 + (n % 2) * (BoardChart.ITEM.x + 8), BoardChart.TOP + 14 + (n / 2) * (BoardChart.ITEM.y + 8))
+			n += 1
+		out[item.id] = Rect2(_clamp_card(p, BoardChart.ITEM), BoardChart.ITEM)
+	if _drag != "" and out.has(_drag):
+		out[_drag] = Rect2(_drag_pos, BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD)
+	return out
+
+
+func _clamp_card(p: Vector2, sz: Vector2) -> Vector2:
+	var c := BoardChart.canvas_size()
+	return Vector2(clampf(p.x, 4, c.x - sz.x - 4), clampf(p.y, 4, c.y - sz.y - 4)).round()
+
+
+static func pin_point(card: Rect2) -> Vector2:
+	return card.position + Vector2(floorf(card.size.x / 2.0), 3)
+
+
+## Points along a sagging string between two pins.
+static func string_points(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var sag := minf(a.distance_to(b) * 0.08, 14.0)
+	var steps := maxi(2, int(a.distance_to(b) / 6.0))
+	for i in steps + 1:
+		var t := float(i) / steps
+		pts.append((a.lerp(b, t) + Vector2(0, sag * 4.0 * t * (1.0 - t))).round())
+	return pts
+
+
+static func _near_polyline(p: Vector2, pts: PackedVector2Array, r: float) -> bool:
+	for i in pts.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1]).distance_to(p) <= r:
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- input
+
+func _on_input(event: InputEvent) -> void:
+	if not _available():
+		return
+	if event is InputEventMouseMotion:
+		if _panning:
+			pan_to(_pan - event.relative)
+		_mouse = event.position + _pan
+		if _drag != "":
+			_drag_pos = _mouse - _drag_offset
+		_update_hover()
+	elif event is InputEventMouseButton:
+		_mouse = event.position + _pan
+		match event.button_index:
+			MOUSE_BUTTON_LEFT:
+				if event.pressed:
+					_press()
+				else:
+					_release()
+			MOUSE_BUTTON_RIGHT:
+				if event.pressed:
+					_update_hover()
+					if not _hover_link.is_empty():
+						BoardCommands.remove_link(Game.ctx, _hover_link[0], _hover_link[1])
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				if event.pressed:
+					var d := 24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
+					pan_to(_pan + (Vector2(d, 0) if event.shift_pressed else Vector2(0, d)))
+			MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT:
+				if event.pressed:
+					pan_to(_pan + Vector2(24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_LEFT else 1.0), 0))
+	_canvas.queue_redraw()
+
+
+func _card_at(p: Vector2, skip := "") -> String:
+	_cards = layout()
+	var best := ""
+	for id: String in _cards:
+		if id != skip and (_cards[id] as Rect2).has_point(p):
+			best = id  # later cards are drawn on top
+	return best
+
+
+## The slot under p that can take the card being dragged, or "".
+func _slot_at(p: Vector2, card_id: String) -> String:
+	var is_place := card_id.begins_with("place/")
+	if _items.has(card_id) and not is_place:
+		return ""  # evidence and crimes stay loose
+	for s in _slots:
+		if BoardChart.takes_place(s) == is_place and (s.rect as Rect2).grow(2).has_point(p):
+			return s.id
+	return ""
+
+
+func _press() -> void:
+	var id := _card_at(_mouse)
+	if id == "":
+		_panning = true
+		return
+	var card: Rect2 = _cards[id]
+	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB:
+		_string_from = id
+	else:
+		_drag = id
+		_drag_offset = _mouse - card.position
+		if card.size.y < BoardChart.CARD.y and not _items.has(id):
+			_drag_offset = BoardChart.CARD / 2.0  # a slinger token grows back to a card
+		_drag_pos = _mouse - _drag_offset
+
+
+func _release() -> void:
+	var ctx := Game.ctx
+	if _string_from != "":
+		var to := _card_at(_mouse, _string_from)
+		if to != "":
+			BoardCommands.add_link(ctx, _string_from, to)
+	elif _drag != "":
+		var slot_id := _slot_at(_mouse, _drag)
+		var sz := BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD
+		if slot_id != "":
+			BoardCommands.place(ctx, slot_id, _drag)
+		else:
+			BoardCommands.unplace(ctx, _drag, _clamp_card(_drag_pos, sz))
+	_string_from = ""
+	_drag = ""
+	_panning = false
+	_update_hover()
+
+
+func _update_hover() -> void:
+	_hover = _card_at(_mouse, _drag)
+	_hover_slot = _slot_at(_mouse, _drag) if _drag != "" else ""
+	_hover_link = []
+	if _hover != "" or _drag != "" or _string_from != "":
+		return
+	for link: Array in BoardCommands.links(Game.ctx):
+		if _cards.has(link[0]) and _cards.has(link[1]):
+			if _near_polyline(_mouse, string_points(pin_point(_cards[link[0]]), pin_point(_cards[link[1]])), STRING_GRAB):
+				_hover_link = link
+				return
+
+
+# ---------------------------------------------------------------- drawing
+
+func _draw_canvas() -> void:
+	if not _available():
+		return
+	var c := _canvas
+	var k := _knowledge()
+	var view := Rect2(Vector2.ZERO, _canvas.size)
+	c.draw_set_transform(-_pan)
+	c.draw_texture_rect(_cork_tile(), Rect2(Vector2.ZERO, BoardChart.canvas_size()), true)
+	_draw_frame_edges(c)
+	_cards = layout()
+	_draw_sections(c)
+	_draw_chart(c)
+	var order: Array = _cards.keys()
+	if _drag != "":
+		order.erase(_drag)
+		order.append(_drag)
+	for id: String in order:
+		if _items.has(id):
+			_draw_item(id, _cards[id])
+		else:
+			_draw_person(id, _cards[id], k)
+	for link: Array in BoardCommands.links(Game.ctx):
+		if _cards.has(link[0]) and _cards.has(link[1]):
+			_draw_string(pin_point(_cards[link[0]]), pin_point(_cards[link[1]]), link == _hover_link)
+	if _string_from != "" and _cards.has(_string_from):
+		_draw_string(pin_point(_cards[_string_from]), _mouse.round(), true)
+	for id: String in order:
+		var r: Rect2 = _cards[id]
+		if r.size.y >= BoardChart.CARD.y or _items.has(id):
+			_draw_pin(pin_point(r), id == _string_from or (_hover == id and _mouse.distance_to(pin_point(r)) <= PIN_GRAB))
+	c.draw_set_transform(Vector2.ZERO)
+	_draw_info_bar(view, k)
+
+
+func _draw_frame_edges(c: Control) -> void:
+	var sz := BoardChart.canvas_size()
+	var wood := GamePalette.snap(Color("3a2414"))
+	var wood_hi := GamePalette.snap(Color("5e3c22"))
+	c.draw_rect(Rect2(0, 0, sz.x, 3), wood)
+	c.draw_rect(Rect2(0, 0, sz.x, 1), wood_hi)
+	c.draw_rect(Rect2(0, sz.y - 3, sz.x, 3), wood)
+	c.draw_rect(Rect2(0, 0, 3, sz.y), wood)
+	c.draw_rect(Rect2(sz.x - 3, 0, 3, sz.y), wood)
+
+
+## Headings for the loose areas, and tier labels down the chart.
+func _draw_sections(c: Control) -> void:
+	var label_bg := GamePalette.snap(Color("2a1608"))
+	_tag(c, Vector2(10, 8), "SUSPECTS", label_bg)
+	_tag(c, Vector2(BoardChart.item_pool_left() + 4, 8), "EVIDENCE + PLACES + CRIMES", label_bg)
+	for t: Dictionary in BoardChart.config().tiers:
+		_tag(c, Vector2(BoardChart.chart_left() + 2, BoardChart.tier_y(t.id) - 12), t.label, label_bg)
+	var sep := GamePalette.snap(Color("5a3418"))
+	c.draw_rect(Rect2(BoardChart.chart_left() - 5, 6, 1, BoardChart.canvas_size().y - 12), sep)
+	c.draw_rect(Rect2(BoardChart.item_pool_left() - 6, 6, 1, BoardChart.canvas_size().y - 12), sep)
+
+
+func _tag(c: Control, p: Vector2, s: String, bg: Color) -> void:
+	c.draw_rect(Rect2(p - Vector2(2, 1), Vector2(UiStyle.text_width(s) + 4, 9)), bg)
+	UiStyle.text(c, p, s, GamePalette.snap(Color("e8e2cc")), false)
+
+
+func _draw_chart(c: Control) -> void:
+	var rects := {}
+	for s in _slots:
+		rects[s.id] = s.rect
+	var chalk := GamePalette.snap(Color("b07c48"))
+	var red := UiStyle.RED_DARK.lerp(UiStyle.RED, 0.55)
+	for s in _slots:
+		if s.parent == "":
+			continue
+		var filled: bool = BoardCommands.in_slot(Game.ctx, s.parent) != "" and BoardCommands.in_slot(Game.ctx, s.id) != ""
+		var pts := BoardChart.bracket(rects[s.parent], s.rect)
+		if filled:
+			var sh := PackedVector2Array()
+			for p in pts:
+				sh.append(p + Vector2(1, 1))
+			c.draw_polyline(sh, GamePalette.snap(Color("2a0c10")), 1.0)
+			c.draw_polyline(pts, red, 1.0)
+		else:
+			_dotted(c, pts, chalk)
+	var empty_bg := GamePalette.snap(Color("5a3418"))
+	var empty_edge := GamePalette.snap(Color("e0c070"))
+	for s in _slots:
+		var r: Rect2 = s.rect
+		var hot: bool = s.id == _hover_slot
+		if BoardCommands.in_slot(Game.ctx, s.id) == "" or hot:
+			if hot:
+				c.draw_rect(r, empty_bg)
+			_dotted_rect(c, r, UiStyle.AMBER if hot else empty_edge)
+			if BoardChart.takes_place(s):
+				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "CORNER?", empty_edge, false)
+			elif not s.small:
+				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "?", empty_edge, false)
+
+
+func _dotted(c: Control, pts: PackedVector2Array, col: Color) -> void:
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var n := int(a.distance_to(b))
+		for t in range(0, n + 1, 3):
+			c.draw_rect(Rect2(a.lerp(b, float(t) / maxf(1, n)).round(), Vector2.ONE), col)
+
+
+func _dotted_rect(c: Control, r: Rect2, col: Color) -> void:
+	_dotted(c, PackedVector2Array([r.position, Vector2(r.end.x - 1, r.position.y), r.end - Vector2.ONE,
+		Vector2(r.position.x, r.end.y - 1), r.position]), col)
+
+
+func _draw_string(a: Vector2, b: Vector2, lit: bool) -> void:
+	var pts := string_points(a, b)
+	var shadow := PackedVector2Array()
+	for p in pts:
+		shadow.append(p + Vector2(1, 1))
+	_canvas.draw_polyline(shadow, GamePalette.snap(Color("2a0c10")), 1.0)
+	_canvas.draw_polyline(pts, UiStyle.LIGHT if lit else UiStyle.AMBER, 1.0)
+
+
+func _draw_pin(p: Vector2, lit: bool) -> void:
+	var c := _canvas
+	c.draw_rect(Rect2(p + Vector2(-1, 0), Vector2(4, 4)), UiStyle.SHADOW)
+	c.draw_rect(Rect2(p + Vector2(-2, -2), Vector2(5, 5)), UiStyle.RED_DARK)
+	c.draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 4)), UiStyle.AMBER if lit else UiStyle.RED)
+	c.draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), UiStyle.LIGHT)
+
+
+func _paper(r: Rect2, paper: Color, dark: Color) -> void:
+	var c := _canvas
+	c.draw_rect(Rect2(r.position + Vector2(2, 2), r.size), GamePalette.snap(Color("2a1608")))
+	c.draw_rect(r, paper)
+	c.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 1), Vector2(r.size.x, 1)), dark)
+	c.draw_rect(Rect2(r.position + Vector2(r.size.x - 1, 0), Vector2(1, r.size.y)), dark)
+
+
+func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
+	var c := _canvas
+	var paper := GamePalette.snap(Color("e8e2cc"))
+	var paper_dark := GamePalette.snap(Color("b9ae8c"))
+	var ink := GamePalette.snap(Color("1a1a2a"))
+	_paper(r, paper, paper_dark)
+	var small := r.size.y < BoardChart.CARD.y
+	var size := SMALL_PHOTO if small else PHOTO
+	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 8), Vector2(size, size))
+	if KnowledgeQueries.is_identified(k, id):
+		c.draw_texture_rect_region(PortraitGenerator.texture(photo_seed(id), "suspect"), photo, SMALL_SRC if small else PHOTO_SRC)
+	else:
+		_draw_no_photo(photo, small)
+	if not small:
+		UiStyle.frame(c, photo.grow(1), paper_dark)
+		var lines := card_lines(k, id)
+		var y := photo.end.y + 3
+		for i in lines.size():
+			UiStyle.text_centered(c, r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")), false)
+			y += 9
+	if id == _hover and _drag == "" and _string_from == "":
+		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
+
+
+func _draw_no_photo(r: Rect2, small: bool) -> void:
+	var c := _canvas
+	var bg := GamePalette.snap(Color("2a2f45"))
+	var fg := GamePalette.snap(Color("3c4260"))
+	c.draw_rect(r, bg)
+	var s := r.size.x / 48.0
+	var top := r.position + Vector2(r.size.x / 2.0, 0)
+	c.draw_circle(top + Vector2(0, 19) * s, 8 * s, fg)
+	c.draw_circle(top + Vector2(0, 36) * s, 13 * s, fg)
+	c.draw_rect(Rect2(top + Vector2(-13, 36) * s, Vector2(26, 12) * s), fg)
+	if not small:
+		UiStyle.text_centered(c, r, r.position.y + 2, "NO PHOTO", UiStyle.TEXT_DIM, false)
+
+
+func _draw_item(id: String, r: Rect2) -> void:
+	var c := _canvas
+	var item: Dictionary = _items[id]
+	var paper := GamePalette.snap(Color("f0ecdc"))
+	var band := GamePalette.snap(Color("1c2860"))
+	match item.kind:
+		"place":
+			paper = GamePalette.snap(Color("e0c070"))
+			band = GamePalette.snap(Color("6e4424"))
+		"crime":
+			band = UiStyle.RED_DARK
+	_paper(r, paper, paper.darkened(0.25))
+	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 10)), band)
+	var ink := GamePalette.snap(Color("1a1a2a"))
+	UiStyle.text_centered(c, r, r.position.y + 8, _fit(String(item.title).to_upper(), 11), UiStyle.LIGHT, false)
+	var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
+	for y in [28, 38]:
+		c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
+	var lines := _wrap(String(item.line).to_upper(), 11, 2)
+	for i in lines.size():
+		UiStyle.text_centered(c, r, r.position.y + 20 + i * 10, lines[i], ink, false)
+	if id == _hover and _drag == "" and _string_from == "":
+		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
+
+
+static func _wrap(s: String, chars: int, max_lines: int) -> Array[String]:
+	var out: Array[String] = []
+	var line := ""
+	for w in s.split(" ", false):
+		if line == "":
+			line = w
+		elif (line + " " + w).length() <= chars:
+			line += " " + w
+		else:
+			out.append(_fit(line, chars))
+			line = w
+	if line != "":
+		out.append(_fit(line, chars))
+	return out.slice(0, max_lines)
+
+
+## Portrait seed for a person: stable for the same id.
+static func photo_seed(person_id: String) -> int:
+	return abs(hash(person_id)) % 1000000
+
+
+## The two lines under the photo: real name (or UNKNOWN), then street name.
+static func card_lines(k: Dictionary, person_id: String) -> Array[String]:
+	var name := KnowledgeQueries.fact(k, person_id, "name").to_upper()
+	var alias := KnowledgeQueries.fact(k, person_id, "street_name").to_upper()
+	var out: Array[String] = []
+	out.append(_fit(name, 10) if name != "" else "UNKNOWN")
+	if alias != "":
+		out.append("\"%s\"" % _fit(alias, 8))
+	return out
+
+
+static func _fit(s: String, chars: int = 10) -> String:
+	if s.length() <= chars:
+		return s
+	var parts := s.split(" ", false)
+	if parts.size() > 1:
+		s = "%s. %s" % [parts[0].left(1), parts[-1]]
+		if s.length() <= chars:
+			return s
+	return s.left(chars - 1) + "."
+
+
+func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
+	var c := _canvas
+	var bar := Rect2(0, view.end.y - BAR_H, view.size.x, BAR_H)
+	c.draw_rect(bar, UiStyle.BG)
+	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), UiStyle.EDGE)
+	var msg := HINT
+	if _hover != "" and _string_from == "" and _drag == "":
+		if _items.has(_hover):
+			msg = String(_items[_hover].detail).to_upper()
+		else:
+			var parts: Array[String] = []
+			for info_class in ["name", "street_name", "role", "phone", "home", "car"]:
+				var v := KnowledgeQueries.fact(k, _hover, info_class)
+				if v != "":
+					parts.append("%s %s" % [info_class.replace("_", " ").to_upper(), v.to_upper()])
+			var slot := BoardCommands.slot_of(Game.ctx, _hover)
+			for s in _slots:
+				if s.id == slot:
+					parts.append("CHART: " + BoardChart.tier_label(s.tier))
+			msg = "  ".join(parts)
+	elif _hover_slot != "":
+		msg = "DROP TO PUT THEM HERE"
+	elif _string_from != "":
+		msg = "DROP ON EVIDENCE, A PLACE OR A CRIME TO TIE IT"
+	elif not _hover_link.is_empty():
+		msg = "RIGHT-CLICK TO CUT THIS STRING"
+	UiStyle.text(c, bar.position + Vector2(4, 3), msg.left(int((bar.size.x - 8) / 6)), UiStyle.TEXT_DIM)
+
+
+func _cork_tile() -> Texture2D:
+	if _cork:
+		return _cork
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var tones := [Color("6e4424"), Color("8a5a32"), Color("9c6a3c"), Color("b07c48"), Color("5a3418")]
+	for y in n:
+		for x in n:
+			var v := rng.randf()
+			var col: Color = tones[1]
+			if v < 0.10: col = tones[4]
+			elif v < 0.30: col = tones[0]
+			elif v < 0.72: col = tones[1]
+			elif v < 0.93: col = tones[2]
+			else: col = tones[3]
+			img.set_pixel(x, y, col)
+	GamePalette.snap_image(img)
+	_cork = ImageTexture.create_from_image(img)
+	return _cork

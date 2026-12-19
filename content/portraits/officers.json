@@ -1,0 +1,9 @@
+{
+	"_note": "How each officer's portrait looks. seed picks the face; traits fix anything you want fixed (see portraits/portrait_generator.gd). mood_by_trait maps a personality or flaw to the portrait's mood; the alcoholic flaw also adds a red nose and flushed cheeks.",
+	"officers": {
+		"ruiz": {"seed": 1101, "traits": {"sex": "f", "age": "adult"}},
+		"doherty": {"seed": 2207, "traits": {"sex": "m", "age": "old"}},
+		"baptiste": {"seed": 3301, "traits": {"sex": "m", "age": "adult"}}
+	},
+	"mood_by_trait": {"uninterested": "tired", "lazy": "tired", "driven": "smug"}
+}

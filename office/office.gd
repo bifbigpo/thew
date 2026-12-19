@@ -1,22 +1,76 @@
 extends Control
-## The office hub. For now: the week number, an End week button and a dev
-## view of the gang's calls. Later it asks each enabled module for its screens
-## (ModuleDef.screens) and shows them as places in the office.
+## The office hub: the section on top (80% of the screen) and the control
+## strip along the bottom (20%). Office shows the room itself, where objects
+## are clickable; the other sections are close-ups.
+## Later, enabled modules can add their own screens (ModuleDef.screens).
 
-@onready var _week_label: Label = $Margin/Column/WeekLabel
-@onready var _modules_label: Label = $Margin/Column/ModulesLabel
-@onready var _end_week: Button = $Margin/Column/EndWeek
-@onready var _call_log: Label = $Margin/Column/Scroll/CallLog
+const STRIP_H := 72
+
+var _strip: ControlStrip
+var _view: Control
+var _sections := {}
+var _current: StringName = &""
 
 
 func _ready() -> void:
 	Game.ctx.new_game(randi())
-	var names: PackedStringArray = []
-	for module in Game.ctx.modules:
-		names.append(module.def.display_name)
-	_modules_label.text = "Modules: " + (", ".join(names) if not names.is_empty() else "none")
-	_end_week.pressed.connect(_on_end_week)
+	_view = Control.new()
+	_view.position = Vector2.ZERO
+	_view.size = Vector2(640, 360 - STRIP_H)
+	_view.clip_contents = true
+	add_child(_view)
+
+	var hub := OfficeHub.new()
+	hub.section_chosen.connect(show_section)
+	_add_section(&"office", hub)
+	_add_section(&"board", BoardScreen.new())
+	_add_section(&"wire", WireScreen.new())
+	_add_section(&"staff", StaffScreen.new())
+	_add_section(&"files", FilesScreen.new())
+	_add_section(&"boss", BossScreen.new())
+
+	_strip = ControlStrip.new()
+	_strip.position = Vector2(0, 360 - STRIP_H)
+	_strip.size = Vector2(640, STRIP_H)
+	_strip.section_chosen.connect(show_section)
+	_strip.end_week_pressed.connect(_on_end_week)
+	add_child(_strip)
+
+	show_section(&"office")
 	_refresh()
+
+
+func _closeup(title: String, placeholder: String) -> CloseupScreen:
+	var c := CloseupScreen.new()
+	c.title = title
+	c.placeholder = placeholder
+	return c
+
+
+func _add_section(id: StringName, node: Control) -> void:
+	node.position = Vector2.ZERO
+	node.size = _view.size
+	node.visible = false
+	_view.add_child(node)
+	_sections[id] = node
+
+
+func show_section(id: StringName) -> void:
+	if not _sections.has(id):
+		return
+	if _current != &"":
+		_sections[_current].visible = false
+	_current = id
+	_sections[id].visible = true
+	if _sections[id].has_method("refresh"):
+		_sections[id].refresh()
+	if _strip:
+		_strip.selected = id
+		_strip.queue_redraw()
+
+
+func current_section() -> StringName:
+	return _current
 
 
 func _on_end_week() -> void:
@@ -25,24 +79,20 @@ func _on_end_week() -> void:
 
 
 func _refresh() -> void:
-	_week_label.text = "Week %d" % Game.ctx.state.week
-	_call_log.text = _describe_last_week()
+	_strip.week = Game.ctx.state.week
+	_strip.money = ("$" + _thousands(int(Game.ctx.state.section(&"budget").get("balance", 0)))) if Game.ctx.has_module(&"budget") else ""
+	var heat: Variant = Game.ctx.state.section(&"heat").get("value") if Game.ctx.has_module(&"heat") else null
+	_strip.heat = str(heat) if heat != null else ""
+	_strip.boss = CommandQueries.mood(int(Game.ctx.state.section(&"command").get("satisfaction", 50))) if Game.ctx.has_module(&"command") else ""
+	_strip.queue_redraw()
+	if _sections[_current].has_method("refresh"):
+		_sections[_current].refresh()
 
 
-## Temporary until the wire room exists: lists last week's calls as plain facts.
-func _describe_last_week() -> String:
-	if not Game.ctx.has_module(&"city_sim"):
-		return "City sim is switched off."
-	var city: Dictionary = Game.ctx.state.section(&"city_sim")
-	var calls := CityQueries.calls_in_week(city, Game.ctx.state.week - 1)
-	if calls.is_empty():
-		return "No calls yet. Press End week."
-	var lines: PackedStringArray = ["%s: %d calls" % [city.gang.name, calls.size()]]
-	for c: Dictionary in calls:
-		var mentions: PackedStringArray = []
-		for m: String in c.mentions:
-			mentions.append(city.people[m].alias if city.people.has(m) else city.places[m].name)
-		lines.append("Day %d  %s > %s  %s%s" % [
-			c.day, city.people[c.from].alias, city.people[c.to].alias, c.topic.replace("_", " "),
-			(", about " + ", ".join(mentions)) if not mentions.is_empty() else ""])
-	return "\n".join(lines)
+static func _thousands(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
