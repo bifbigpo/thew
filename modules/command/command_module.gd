@@ -29,7 +29,9 @@ var _rules: Dictionary = {}
 func register(ctx: GameContext) -> void:
 	_rules = Content.load_json(RULES_PATH)
 	for event: String in _rules.changes:
-		ctx.bus.subscribe(StringName(event), func(_p: Dictionary): _change(ctx, int(_rules.changes[event]), event))
+		ctx.bus.subscribe(StringName(event), func(p: Dictionary):
+			if _counts(ctx, event, p):
+				_change(ctx, int(_rules.changes[event]), event))
 	ctx.turns.add_handler(TurnRunner.WEEK_REPORT, id, _maybe_offer)
 	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _check_goal)
 	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _check_request, 1)
@@ -115,6 +117,15 @@ func _tap_ready(ctx: GameContext) -> bool:
 		if KnowledgeQueries.knows(knowledge, person_id, "phone") and KnowledgeQueries.has_probable_cause(knowledge, person_id):
 			return true
 	return false
+
+
+## Whether an event moves command's mood: murders only by the target gang.
+func _counts(ctx: GameContext, event: String, p: Dictionary) -> bool:
+	if event != "murder" or not _rules.get("murders_by_target_gang_only", false):
+		return true
+	if not ctx.has_module(&"city_sim"):
+		return true
+	return p.get("gang", "") == ctx.state.section(&"city_sim").gang.id
 
 
 func _change(ctx: GameContext, amount: int, reason: String) -> void:

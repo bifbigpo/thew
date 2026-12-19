@@ -58,6 +58,11 @@ func test_the_chain_from_photos_to_raid() -> void:
 	check_eq(CityQueries.comms_style(city, "harbour_boys", ctx.state.week + 10), "lazy", "caution wears off")
 	check(KnowledgeQueries.has_probable_cause(ctx.state.section(&"knowledge"), RUNNER), "drugs seized is PC on the runner")
 	check(JobRules.check(ctx, "execute_warrant", STASH) != "", "the warrant is used up")
+	var moved: String = city.people[RUNNER].runs
+	check(moved != STASH and city.places[moved].kind == "stash_house", "the stash moved to a new house")
+	check_eq(city.places[STASH].gang, "", "the old house is abandoned")
+	JobCommands.charge(ctx, RUNNER)
+	check_eq(city.people[RUNNER].status, "active", "the gang bails its stash runner")
 	_done()
 
 

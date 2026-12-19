@@ -18,7 +18,7 @@ func test_command_mood_moves_with_charges_and_murders() -> void:
 	ctx.bus.publish(&"suspect_charged", {"person": "x"})
 	check_eq(c.satisfaction, 55, "charge pleases command")
 	ctx.bus.publish(&"murder", {"victim": "x"})
-	check_eq(c.satisfaction, 54, "murder angers command")
+	check_eq(c.satisfaction, 54, "murder angers command (no city sim: every murder counts)")
 	check_eq(CommandQueries.mood(c.satisfaction), "Neutral", "mood word")
 	check_eq(CommandQueries.mood(85), "Impressed", "mood word high")
 
@@ -72,6 +72,9 @@ func test_no_hiring_without_a_free_slot() -> void:
 	ctx.bus.publish(&"officer_offered", {"quality": 0.5})
 	var c: Dictionary = _staff(ctx).candidates[0]
 	check(StaffCommands.hire(ctx, c.id).contains("No free slots"), "slots full")
+	ctx.state.section(&"command").satisfaction = 59
+	check(StaffCommands.dismiss(ctx, "baptiste").contains("60"), "command must be at 60+")
+	ctx.state.section(&"command").satisfaction = 60
 	check_eq(StaffCommands.dismiss(ctx, "baptiste"), "", "dismissed")
 	check_eq(StaffCommands.hire(ctx, c.id), "", "slot freed")
 
@@ -122,3 +125,12 @@ func test_tap_ready_goal_is_met_by_a_number_plus_probable_cause() -> void:
 	ctx.end_week()
 	check_eq(c.goals_done[-1].id, "tap_ready", "ended")
 	check_eq(c.goals_done[-1].met, true, "met")
+
+
+func test_only_the_target_gangs_murders_anger_command() -> void:
+	var ctx := _game(["city_sim", "command"])
+	var c: Dictionary = ctx.state.section(&"command")
+	ctx.bus.publish(&"murder", {"gang": "kiln_street_crew"})
+	check_eq(c.satisfaction, 50, "rival's murder ignored")
+	ctx.bus.publish(&"murder", {"gang": "harbour_boys"})
+	check_eq(c.satisfaction, 49, "target gang's murder counts")

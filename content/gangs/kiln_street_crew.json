@@ -27,7 +27,7 @@
 		"stash_houses_per_captain": 1,
 		"corner_crew": ["money_taker", "runner", "lookout", "lookout"]
 	},
-	"rank_value": {"leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 3, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
+	"rank_value": {"leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 5, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
 	"bail_threshold": 5,
 	"starting_intel": {},
 	"pools": {

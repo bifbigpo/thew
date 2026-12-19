@@ -316,13 +316,29 @@ func _on_gang_action(ctx: GameContext, p: Dictionary) -> void:
 	s.next_call += 1
 
 
-## A raid: the gang loses the stash and goes cautious for a few weeks (Liam, 2026-12-19).
+## A raid: the gang loses the stash, moves it to a new house, and goes
+## cautious for a few weeks (Liam, 2026-12-19).
 func _on_stash_raided(ctx: GameContext, p: Dictionary) -> void:
 	var s := state(ctx)
 	var gang: Dictionary = s.gangs[p.gang]
 	gang.money -= int(gang.stash_value)
 	s.spending.append({"week": p.week, "gang": p.gang, "kind": "stash seized", "amount": int(gang.stash_value)})
 	gang.cautious_until = p.week + int(Content.load_json("res://content/raids/raids.json").get("caution_weeks", 3))
+	# The gang moves the stash (Liam, 2026-12-19): a new house, same runner.
+	var old: Dictionary = s.places[p.place]
+	var n := 2
+	while s.places.has("%s_m%d" % [p.place, n]):
+		n += 1
+	var new_id := "%s_m%d" % [p.place, n]
+	var gang_file: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, p.gang])
+	s.places[new_id] = {"gang": p.gang, "kind": "stash_house", "watchable": true,
+		"name": GangBuilder.new_address(gang_file, rng(ctx))}
+	old.gang = ""
+	old.abandoned = true
+	for person_id: String in s.people:
+		if s.people[person_id].runs == p.place:
+			s.people[person_id].runs = new_id
+	ctx.bus.publish(&"stash_moved", {"gang": p.gang, "from": p.place, "to": new_id})
 
 
 func _set_status(ctx: GameContext, person_id: String, status: String) -> void:

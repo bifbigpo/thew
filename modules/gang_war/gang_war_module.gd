@@ -21,7 +21,7 @@ extends GameModule
 ## events (person_killed, corner_taken, recruit_corner_crew, recruit_enforcer)
 ## and publishes for the rest of the game:
 ##   shooting     {crime, gang, shooter, authorised_by, victim, place, week, day, minute, killed}: every hit
-##   murder       {crime, victim, place, week, day, minute}: hits that kill
+##   murder       {crime, gang, victim, place, week, day, minute}: hits that kill (gang: the killers')
 ##   gang_action  hit_ordered (who authorised it -> the enforcer, before the hit)
 ##                and hit_done (enforcer -> who authorised it, after a kill), so
 ##                the gang can talk about it in its own style
@@ -93,7 +93,7 @@ func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) 
 			"victim": victim, "place": target, "killed": killed}.merged(when))
 		if killed:
 			ctx.bus.publish(&"person_killed", {"person": victim})
-			ctx.bus.publish(&"murder", {"crime": crime, "victim": victim, "place": target}.merged(when))
+			ctx.bus.publish(&"murder", {"crime": crime, "gang": gang_id, "victim": victim, "place": target}.merged(when))
 			ctx.bus.publish(&"gang_action", {"kind": "hit_done", "from": enforcer, "to": boss}.merged(action))
 	if _people_on(city, target).is_empty() and _nobody_can_fill(city, target):
 		_take_corner(ctx, gang_id, target)

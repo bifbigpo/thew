@@ -1,6 +1,10 @@
 {
 	"_note": "Chain of command (Liam, 2026-12-19): command offers the unit new officers depending on how happy it is with the unit's success. Satisfaction runs 0 to 100. Every number here is a placeholder: what pleases or angers command, and how much, is still to be designed.",
 	"starting_satisfaction": 50,
+	"_murder_note": "Only murders by the gang the unit is targeting count against it (Liam, 2026-12-19).",
+	"murders_by_target_gang_only": true,
+	"_dismiss_note": "Letting an officer go needs satisfaction of at least min_satisfaction_to_dismiss (Liam, 2026-12-19).",
+	"min_satisfaction_to_dismiss": 60,
 	"changes": {
 		"suspect_charged": 5,
 		"murder": -1,
