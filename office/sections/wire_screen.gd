@@ -6,6 +6,8 @@ extends CloseupScreen
 ## words are highlighted: click one to pick what it means from a list, and the
 ## pick is written over the word like a handwritten note. Click WHO? beside a
 ## voice to pick which suspect it is. Nothing says whether a pick is right.
+## With no tap running or granted and no calls yet, the screen explains how
+## to get a wiretap instead (HOW_TO).
 ## Reads the wiretap section; changes go through WiretapCommands.
 
 const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
@@ -14,6 +16,17 @@ const LIST_W := 168
 const LIST_ROW := 13
 const POPUP_ROW := 13
 const LINE_H := 25            # transcript row: a note above, the words below
+
+## Shown when the unit has no tap: how to get one (Liam, 2026-12-19).
+const HOW_TO: Array[String] = [
+	"HOW TO GET A WIRETAP",
+	"",
+	"1. GET THE SUSPECT'S PHONE NUMBER: MAKE A BUY, ARREST THEM AND TAKE THEIR PHONE, OR SUBPOENA ANOTHER SUSPECT'S PHONE RECORDS.",
+	"2. BUILD PROBABLE CAUSE ON THEM. AT 5 POINTS THE DA BACKS A TAP. AT 4 IT'S A COIN TOSS.",
+	"3. ON THE STAFF SCREEN, GIVE AN OFFICER \"WRITE A WIRETAP AFFIDAVIT\" ON THE SUSPECT. THE PAPERWORK TAKES THE WEEK.",
+	"4. A JUDGE SETS HOW LONG IT RUNS: 4 WEEKS, +1 FOR EACH POINT OVER 5. AMBITIOUS JUDGES GIVE MORE, CIVIL RIGHTS JUDGES LESS.",
+	"5. ONCE IT'S LIVE, PUT AN OFFICER ON \"MONITOR THE WIRE\" EVERY WEEK, OR NOBODY HEARS THE CALLS. EACH LINE COSTS $%d A WEEK.",
+]
 
 var _selected := ""
 var _list_scroll := 0
@@ -213,6 +226,9 @@ func _draw() -> void:
 	var s := screen_rect()
 	_draw_header(s)
 	var body := Rect2(s.position + Vector2(0, 15), s.size - Vector2(0, 30))
+	if show_how_to(_wire()):
+		_draw_how_to(body)
+		return
 	_draw_list(Rect2(body.position, Vector2(LIST_W, body.size.y)))
 	var tx := Rect2(body.position + Vector2(LIST_W + 6, 0), Vector2(body.size.x - LIST_W - 6, body.size.y))
 	_draw_transcript(tx)
@@ -249,17 +265,64 @@ func _draw_monitor() -> void:
 func _draw_header(s: Rect2) -> void:
 	var bar := Rect2(s.position, Vector2(s.size.x, 13))
 	draw_rect(bar, UiStyle.PANEL_HI)
-	var taps := WiretapQueries.active_taps(_wire())
-	var parts: Array[String] = []
-	for phone: String in taps:
-		var t: Dictionary = _wire().taps[phone]
-		parts.append("%s WK %d/%d GOAL %d/%d" % [String(t.get("label", "?")).to_upper(),
-			Game.ctx.state.week - int(t.started_week) + 1, int(t.ends_week) - int(t.started_week) + 1,
-			int(t.goal.found), int(t.goal.needed)])
-	var line := "TAPS: " + (" | ".join(parts) if not parts.is_empty() else "NONE ACTIVE")
+	var parts := tap_lines(Game.ctx)
+	var line := "TAPS: " + (" | ".join(parts) if not parts.is_empty() else "NONE ACTIVE. SEE STAFF: WRITE A WIRETAP AFFIDAVIT")
 	_t(bar.position + Vector2(4, 2), line.left(int((s.size.x - 90) / CH)), UiStyle.TEXT, false)
 	var unread := "%d UNREAD" % WiretapQueries.unread_count(_wire())
 	_t(Vector2(bar.end.x - 4 - _tw(unread), bar.position.y + 2), unread, UiStyle.AMBER, false)
+
+
+## One header entry per tap not yet ended: who, which week of how many, and
+## whether anyone is on it this week.
+static func tap_lines(ctx: GameContext) -> Array[String]:
+	var wire: Dictionary = ctx.state.section(&"wiretap")
+	var week: int = ctx.state.week
+	var out: Array[String] = []
+	for phone: String in WiretapQueries.active_taps(wire):
+		var t: Dictionary = wire.taps[phone]
+		var label := String(t.get("label", "?")).to_upper()
+		if int(t.started_week) > week:
+			out.append("%s LIVE WK %d" % [label, int(t.started_week)])
+			continue
+		var text := "%s WK %d/%d" % [label, week - int(t.started_week) + 1, int(t.ends_week) - int(t.started_week) + 1]
+		if not _monitor_planned(ctx, String(t.person)):
+			text += " NOBODY ON IT"
+		out.append(text)
+	return out
+
+
+static func _monitor_planned(ctx: GameContext, person_id: String) -> bool:
+	if not ctx.has_module(&"staff"):
+		return true
+	for officer_id: String in ctx.state.section(&"staff").get("assignments", {}):
+		for a: Dictionary in ctx.state.section(&"staff").assignments[officer_id]:
+			if a.job == "monitor_wire" and a.get("target", "") == person_id:
+				return true
+	return false
+
+
+## The how-to replaces the call list while the unit has no tap and no calls.
+static func show_how_to(wire: Dictionary) -> bool:
+	return WiretapQueries.active_taps(wire).is_empty() and wire.get("intercepts", []).is_empty()
+
+
+func _draw_how_to(r: Rect2) -> void:
+	draw_rect(r, UiStyle.BG)
+	UiStyle.frame(self, r, UiStyle.EDGE)
+	var chars := int((r.size.x - 16) / CH)
+	var y := r.position.y + 6
+	for i in HOW_TO.size():
+		var text := HOW_TO[i]
+		if text.contains("%d"):
+			text = text % int(WiretapRules.data().weekly_cost)
+		# A numbered step's later rows line up under its first word.
+		var hang := 3 if i > 1 else 0
+		var rows := wrap_text(text, chars - hang)
+		for n in rows.size():
+			var x := r.position.x + 8 + (hang * CH if n > 0 else 0)
+			_t(Vector2(x, y), rows[n].text, UiStyle.ACCENT if i == 0 else UiStyle.TEXT, false)
+			y += 11
+		y += 3
 
 
 func _draw_list(r: Rect2) -> void:

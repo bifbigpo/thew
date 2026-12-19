@@ -1,0 +1,9 @@
+{
+	"_note": "The judges a wiretap affidavit can be drawn to, at random (Liam, 2026-12-19). weeks is added to the tap's length: ambitious +2, civil rights focused -1 (Liam's numbers). Names and the by-the-book judges are placeholders.",
+	"judges": [
+		{"id": "voss", "name": "Judge Harlan Voss", "trait": "ambitious", "weeks": 2},
+		{"id": "okafor", "name": "Judge Miriam Okafor", "trait": "civil rights focused", "weeks": -1},
+		{"id": "brandt", "name": "Judge Dennis Brandt", "trait": "by the book", "weeks": 0},
+		{"id": "marsh", "name": "Judge Celia Marsh", "trait": "by the book", "weeks": 0}
+	]
+}

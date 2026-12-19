@@ -17,30 +17,89 @@ func _city(ctx: GameContext) -> Dictionary:
 	return ctx.state.section(&"city_sim")
 
 
+func _rng(seed_value: int = 1) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value
+	return r
+
+
+func _evidence(ctx: GameContext, person: String, kind: String) -> void:
+	ctx.bus.publish(&"evidence_found", {"kind": kind, "person": person, "detail": "", "source": "test"})
+
+
+## Puts a monitored tap on a person: affidavit this week, live from next week.
+func _tap(ctx: GameContext, person: String) -> void:
+	_give_pc_and_phone(ctx, person)
+	check(WiretapWarrants.file(ctx, person, _rng()).granted, "tap granted")
+	ctx.end_week()
+
+
+## Ends the week with an officer on the person's wire.
+func _monitored_week(ctx: GameContext, person: String) -> void:
+	ctx.bus.publish(&"run_job", {"officer": "test", "officer_name": "Test", "job": "monitor_wire", "target": person, "summary": ""})
+	ctx.end_week()
+
+
 func _give_pc_and_phone(ctx: GameContext, person: String) -> void:
 	ctx.bus.publish(&"fact_learned", {"person": person, "class": "phone", "value": _city(ctx).people[person].phone, "source": "test"})
 	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": person, "detail": "", "source": "test"})
 
 
-func test_a_tap_needs_a_phone_and_probable_cause() -> void:
+func test_an_affidavit_needs_a_phone_and_probable_cause() -> void:
 	var ctx := _game()
-	check(WiretapCommands.request_tap(ctx, LT).contains("phone number"), "needs a number")
+	check(WiretapWarrants.check(ctx, LT).contains("phone number"), "needs a number")
 	ctx.bus.publish(&"fact_learned", {"person": LT, "class": "phone", "value": _city(ctx).people[LT].phone, "source": "test"})
-	check(WiretapCommands.request_tap(ctx, LT).contains("probable cause"), "needs PC")
-	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": LT, "detail": "", "source": "test"})
-	check_eq(WiretapCommands.request_tap(ctx, LT), "", "granted")
-	check_eq(WiretapQueries.active_taps(_w(ctx)), [_city(ctx).people[LT].phone], "active")
-	check(WiretapCommands.request_tap(ctx, LT).contains("already"), "once")
-
-
-func test_every_call_on_a_tapped_phone_becomes_an_intercept() -> void:
-	var ctx := _game()
-	_give_pc_and_phone(ctx, LT)
-	WiretapCommands.request_tap(ctx, LT)
-	ctx.end_week()
+	check(WiretapWarrants.check(ctx, LT).contains("DA"), "needs PC")
+	_evidence(ctx, LT, "photographed_buy")
+	check_eq(WiretapWarrants.check(ctx, LT), "", "can file")
+	var got := WiretapWarrants.file(ctx, LT, _rng())
+	check(got.granted, "granted: " + got.summary)
+	check(got.summary.contains("Exhaustion: passed"), "exhaustion shown")
 	var phone: String = _city(ctx).people[LT].phone
-	var calls := CityQueries.calls_in_week(_city(ctx), 1).filter(func(c): return phone in [c.from_phone, c.to_phone])
-	var got := WiretapQueries.intercepts_for_week(_w(ctx), 1)
+	check_eq(WiretapQueries.active_taps(_w(ctx)), [phone], "granted")
+	check(not WiretapQueries.is_live(_w(ctx), phone, ctx.state.week), "paperwork week: not live yet")
+	check(WiretapQueries.is_live(_w(ctx), phone, ctx.state.week + 1), "live next week")
+	check(WiretapWarrants.check(ctx, LT).contains("already"), "once")
+
+
+func test_the_da_backs_four_points_about_half_the_time() -> void:
+	var granted := 0
+	for n in 40:
+		var ctx := _game()
+		ctx.bus.publish(&"fact_learned", {"person": LT, "class": "phone", "value": _city(ctx).people[LT].phone, "source": "test"})
+		_evidence(ctx, LT, "witness")
+		_evidence(ctx, LT, "witness")
+		check_eq(KnowledgeQueries.probable_cause(ctx.state.section(&"knowledge"), LT), 4, "4 points")
+		if WiretapWarrants.file(ctx, LT, _rng(n + 1)).granted:
+			granted += 1
+	check(granted > 8 and granted < 32, "about half granted: %d of 40" % granted)
+
+
+func test_the_judge_sets_the_length() -> void:
+	var seen := {}
+	for n in 20:
+		var ctx := _game()
+		_give_pc_and_phone(ctx, LT)
+		_evidence(ctx, LT, "witness")  # 7 points: strength 2
+		check(WiretapWarrants.file(ctx, LT, _rng(n + 1)).granted, "granted")
+		var w: Dictionary = _w(ctx).warrants[LT]
+		var judge: Dictionary = WiretapWarrants.judges().filter(func(j): return j.id == w.judge)[0]
+		check_eq(int(w.weeks), 4 + 2 + int(judge.weeks), "4 + PC strength + judge")
+		check_eq(int(w.ends_week) - int(w.started_week) + 1, int(w.weeks), "runs that long")
+		seen[w.judge] = true
+	check(seen.has("voss"), "an ambitious judge came up")
+	check_eq(WiretapWarrants.length_sum(4, 2, 2), "4 + 2 PC + 2 judge", "explained")
+	check_eq(WiretapWarrants.length_sum(4, 0, -1), "4 - 1 judge", "explained")
+
+
+func test_every_monitored_call_becomes_an_intercept() -> void:
+	var ctx := _game()
+	_tap(ctx, LT)
+	_monitored_week(ctx, LT)
+	var phone: String = _city(ctx).people[LT].phone
+	var calls := CityQueries.calls_in_week(_city(ctx), 2).filter(func(c): return phone in [c.from_phone, c.to_phone])
+	var got := WiretapQueries.intercepts_for_week(_w(ctx), 2)
+	check(WiretapQueries.intercepts_for_week(_w(ctx), 1).is_empty(), "nothing in the paperwork week")
 	check(not calls.is_empty(), "the lieutenant made calls")
 	check_eq(got.size(), calls.size(), "one intercept per call")
 	for i: Dictionary in got:
@@ -55,12 +114,69 @@ func test_every_call_on_a_tapped_phone_becomes_an_intercept() -> void:
 		check_eq(WiretapQueries.unread_count(_w(ctx)) > 0, true, "unread")
 
 
+func test_nobody_on_the_wire_hears_nothing() -> void:
+	var ctx := _game()
+	_tap(ctx, LT)
+	check(JobRules.check(ctx, "monitor_wire", LT) == "", "monitor job open on a live tap")
+	ctx.end_week()
+	var phone: String = _city(ctx).people[LT].phone
+	check(WiretapQueries.intercepts_for_week(_w(ctx), 2).is_empty(), "no intercepts")
+	check(int(_w(ctx).taps[phone].unheard.get("2", 0)) > 0, "calls counted as unheard")
+
+
+func test_monitoring_needs_a_live_tap() -> void:
+	var ctx := _game()
+	check(JobRules.check(ctx, "monitor_wire", LT).contains("no live tap"), "no tap")
+	_give_pc_and_phone(ctx, LT)
+	WiretapWarrants.file(ctx, LT, _rng())
+	check(JobRules.check(ctx, "monitor_wire", LT).contains("no live tap"), "not live in the paperwork week")
+
+
+func test_a_tap_ends_when_the_warrant_runs_out_and_costs_each_week() -> void:
+	var ctx := GameContext.create(PackedStringArray(["city_sim", "gang_war", "knowledge", "budget", "wiretap"]))
+	ctx.new_game(3)
+	_tap(ctx, LT)
+	var phone: String = _city(ctx).people[LT].phone
+	var tap: Dictionary = _w(ctx).taps[phone]
+	var weeks := int(tap.ends_week) - int(tap.started_week) + 1
+	for n in weeks:
+		check_eq(tap.status, "active", "running in week %d" % ctx.state.week)
+		_monitored_week(ctx, LT)
+	check_eq(tap.status, "ended", "ended, no renewal")
+	var fees: Array = ctx.state.section(&"budget").ledger.filter(func(e): return String(e.reason).begins_with("Wiretap line"))
+	check_eq(fees.size(), weeks, "one fee per live week")
+	check_eq(int(fees[0].amount), -int(WiretapRules.data().weekly_cost), "fee")
+	check_eq(WiretapWarrants.check(ctx, LT), "", "a new affidavit can be written")
+
+
+func test_a_new_number_joins_the_running_warrant() -> void:
+	var ctx := _game()
+	_tap(ctx, LT)
+	var w: Dictionary = _w(ctx).warrants[LT].duplicate()
+	var new_phone := "555-0199"
+	ctx.bus.publish(&"fact_learned", {"person": LT, "class": "phone", "value": new_phone, "source": "test"})
+	check_eq(WiretapWarrants.check(ctx, LT), "", "can add the new number")
+	var got := WiretapWarrants.file(ctx, LT, _rng())
+	check(got.granted and got.summary.contains("new number"), got.summary)
+	check_eq(_w(ctx).warrants[LT], w, "same warrant, no new judge")
+	check_eq(int(_w(ctx).taps[new_phone].ends_week), int(w.ends_week), "runs to the warrant's end")
+	check(not WiretapQueries.is_live(_w(ctx), new_phone, ctx.state.week), "another week of paperwork")
+
+
+func test_the_wire_screen_explains_how_to_get_a_tap() -> void:
+	var ctx := _game()
+	check(WireScreen.show_how_to(_w(ctx)), "how-to with no tap")
+	_give_pc_and_phone(ctx, LT)
+	WiretapWarrants.file(ctx, LT, _rng())
+	check(not WireScreen.show_how_to(_w(ctx)), "hidden once granted")
+	check(WireScreen.tap_lines(ctx)[0].contains("LIVE WK 2"), "pending tap says when it starts")
+
+
 func test_coded_phrases_offer_the_true_meaning() -> void:
 	var ctx := _game()
-	_give_pc_and_phone(ctx, LT)
-	WiretapCommands.request_tap(ctx, LT)
+	_tap(ctx, LT)
 	for n in 3:
-		ctx.end_week()
+		_monitored_week(ctx, LT)
 	var codes: Dictionary = Content.load_json("res://content/wiretap/codes.json").codes
 	var seen := 0
 	for i: Dictionary in _w(ctx).intercepts:
@@ -72,10 +188,9 @@ func test_coded_phrases_offer_the_true_meaning() -> void:
 
 func test_decode_and_attribute_are_stored_without_feedback() -> void:
 	var ctx := _game()
-	_give_pc_and_phone(ctx, LT)
-	WiretapCommands.request_tap(ctx, LT)
+	_tap(ctx, LT)
 	for n in 3:
-		ctx.end_week()
+		_monitored_week(ctx, LT)
 	var i: Dictionary = _w(ctx).intercepts.filter(func(x): return not x.phrases.is_empty())[0]
 	check_eq(WiretapCommands.decode(ctx, i.id, i.phrases[0].id, 0), "", "decoded")
 	check_eq(i.decoded[i.phrases[0].id], 0, "stored")
@@ -86,40 +201,18 @@ func test_decode_and_attribute_are_stored_without_feedback() -> void:
 	check_eq(WiretapCommands.mark_read(ctx, i.id), "", "read")
 
 
-func test_a_tap_that_catches_nothing_pertinent_lapses() -> void:
-	var ctx := _game()
-	var city := _city(ctx)
-	_give_pc_and_phone(ctx, LT)
-	WiretapCommands.request_tap(ctx, LT)
-	# Silence the lieutenant: nobody calls a jailed phone.
-	city.people[LT].status = "jailed"
-	for n in int(WiretapRules.data().tap_weeks):
-		ctx.end_week()
-	check_eq(_w(ctx).taps[city.people[LT].phone].status, "lapsed", "lapsed")
-
-
-func test_a_tap_that_meets_its_goal_renews() -> void:
-	var ctx := _game()
-	_give_pc_and_phone(ctx, LT)
-	WiretapCommands.request_tap(ctx, LT)
-	var weeks := int(WiretapRules.data().tap_weeks)
-	for n in weeks:
-		ctx.end_week()
-	var tap: Dictionary = _w(ctx).taps[_city(ctx).people[LT].phone]
-	check_eq(tap.status, "active", "still up")
-	check(tap.ends_week > weeks, "renewed")
-
-
 func test_calls_about_real_hits_read_as_their_lingo_line() -> void:
 	var ctx := _game()
 	var city := _city(ctx)
 	var rh: String = CityQueries.people_with_rank(city, "right_hand", "harbour_boys")[0]
-	_give_pc_and_phone(ctx, rh)
-	WiretapCommands.request_tap(ctx, rh)
+	_tap(ctx, rh)
 	for n in 6:
-		ctx.end_week()
-	var orders: Array = city.calls.filter(func(c): return c.about.get("kind", "") == "hit_ordered" and c.from == rh)
-	check(not orders.is_empty(), "the right hand ordered no hits in 6 weeks")
+		_monitored_week(ctx, rh)
+	var tap: Dictionary = _w(ctx).taps[city.people[rh].phone]
+	var first := int(tap.started_week)
+	var last := int(tap.ends_week)
+	var orders: Array = city.calls.filter(func(c): return c.about.get("kind", "") == "hit_ordered" and c.from == rh and c.week >= first and c.week <= last)
+	check(not orders.is_empty(), "the right hand ordered no hits while tapped")
 	var texts := []
 	for i: Dictionary in _w(ctx).intercepts:
 		texts.append(i.lines[0].text)

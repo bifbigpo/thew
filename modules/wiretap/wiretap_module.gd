@@ -1,20 +1,28 @@
 extends GameModule
-## The wire. The unit taps a suspect's phone (WiretapCommands.request_tap,
-## which needs their number and probable cause). Every call on a tapped phone
+## The wire. The unit taps a suspect's phone on a warrant (WiretapWarrants:
+## an officer writes the affidavit, the DA backs it and a judge sets how long
+## it runs). Every monitored call on a tapped phone
 ## in the week becomes an intercept: the conversation as text, coded words the
 ## player can highlight and pick a meaning for, and voice descriptions the
 ## player can attribute to suspects. Wrong decodes and attributions are never
 ## flagged (Liam's design); they only show up later.
 ##
-## Taps are goal-based: a tap lasts tap_weeks and must catch goal_pertinent
-## pertinent calls in that time. Met, it renews; missed, it lapses.
+## Jobs (jobs.json, "module": "wiretap"), on a known person:
+##   tap_warrant   writes the affidavit; see WiretapWarrants. Takes the week.
+##   monitor_wire  an officer sits on the person's live taps this week. A live
+##                 tap nobody monitors records nothing that week.
+## Each live tap costs weekly_cost a week from the budget (money_spent). A tap
+## ends after the last week its warrant runs; the judge's length is final.
 ## Rules in content/wiretap/wiretap.json; wording in content/wiretap/routine.json
 ## (routine calls), content/city/lingo.json (calls about real gang actions) and
 ## content/wiretap/codes.json (what each coded word means).
 ##
 ## State section "wiretap" (what the player sees; the truth stays in city_sim):
-##   taps        phone -> {person, label, started_week, ends_week, goal {needed, found}, status}
-##               person: the knowledge person id the warrant named. status: active, lapsed.
+##   warrants    person -> {judge, judge_name, judge_trait, pc, weeks, written_week, started_week, ends_week}
+##   taps        phone -> {person, label, started_week, ends_week, status, unheard {week -> calls}}
+##               person: the knowledge person id the warrant named. status: active, ended.
+##               Active from started_week (the week after the paperwork).
+##   monitored   person -> last week an officer monitored their taps
 ##   intercepts  [{id, week, day, minute, duration_seconds, tap_phone, other_phone,
 ##                voices {a, b}, lines [{speaker, text, phrase_ids}], phrases [{id, text, options}],
 ##                decoded {phrase_id -> option index}, attributed {a, b}, read}]
@@ -24,9 +32,10 @@ extends GameModule
 ##   next_intercept
 ##
 ## Events published: place_heard {place, source} (a place named on a call
-## the unit heard), tap_started {phone, person}, tap_lapsed {phone, person},
-## intercepts_ready {week, count}.
+## the unit heard), tap_started {phone, person}, tap_granted {person, weeks, judge},
+## tap_refused {person, pc}, tap_ended {phone, person}, intercepts_ready {week, count}.
 
+const JOBS: Array[String] = ["tap_warrant", "monitor_wire"]
 const ROUTINE_PATH := "res://content/wiretap/routine.json"
 const CODES_PATH := "res://content/wiretap/codes.json"
 
@@ -42,13 +51,38 @@ func register(ctx: GameContext) -> void:
 	_routine = Content.load_json(ROUTINE_PATH).topics
 	_codes = Content.load_json(CODES_PATH).codes
 	ctx.turns.add_handler(TurnRunner.INTERCEPT, id, _on_intercept)
+	ctx.bus.subscribe(&"run_job", func(p: Dictionary): _on_run_job(ctx, p))
+	ctx.pipelines.add_filter(&"job_check", id, func(reason: Variant, c: Dictionary): return _check(ctx, reason, c))
 
 
 func new_game(ctx: GameContext) -> void:
 	var s := state(ctx)
 	s.taps = {}
+	s.warrants = {}
+	s.monitored = {}
 	s.intercepts = []
 	s.next_intercept = 1
+
+
+func _check(ctx: GameContext, reason: Variant, c: Dictionary) -> Variant:
+	if reason != "" or not c.job in JOBS:
+		return reason
+	match c.job:
+		"tap_warrant":
+			return WiretapWarrants.check(ctx, c.target)
+		"monitor_wire":
+			if WiretapQueries.live_taps_of(state(ctx), c.target, ctx.state.week).is_empty():
+				return "There's no live tap on them this week."
+	return reason
+
+
+func _on_run_job(ctx: GameContext, p: Dictionary) -> void:
+	match p.job:
+		"tap_warrant":
+			p.summary = WiretapWarrants.file(ctx, p.target, rng(ctx)).summary
+		"monitor_wire":
+			state(ctx).get_or_add("monitored", {})[p.target] = ctx.state.week
+			p.summary = "Sat on the wire for %s." % KnowledgeQueries.display_name(ctx.state.section(&"knowledge"), p.target)
 
 
 func _on_intercept(ctx: GameContext) -> void:
@@ -60,31 +94,36 @@ func _on_intercept(ctx: GameContext) -> void:
 	var count := 0
 	for c: Dictionary in calls:
 		for phone: String in [c.from_phone, c.to_phone]:
-			if s.taps.has(phone) and s.taps[phone].status == "active":
-				s.intercepts.append(_intercept(ctx, city, c, phone))
-				for m: String in c.mentions:
-					if city.places.has(m):
-						ctx.bus.publish(&"place_heard", {"place": m, "source": "wire"})
-				count += 1
-				if c.pertinent:
-					s.taps[phone].goal.found += 1
-				break
-	_check_goals(ctx, s, week)
+			if not WiretapQueries.is_live(s, phone, week):
+				continue
+			var tap: Dictionary = s.taps[phone]
+			if int(s.get("monitored", {}).get(tap.person, -1)) != week:
+				var unheard: Dictionary = tap.get_or_add("unheard", {})
+				unheard[str(week)] = int(unheard.get(str(week), 0)) + 1
+				continue
+			s.intercepts.append(_intercept(ctx, city, c, phone))
+			for m: String in c.mentions:
+				if city.places.has(m):
+					ctx.bus.publish(&"place_heard", {"place": m, "source": "wire"})
+			count += 1
+			break
+	_charge_and_end(ctx, s, week)
 	ctx.bus.publish(&"intercepts_ready", {"week": week, "count": count})
 
 
-## At the end of a tap's period: met goal renews it, missed goal lapses it.
-func _check_goals(ctx: GameContext, s: Dictionary, week: int) -> void:
-	for phone: String in s.taps:
+## Each live tap costs its weekly fee; one whose warrant runs out this week ends.
+func _charge_and_end(ctx: GameContext, s: Dictionary, week: int) -> void:
+	var phones: Array = s.taps.keys()
+	phones.sort()
+	for phone: String in phones:
 		var tap: Dictionary = s.taps[phone]
-		if tap.status != "active" or week < tap.ends_week:
+		if not WiretapQueries.is_live(s, phone, week):
 			continue
-		if tap.goal.found >= tap.goal.needed:
-			tap.ends_week = week + int(rules().tap_weeks)
-			tap.goal.found = 0
-		else:
-			tap.status = "lapsed"
-			ctx.bus.publish(&"tap_lapsed", {"phone": phone, "person": tap.person})
+		if int(rules().weekly_cost) > 0:
+			ctx.bus.publish(&"money_spent", {"amount": int(rules().weekly_cost), "reason": "Wiretap line: %s" % tap.label})
+		if week >= int(tap.ends_week):
+			tap.status = "ended"
+			ctx.bus.publish(&"tap_ended", {"phone": phone, "person": tap.person})
 
 
 func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: String) -> Dictionary:

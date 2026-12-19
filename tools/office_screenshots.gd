@@ -16,6 +16,11 @@ func _process(_d: float) -> bool:
 			office.show_section(steps[f][0])
 		if frames == f + 4:
 			root.get_texture().get_image().save_png("/tmp/shot_%s.png" % steps[f][1])
+	if frames == 10:
+		office.show_section(&"wire")  # no tap yet: the how-to
+	if frames == 13:
+		root.get_texture().get_image().save_png("/tmp/shot_wire_howto.png")
+		office.show_section(&"office")
 	if frames == 12:
 		_demo_staff()
 	if frames == 20:
@@ -159,10 +164,12 @@ func _demo_wire() -> void:
 	ctx.bus.publish(&"fact_learned", {"person": target, "class": "street_name", "value": city.people[target].alias, "source": "demo"})
 	ctx.bus.publish(&"fact_learned", {"person": target, "class": "phone", "value": city.people[target].phone, "source": "demo"})
 	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": target, "detail": "demo", "source": "demo"})
-	var why: String = WiretapCommands.request_tap(ctx, target)
-	if why != "":
-		push_warning("demo tap: " + why)
+	var rng := RandomNumberGenerator.new()
+	var filed: Dictionary = WiretapWarrants.file(ctx, target, rng)
+	if not filed.granted:
+		push_warning("demo tap: " + filed.summary)
 	office._on_end_week()
+	ctx.bus.publish(&"run_job", {"officer": "demo", "officer_name": "Demo", "job": "monitor_wire", "target": target, "summary": ""})
 	office._on_end_week()
 	var wire: Dictionary = ctx.state.section(&"wiretap")
 	for c: Dictionary in wire.intercepts:
