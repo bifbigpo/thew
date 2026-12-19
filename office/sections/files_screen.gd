@@ -13,6 +13,7 @@ extends CloseupScreen
 const TABS := ["suspects", "evidence", "crimes"]
 const LIST_W := 150
 const ROW := 13
+const PC_LINES := 4   # evidence lines under the PC score before "+N MORE"
 const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "home", "car", "property"]
 
 var _tab := "suspects"
@@ -210,7 +211,24 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	var pc := KnowledgeQueries.probable_cause(k, id)
 	var need := int(KnowledgeQueries.pc_rules().threshold)
 	UiStyle.text(self, Vector2(photo.position.x, sy), "PC %d/%d" % [pc, need], UiStyle.RED_DARK if pc >= need else dim, false)
-	sy += 13
+	sy += 12
+	# what the score is made of: one line per piece of evidence that counts
+	var parts := KnowledgeQueries.probable_cause_parts(k, id)
+	if parts.is_empty():
+		UiStyle.text(self, Vector2(photo.position.x, sy), "NO EVIDENCE YET", dim, false)
+		sy += 11
+	for i in mini(parts.size(), PC_LINES):
+		var part: Dictionary = parts[i]
+		if i == PC_LINES - 1 and parts.size() > PC_LINES:
+			UiStyle.text(self, Vector2(photo.position.x, sy), "+%d MORE (%d)" % [parts.size() - i,
+				parts.slice(i).reduce(func(t, q): return t + int(q.points), 0)], dim, false)
+		else:
+			var line := "%+d %s" % [int(part.points), BoardScreen.evidence_title(part.kind).to_upper()]
+			if UiStyle.text_width(line + " WK%d" % int(part.week)) <= photo.size.x + 4:
+				line += " WK%d" % int(part.week)
+			UiStyle.text(self, Vector2(photo.position.x, sy), _fit(line, 18), ink, false)
+		sy += 11
+	sy += 4
 	for stamp in _stamps(id, k):
 		UiStyle.frame(self, Rect2(photo.position.x - 1, sy - 2, UiStyle.text_width(stamp) + 4, 13), UiStyle.RED_DARK)
 		UiStyle.text(self, Vector2(photo.position.x + 1, sy), stamp, UiStyle.RED_DARK, false)
