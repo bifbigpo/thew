@@ -6,8 +6,8 @@ extends CloseupScreen
 ## card into a slot to put them in the organisation, drag it out to take them
 ## off. Evidence, places and crimes start loose on the right; drag from a
 ## person's pin to one of those cards to tie them together with string.
-## The board is bigger than the screen: drag empty cork (or use the wheel) to
-## look around. Everything shown comes from the knowledge section; what the
+## The board is bigger than the screen: drag empty cork to look around, and
+## zoom out or in with the mouse wheel or the Z and X keys (ZOOM_LEVELS). Everything shown comes from the knowledge section; what the
 ## player did with it lives in the board module (BoardCommands).
 
 const PHOTO := 48
@@ -20,10 +20,15 @@ const BAR_H := 12
 const EDGE := 18.0
 const EDGE_SPEED := 4.0
 const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
+## Zoom levels as shown to the player. The most zoomed-in level draws the board
+## at its natural size (one board pixel per screen pixel); the others shrink it
+## in proportion, so 200% shows twice as much board as 400%.
+const ZOOM_LEVELS: Array[int] = [200, 300, 400]
 
 var _canvas: Control
 var _cork: Texture2D
-var _pan := Vector2.ZERO
+var _pan := Vector2.ZERO          # top-left of the view, in canvas pixels
+var _zoom_index := ZOOM_LEVELS.size() - 1
 var _slots: Array[Dictionary] = []
 var _cards: Dictionary = {}       # card id -> Rect2 on the canvas, rebuilt as needed
 var _items: Dictionary = {}       # item card id -> item
@@ -36,6 +41,7 @@ var _drag_pos := Vector2.ZERO
 var _string_from := ""
 var _panning := false
 var _mouse := Vector2.ZERO        # in canvas coordinates
+var _mouse_view := Vector2.ZERO   # in view (screen) coordinates
 
 
 func _ready() -> void:
@@ -58,8 +64,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible or (_drag == "" and _string_from == ""):
 		return
-	var local := _mouse - _pan
-	var view := _view_size()
+	var local := (_mouse - _pan) * zoom()
+	var view := _view_size() * zoom()
 	var step := Vector2.ZERO
 	if local.x < EDGE: step.x = -EDGE_SPEED
 	elif local.x > view.x - EDGE: step.x = EDGE_SPEED
@@ -67,7 +73,7 @@ func _process(_delta: float) -> void:
 	elif local.y > view.y - EDGE: step.y = EDGE_SPEED
 	if step != Vector2.ZERO:
 		var before := _pan
-		pan_to(_pan + step)
+		pan_to(_pan + step / zoom())
 		_mouse += _pan - before
 		if _drag != "":
 			_drag_pos = _mouse - _drag_offset
@@ -109,13 +115,46 @@ func board_rect() -> Rect2:
 	return Rect2(9, 26, size.x - 18, size.y - 33)
 
 
+## The part of the board in view, in canvas pixels (bigger when zoomed out).
 func _view_size() -> Vector2:
-	return board_rect().size - Vector2(0, BAR_H)
+	return (board_rect().size - Vector2(0, BAR_H)) / zoom()
+
+
+## Scale the board is drawn at: 1.0 at the most zoomed-in level.
+func zoom() -> float:
+	return float(ZOOM_LEVELS[_zoom_index]) / float(ZOOM_LEVELS[-1])
+
+
+func zoom_level() -> int:
+	return ZOOM_LEVELS[_zoom_index]
+
+
+## Steps the zoom by `step` levels (negative zooms out), keeping the board
+## point under `anchor` (view coordinates) where it is on screen.
+func zoom_by(step: int, anchor: Vector2) -> void:
+	var i := clampi(_zoom_index + step, 0, ZOOM_LEVELS.size() - 1)
+	if i == _zoom_index:
+		return
+	var at := anchor / zoom() + _pan
+	_zoom_index = i
+	pan_to(at - anchor / zoom())
+	_mouse = _mouse_view / zoom() + _pan
+	_update_hover()
+	_canvas.queue_redraw()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not _available() or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_Z or event.keycode == KEY_X:
+		var view := board_rect().size - Vector2(0, BAR_H)
+		zoom_by(-1 if event.keycode == KEY_Z else 1, (view / 2.0).round())
+		get_viewport().set_input_as_handled()
 
 
 func _clamp_pan(p: Vector2) -> Vector2:
 	var limit := (BoardChart.canvas_size() - _view_size()).max(Vector2.ZERO)
-	return p.clamp(Vector2.ZERO, limit).round()
+	return (p.clamp(Vector2.ZERO, limit) * zoom()).round() / zoom()
 
 
 ## Shows a part of the board: the top-left corner of the view, in canvas pixels.
@@ -265,13 +304,15 @@ func _on_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		if _panning:
-			pan_to(_pan - event.relative)
-		_mouse = event.position + _pan
+			pan_to(_pan - event.relative / zoom())
+		_mouse_view = event.position
+		_mouse = event.position / zoom() + _pan
 		if _drag != "":
 			_drag_pos = _mouse - _drag_offset
 		_update_hover()
 	elif event is InputEventMouseButton:
-		_mouse = event.position + _pan
+		_mouse_view = event.position
+		_mouse = event.position / zoom() + _pan
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
 				if event.pressed:
@@ -285,11 +326,10 @@ func _on_input(event: InputEvent) -> void:
 						BoardCommands.remove_link(Game.ctx, _hover_link[0], _hover_link[1])
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if event.pressed:
-					var d := 24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
-					pan_to(_pan + (Vector2(d, 0) if event.shift_pressed else Vector2(0, d)))
+					zoom_by(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.position)
 			MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT:
 				if event.pressed:
-					pan_to(_pan + Vector2(24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_LEFT else 1.0), 0))
+					pan_to(_pan + Vector2(24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_LEFT else 1.0), 0) / zoom())
 	_canvas.queue_redraw()
 
 
@@ -319,7 +359,7 @@ func _press() -> void:
 		_panning = true
 		return
 	var card: Rect2 = _cards[id]
-	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB:
+	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB / zoom():
 		_string_from = id
 	else:
 		_drag = id
@@ -356,7 +396,7 @@ func _update_hover() -> void:
 		return
 	for link: Array in BoardCommands.links(Game.ctx):
 		if _cards.has(link[0]) and _cards.has(link[1]):
-			if _near_polyline(_mouse, string_points(pin_point(_cards[link[0]]), pin_point(_cards[link[1]])), STRING_GRAB):
+			if _near_polyline(_mouse, string_points(pin_point(_cards[link[0]]), pin_point(_cards[link[1]])), STRING_GRAB / zoom()):
 				_hover_link = link
 				return
 
@@ -369,7 +409,7 @@ func _draw_canvas() -> void:
 	var c := _canvas
 	var k := _knowledge()
 	var view := Rect2(Vector2.ZERO, _canvas.size)
-	c.draw_set_transform(-_pan)
+	c.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
 	c.draw_texture_rect(_cork_tile(), Rect2(Vector2.ZERO, BoardChart.canvas_size()), true)
 	_draw_frame_edges(c)
 	_cards = layout()
@@ -392,9 +432,20 @@ func _draw_canvas() -> void:
 	for id: String in order:
 		var r: Rect2 = _cards[id]
 		if r.size.y >= BoardChart.CARD.y or _items.has(id):
-			_draw_pin(pin_point(r), id == _string_from or (_hover == id and _mouse.distance_to(pin_point(r)) <= PIN_GRAB))
+			_draw_pin(pin_point(r), id == _string_from or (_hover == id and _mouse.distance_to(pin_point(r)) <= PIN_GRAB / zoom()))
 	c.draw_set_transform(Vector2.ZERO)
+	_draw_zoom_tag(view)
 	_draw_info_bar(view, k)
+
+
+## The zoom level and its keys, in the top-right corner of the view.
+func _draw_zoom_tag(view: Rect2) -> void:
+	var s := "ZOOM %d%%  Z/X/WHEEL" % zoom_level()
+	var w := UiStyle.text_width(s) + 6
+	var r := Rect2(view.end.x - w - 3, 3, w, 11)
+	_canvas.draw_rect(r, UiStyle.BG)
+	UiStyle.frame(_canvas, r, UiStyle.EDGE)
+	UiStyle.text(_canvas, r.position + Vector2(3, 2), s, UiStyle.TEXT_DIM, false)
 
 
 func _draw_frame_edges(c: Control) -> void:
