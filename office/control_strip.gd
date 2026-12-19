@@ -18,6 +18,7 @@ var selected: StringName = &"office"
 var week := 1
 var money := ""          # empty hides the line
 var heat := ""           # empty shows "--"
+var boss := ""           # command's mood; empty hides the line
 
 var _hover := -2         # -2 none, -1 end week, else section index
 var _icons := {}
@@ -92,6 +93,8 @@ func _draw() -> void:
 	if money != "":
 		UiStyle.text(self, Vector2(12, TOP_PAD + 18), money, UiStyle.GREEN)
 	UiStyle.text(self, Vector2(12, TOP_PAD + 30), "HEAT %s" % (heat if heat != "" else "--"), UiStyle.AMBER)
+	if boss != "":
+		UiStyle.text(self, Vector2(12, TOP_PAD + 42), "BOSS " + boss.to_upper(), UiStyle.TEXT_DIM)
 
 	for i in SECTIONS.size():
 		var id := SECTIONS[i]

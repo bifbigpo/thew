@@ -63,12 +63,13 @@ skipped with a warning.
 | --- | --- |
 | `city_sim` | The gangs in the city (the target and its rivals, listed in `content/city/setup.json`), each generated from the structure and name pools in `content/gangs/` (leader, right hand, enforcers, captains, lieutenants, stash runners, and five-person corner crews), with phones. Jailed corner bosses and lieutenants are replaced from below from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json`. Things a gang really does (`gang_action` events) become calls worded from `content/city/lingo.json` in the gang's `comms_style` (smart, lazy or dumb), or no call |
 | `gang_war` | Wars between gangs (`wars` in `content/city/setup.json`): leaders authorise hits by enforcers on a rival corner, emptied corners change hands and are restaffed, aggressive leaders hire muscle, and a side that loses 40% of its corners gives up. Off means no war |
-| `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. Action points per week = 5 + experience, changed by traits (`content/staff/traits.json`) |
+| `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. Action points per week = 5 + experience, changed by traits (`content/staff/traits.json`). Hiring (`content/staff/hiring.json`): candidates offered by command, limited team slots, `StaffCommands.hire` / `dismiss`, and every officer's weekly wage paid from the budget |
 | `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
 | `jobs` | Prices actions in AP and resolves hand-to-hands, photos, stop and ID, arrests (then charge or release), asking narcotics, record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
 | `budget` | The unit's money (`content/budget/budget.json`): weekly funds, and spending recorded from `money_spent` events. Off means nothing costs money |
 | `evidence` | Physical evidence with hidden tags (`content/evidence/evidence.json`): enforcers' guns carry their prints and crimes, murders can leave casings or the gun at the scene, and shooters dump guns by smarts (ocean, drain, or keep). Adds the jobs liaise with scene officers, search for the weapon, lab prints, print match and ballistics. Off means no evidence and those jobs are refused |
 | `wiretap` | Phone taps (`content/wiretap/`): `WiretapCommands.request_tap` needs a known number and probable cause. Every call on a tapped phone becomes an intercept with lines, coded phrases to decode from a list, voices to attribute, and a goal per tap (catch a pertinent call within the tap period or it lapses). Wrong decodes are never flagged. Off means no wire |
+| `command` | The chain of command (`content/command/command.json`): satisfaction 0-100 moved by events (charges up, murders down), and weekly officer offers that come more often and better the happier command is. The staff module turns offers into candidates. Off means no offers |
 | `debug_log` | Example module that prints each phase. Off by default |
 
 ## Running
@@ -118,6 +119,8 @@ around. The `board` module keeps slots, card positions and strings
 The squad screen (`office/sections/staff_screen.gd`) plans the week: pick an
 officer, ADD ACTION to choose a job (AP cost and odds shown, greyed with the
 reason when it can't be done) and then its target; X takes an action off.
++ HIRE lists the officers command offers (traits, wage, when the offer ends)
+with free slots and the wage bill; DISMISS lets an officer go.
 
 The wire room (`office/sections/wire_screen.gd`) is a computer screen:
 intercepted calls on the left, the chosen transcript on the right. Click a

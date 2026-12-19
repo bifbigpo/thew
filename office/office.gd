@@ -83,6 +83,7 @@ func _refresh() -> void:
 	_strip.money = ("$" + _thousands(int(Game.ctx.state.section(&"budget").get("balance", 0)))) if Game.ctx.has_module(&"budget") else ""
 	var heat: Variant = Game.ctx.state.section(&"heat").get("value") if Game.ctx.has_module(&"heat") else null
 	_strip.heat = str(heat) if heat != null else ""
+	_strip.boss = CommandQueries.mood(int(Game.ctx.state.section(&"command").get("satisfaction", 50))) if Game.ctx.has_module(&"command") else ""
 	_strip.queue_redraw()
 	if _sections[_current].has_method("refresh"):
 		_sections[_current].refresh()

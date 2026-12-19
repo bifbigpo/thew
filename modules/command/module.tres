@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/command/command_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"command"
+display_name = "Chain of command"
+description = "How happy command is with the unit, and the officers it offers as a result."
+depends_on = Array[StringName]([])
+module_script = ExtResource("2_mod")

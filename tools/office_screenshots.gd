@@ -10,7 +10,7 @@ func _initialize() -> void:
 	root.add_child(office)
 func _process(_d: float) -> bool:
 	frames += 1
-	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 25: [&"wire", "wire"], 35: [&"board", "board"]}
+	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 28: [&"wire", "wire"], 35: [&"board", "board"]}
 	for f in steps:
 		if frames == f:
 			office.show_section(steps[f][0])
@@ -30,11 +30,17 @@ func _process(_d: float) -> bool:
 	if frames == 23:
 		var staff: Control = office._sections[&"staff"]
 		staff._popup = {}
+		staff._mode = "hire"
+		staff.queue_redraw()
+	if frames == 26:
+		root.get_texture().get_image().save_png("/tmp/shot_staff_hire.png")
+		var staff: Control = office._sections[&"staff"]
+		staff._mode = "plan"
 		staff._status = ""
 		staff.queue_redraw()
-	if frames == 24:
+	if frames == 27:
 		_demo_wire()
-	if frames == 31:
+	if frames == 33:
 		# open the decode list on the first coded word, and save that too
 		var wire: Control = office._sections[&"wire"]
 		for h: Dictionary in wire._hits:
@@ -43,7 +49,7 @@ func _process(_d: float) -> bool:
 				wire._hover = (h.rect as Rect2).end + Vector2(4, 16)
 				wire.queue_redraw()
 				break
-	if frames == 33:
+	if frames == 34:
 		root.get_texture().get_image().save_png("/tmp/shot_wire_decode.png")
 		office._sections[&"wire"]._popup = {}
 		_demo_board()
@@ -160,6 +166,17 @@ func _demo_staff() -> void:
 	JobCommands.plan(ctx, "ruiz", "stop_and_id", place)
 	JobCommands.plan(ctx, "doherty", "ask_narcotics", "")
 	staff._selected = "ruiz"
+	# two offers from command (demo only), and hire the first
+	var st: Dictionary = ctx.state.section(&"staff")
+	var offers := [
+		{"id": "officer_1", "name": "Det. Maya Cole", "skills": {"focus": 4, "investigation": 3, "street": 2}, "personality": "driven", "flaw": "", "experience": 2},
+		{"id": "officer_2", "name": "Det. Frank Mullen", "skills": {"focus": 2, "investigation": 2, "street": 5}, "personality": "normal", "flaw": "alcoholic", "experience": 3},
+		{"id": "officer_3", "name": "Det. Priya Shah", "skills": {"focus": 3, "investigation": 5, "street": 1}, "personality": "uninterested", "flaw": "lazy", "experience": 1}]
+	for c: Dictionary in offers:
+		c.wage = StaffRules.wage(c)
+		c.expires_week = ctx.state.week + 2
+		st.candidates.append(c)
+	StaffCommands.hire(ctx, "officer_1")
 	staff.queue_redraw()
 
 
