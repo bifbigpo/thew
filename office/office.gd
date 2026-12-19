@@ -7,13 +7,15 @@ extends Control
 const STRIP_H := 72
 
 var _strip: ControlStrip
+var _options: OptionsMenu
 var _view: Control
 var _sections := {}
 var _current: StringName = &""
 
 
 func _ready() -> void:
-	Game.ctx.new_game(randi())
+	if not Game.started:
+		Game.new_game()
 	_view = Control.new()
 	_view.position = Vector2.ZERO
 	_view.size = Vector2(640, 360 - STRIP_H)
@@ -34,7 +36,13 @@ func _ready() -> void:
 	_strip.size = Vector2(640, STRIP_H)
 	_strip.section_chosen.connect(show_section)
 	_strip.end_week_pressed.connect(_on_end_week)
+	_strip.menu_pressed.connect(func() -> void: _options.open())
 	add_child(_strip)
+
+	_options = OptionsMenu.new()
+	_options.position = Vector2.ZERO
+	_options.size = Vector2(640, 360)
+	add_child(_options)
 
 	show_section(&"office")
 	_refresh()
