@@ -6,8 +6,8 @@ extends CloseupScreen
 ## card into a slot to put them in the organisation, drag it out to take them
 ## off. Evidence, places and crimes start loose on the right; drag from a
 ## person's pin to one of those cards to tie them together with string.
-## The board is bigger than the screen: drag empty cork (or use the wheel) to
-## look around. Everything shown comes from the knowledge section; what the
+## The board is bigger than the screen: drag empty cork to look around, and
+## zoom out or in with the mouse wheel or the Z and X keys (ZOOM_LEVELS). Everything shown comes from the knowledge section; what the
 ## player did with it lives in the board module (BoardCommands).
 
 const PHOTO := 48
@@ -20,10 +20,22 @@ const BAR_H := 12
 const EDGE := 18.0
 const EDGE_SPEED := 4.0
 const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
+## Zoom levels as shown to the player. The most zoomed-in level draws the board
+## at its natural size (one board pixel per screen pixel); the others shrink it
+## in proportion, so 200% shows twice as much board as 400%.
+const ZOOM_LEVELS: Array[int] = [200, 300, 400]
+## Board text is never scaled: each zoom level draws it fresh, in a pixel font
+## sized for that level (same order as ZOOM_LEVELS; "" = the game font, 5x7).
+const LEVEL_FONTS: Array[String] = ["res://assets/ui/pixel_3x5.fnt", "res://assets/ui/pixel_4x5.fnt", ""]
+const LEVEL_ADVANCE: Array[int] = [4, 5, 6]   # screen pixels per character
+const LEVEL_HEIGHT: Array[int] = [5, 5, 7]    # glyph height
+const LEVEL_LINE: Array[int] = [6, 7, 9]      # line step
 
 var _canvas: Control
 var _cork: Texture2D
-var _pan := Vector2.ZERO
+var _pan := Vector2.ZERO          # top-left of the view, in canvas pixels
+var _zoom_index := ZOOM_LEVELS.size() - 1
+var _fonts: Dictionary = {}       # zoom index -> Font
 var _slots: Array[Dictionary] = []
 var _cards: Dictionary = {}       # card id -> Rect2 on the canvas, rebuilt as needed
 var _items: Dictionary = {}       # item card id -> item
@@ -36,6 +48,7 @@ var _drag_pos := Vector2.ZERO
 var _string_from := ""
 var _panning := false
 var _mouse := Vector2.ZERO        # in canvas coordinates
+var _mouse_view := Vector2.ZERO   # in view (screen) coordinates
 
 
 func _ready() -> void:
@@ -58,8 +71,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible or (_drag == "" and _string_from == ""):
 		return
-	var local := _mouse - _pan
-	var view := _view_size()
+	var local := (_mouse - _pan) * zoom()
+	var view := _view_size() * zoom()
 	var step := Vector2.ZERO
 	if local.x < EDGE: step.x = -EDGE_SPEED
 	elif local.x > view.x - EDGE: step.x = EDGE_SPEED
@@ -67,7 +80,7 @@ func _process(_delta: float) -> void:
 	elif local.y > view.y - EDGE: step.y = EDGE_SPEED
 	if step != Vector2.ZERO:
 		var before := _pan
-		pan_to(_pan + step)
+		pan_to(_pan + step / zoom())
 		_mouse += _pan - before
 		if _drag != "":
 			_drag_pos = _mouse - _drag_offset
@@ -109,13 +122,46 @@ func board_rect() -> Rect2:
 	return Rect2(9, 26, size.x - 18, size.y - 33)
 
 
+## The part of the board in view, in canvas pixels (bigger when zoomed out).
 func _view_size() -> Vector2:
-	return board_rect().size - Vector2(0, BAR_H)
+	return (board_rect().size - Vector2(0, BAR_H)) / zoom()
+
+
+## Scale the board is drawn at: 1.0 at the most zoomed-in level.
+func zoom() -> float:
+	return float(ZOOM_LEVELS[_zoom_index]) / float(ZOOM_LEVELS[-1])
+
+
+func zoom_level() -> int:
+	return ZOOM_LEVELS[_zoom_index]
+
+
+## Steps the zoom by `step` levels (negative zooms out), keeping the board
+## point under `anchor` (view coordinates) where it is on screen.
+func zoom_by(step: int, anchor: Vector2) -> void:
+	var i := clampi(_zoom_index + step, 0, ZOOM_LEVELS.size() - 1)
+	if i == _zoom_index:
+		return
+	var at := anchor / zoom() + _pan
+	_zoom_index = i
+	pan_to(at - anchor / zoom())
+	_mouse = _mouse_view / zoom() + _pan
+	_update_hover()
+	_canvas.queue_redraw()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not _available() or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_Z or event.keycode == KEY_X:
+		var view := board_rect().size - Vector2(0, BAR_H)
+		zoom_by(-1 if event.keycode == KEY_Z else 1, (view / 2.0).round())
+		get_viewport().set_input_as_handled()
 
 
 func _clamp_pan(p: Vector2) -> Vector2:
 	var limit := (BoardChart.canvas_size() - _view_size()).max(Vector2.ZERO)
-	return p.clamp(Vector2.ZERO, limit).round()
+	return (p.clamp(Vector2.ZERO, limit) * zoom()).round() / zoom()
 
 
 ## Shows a part of the board: the top-left corner of the view, in canvas pixels.
@@ -265,13 +311,15 @@ func _on_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		if _panning:
-			pan_to(_pan - event.relative)
-		_mouse = event.position + _pan
+			pan_to(_pan - event.relative / zoom())
+		_mouse_view = event.position
+		_mouse = event.position / zoom() + _pan
 		if _drag != "":
 			_drag_pos = _mouse - _drag_offset
 		_update_hover()
 	elif event is InputEventMouseButton:
-		_mouse = event.position + _pan
+		_mouse_view = event.position
+		_mouse = event.position / zoom() + _pan
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
 				if event.pressed:
@@ -285,11 +333,10 @@ func _on_input(event: InputEvent) -> void:
 						BoardCommands.remove_link(Game.ctx, _hover_link[0], _hover_link[1])
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if event.pressed:
-					var d := 24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
-					pan_to(_pan + (Vector2(d, 0) if event.shift_pressed else Vector2(0, d)))
+					zoom_by(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.position)
 			MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT:
 				if event.pressed:
-					pan_to(_pan + Vector2(24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_LEFT else 1.0), 0))
+					pan_to(_pan + Vector2(24.0 * (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_LEFT else 1.0), 0) / zoom())
 	_canvas.queue_redraw()
 
 
@@ -319,7 +366,7 @@ func _press() -> void:
 		_panning = true
 		return
 	var card: Rect2 = _cards[id]
-	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB:
+	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB / zoom():
 		_string_from = id
 	else:
 		_drag = id
@@ -356,7 +403,7 @@ func _update_hover() -> void:
 		return
 	for link: Array in BoardCommands.links(Game.ctx):
 		if _cards.has(link[0]) and _cards.has(link[1]):
-			if _near_polyline(_mouse, string_points(pin_point(_cards[link[0]]), pin_point(_cards[link[1]])), STRING_GRAB):
+			if _near_polyline(_mouse, string_points(pin_point(_cards[link[0]]), pin_point(_cards[link[1]])), STRING_GRAB / zoom()):
 				_hover_link = link
 				return
 
@@ -369,7 +416,7 @@ func _draw_canvas() -> void:
 	var c := _canvas
 	var k := _knowledge()
 	var view := Rect2(Vector2.ZERO, _canvas.size)
-	c.draw_set_transform(-_pan)
+	c.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
 	c.draw_texture_rect(_cork_tile(), Rect2(Vector2.ZERO, BoardChart.canvas_size()), true)
 	_draw_frame_edges(c)
 	_cards = layout()
@@ -392,9 +439,20 @@ func _draw_canvas() -> void:
 	for id: String in order:
 		var r: Rect2 = _cards[id]
 		if r.size.y >= BoardChart.CARD.y or _items.has(id):
-			_draw_pin(pin_point(r), id == _string_from or (_hover == id and _mouse.distance_to(pin_point(r)) <= PIN_GRAB))
+			_draw_pin(pin_point(r), id == _string_from or (_hover == id and _mouse.distance_to(pin_point(r)) <= PIN_GRAB / zoom()))
 	c.draw_set_transform(Vector2.ZERO)
+	_draw_zoom_tag(view)
 	_draw_info_bar(view, k)
+
+
+## The zoom level and its keys, in the top-right corner of the view.
+func _draw_zoom_tag(view: Rect2) -> void:
+	var s := "ZOOM %d%%  Z/X/WHEEL" % zoom_level()
+	var w := UiStyle.text_width(s) + 6
+	var r := Rect2(view.end.x - w - 3, 3, w, 11)
+	_canvas.draw_rect(r, UiStyle.BG)
+	UiStyle.frame(_canvas, r, UiStyle.EDGE)
+	UiStyle.text(_canvas, r.position + Vector2(3, 2), s, UiStyle.TEXT_DIM, false)
 
 
 func _draw_frame_edges(c: Control) -> void:
@@ -421,8 +479,9 @@ func _draw_sections(c: Control) -> void:
 
 
 func _tag(c: Control, p: Vector2, s: String, bg: Color) -> void:
-	c.draw_rect(Rect2(p - Vector2(2, 1), Vector2(UiStyle.text_width(s) + 4, 9)), bg)
-	UiStyle.text(c, p, s, GamePalette.snap(Color("e8e2cc")), false)
+	var px := 1.0 / zoom()
+	c.draw_rect(Rect2(p - Vector2(2, 1) * px, Vector2(_text_w(s) + 4 * px, (LEVEL_HEIGHT[_zoom_index] + 2) * px)), bg)
+	_text(p, s, GamePalette.snap(Color("e8e2cc")))
 
 
 func _draw_chart(c: Control) -> void:
@@ -454,9 +513,9 @@ func _draw_chart(c: Control) -> void:
 				c.draw_rect(r, empty_bg)
 			_dotted_rect(c, r, UiStyle.AMBER if hot else empty_edge)
 			if BoardChart.takes_place(s):
-				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "CORNER?", empty_edge, false)
+				_text_centered(r, r.position.y + r.size.y / 2.0 - _half_h(), "CORNER?", empty_edge)
 			elif not s.small:
-				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "?", empty_edge, false)
+				_text_centered(r, r.position.y + r.size.y / 2.0 - _half_h(), "?", empty_edge)
 
 
 func _dotted(c: Control, pts: PackedVector2Array, col: Color) -> void:
@@ -513,11 +572,13 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 		_draw_no_photo(photo, small)
 	if not small:
 		UiStyle.frame(c, photo.grow(1), paper_dark)
-		var lines := card_lines(k, id)
+		var lines := card_lines(k, id, _chars(r.size.x))
+		if _line() * lines.size() > r.end.y - photo.end.y - 2:
+			lines = [lines[-1]] as Array[String]  # no room for two: the street name, or the real name
 		var y := photo.end.y + 3
 		for i in lines.size():
-			UiStyle.text_centered(c, r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")), false)
-			y += 9
+			_text_centered(r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")))
+			y += _line()
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
@@ -532,8 +593,8 @@ func _draw_no_photo(r: Rect2, small: bool) -> void:
 	c.draw_circle(top + Vector2(0, 19) * s, 8 * s, fg)
 	c.draw_circle(top + Vector2(0, 36) * s, 13 * s, fg)
 	c.draw_rect(Rect2(top + Vector2(-13, 36) * s, Vector2(26, 12) * s), fg)
-	if not small:
-		UiStyle.text_centered(c, r, r.position.y + 2, "NO PHOTO", UiStyle.TEXT_DIM, false)
+	if not small and _text_w("NO PHOTO") <= r.size.x:
+		_text_centered(r, r.position.y + 2, "NO PHOTO", UiStyle.TEXT_DIM)
 
 
 func _draw_item(id: String, r: Rect2) -> void:
@@ -550,13 +611,14 @@ func _draw_item(id: String, r: Rect2) -> void:
 	_paper(r, paper, paper.darkened(0.25))
 	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 10)), band)
 	var ink := GamePalette.snap(Color("1a1a2a"))
-	UiStyle.text_centered(c, r, r.position.y + 8, _fit(String(item.title).to_upper(), 11), UiStyle.LIGHT, false)
+	var chars := _chars(r.size.x)
+	_text_centered(r, r.position.y + 11.5 - _half_h(), _fit(String(item.title).to_upper(), chars), UiStyle.LIGHT)
 	var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
 	for y in [28, 38]:
 		c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
-	var lines := _wrap(String(item.line).to_upper(), 11, 2)
+	var lines := _wrap(String(item.line).to_upper(), chars, 2)
 	for i in lines.size():
-		UiStyle.text_centered(c, r, r.position.y + 20 + i * 10, lines[i], ink, false)
+		_text_centered(r, r.position.y + 20 + i * maxf(10.0, _line()), lines[i], ink)
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
@@ -583,13 +645,14 @@ static func photo_seed(person_id: String) -> int:
 
 
 ## The two lines under the photo: real name (or UNKNOWN), then street name.
-static func card_lines(k: Dictionary, person_id: String) -> Array[String]:
+## `chars` is how many characters fit across the card.
+static func card_lines(k: Dictionary, person_id: String, chars := 10) -> Array[String]:
 	var name := KnowledgeQueries.fact(k, person_id, "name").to_upper()
 	var alias := KnowledgeQueries.fact(k, person_id, "street_name").to_upper()
 	var out: Array[String] = []
-	out.append(_fit(name, 10) if name != "" else "UNKNOWN")
+	out.append(_fit(name, chars) if name != "" else _fit("UNKNOWN", chars))
 	if alias != "":
-		out.append("\"%s\"" % _fit(alias, 8))
+		out.append("\"%s\"" % _fit(alias, chars - 2))
 	return out
 
 
@@ -602,6 +665,47 @@ static func _fit(s: String, chars: int = 10) -> String:
 		if s.length() <= chars:
 			return s
 	return s.left(chars - 1) + "."
+
+
+# ---------------------------------------------------------------- board text
+# Positions are in canvas pixels; the text itself is drawn unscaled, at the
+# nearest screen pixel, in the font for the current zoom level.
+
+func _font() -> Font:
+	if not _fonts.has(_zoom_index):
+		var path := LEVEL_FONTS[_zoom_index]
+		_fonts[_zoom_index] = load(path) if path != "" else _canvas.get_theme_default_font()
+	return _fonts[_zoom_index]
+
+
+## Width of s in canvas pixels at the current zoom.
+func _text_w(s: String) -> float:
+	return maxi(0, s.length() * LEVEL_ADVANCE[_zoom_index] - 1) / zoom()
+
+
+## A line step in canvas pixels.
+func _line() -> float:
+	return LEVEL_LINE[_zoom_index] / zoom()
+
+
+func _half_h() -> float:
+	return LEVEL_HEIGHT[_zoom_index] / 2.0 / zoom()
+
+
+## How many characters fit across a width of canvas pixels.
+func _chars(width: float) -> int:
+	return int((width * zoom() + 1) / LEVEL_ADVANCE[_zoom_index])
+
+
+func _text(p: Vector2, s: String, col: Color) -> void:
+	var at := ((p - _pan) * zoom()).round() + Vector2(0, LEVEL_HEIGHT[_zoom_index])
+	_canvas.draw_set_transform(Vector2.ZERO)
+	_canvas.draw_string(_font(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+	_canvas.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
+
+
+func _text_centered(r: Rect2, y: float, s: String, col: Color) -> void:
+	_text(Vector2(r.position.x + (r.size.x - _text_w(s)) / 2.0, y), s, col)
 
 
 func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
