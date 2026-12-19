@@ -49,6 +49,32 @@ static func probable_cause(knowledge: Dictionary, person_id: String) -> int:
 	return total
 
 
+## What makes up a person's probable cause score: each piece of evidence that
+## adds points, oldest first. Each: {kind, points, week, detail}
+static func probable_cause_parts(knowledge: Dictionary, person_id: String) -> Array[Dictionary]:
+	if not knowledge.people.has(person_id):
+		return [] as Array[Dictionary]
+	return _pc_parts(knowledge.people[person_id].evidence)
+
+
+## The same for a place (a stash house's score, for instance).
+static func place_probable_cause_parts(knowledge: Dictionary, place_id: String) -> Array[Dictionary]:
+	if not knowledge.get("places", {}).has(place_id):
+		return [] as Array[Dictionary]
+	return _pc_parts(knowledge.places[place_id].evidence)
+
+
+static func _pc_parts(evidence: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var points: Dictionary = pc_rules().points
+	for e: Dictionary in evidence:
+		var n := int(points.get(e.kind, 0))
+		if n != 0:
+			out.append({"kind": String(e.kind), "points": n, "week": int(e.get("week", 0)), "detail": String(e.get("detail", "")),
+				"key": "ev/%d" % absi(hash(var_to_str(e)))})
+	return out
+
+
 ## The probable cause score on a place: points of every piece of evidence on it.
 static func place_probable_cause(knowledge: Dictionary, place_id: String) -> int:
 	if not knowledge.places.has(place_id):

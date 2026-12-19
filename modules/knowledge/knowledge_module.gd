@@ -100,7 +100,7 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 func _on_murder(ctx: GameContext, p: Dictionary) -> void:
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	state(ctx).incidents.append({"id": p.get("crime", ""), "week": p.week, "day": p.get("day", 0),
-		"minute": p.get("minute", -1), "kind": "murder",
+		"minute": p.get("minute", -1), "kind": "murder", "place": p.place, "victim": p.victim,
 		"place_name": city.places[p.place].name, "victim_name": city.people[p.victim].name, "searched": false})
 	ctx.bus.publish(&"knowledge_changed", {})
 

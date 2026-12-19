@@ -5,18 +5,30 @@ extends CloseupScreen
 ##             NO PHOTO), each detail and where it came from, probable cause,
 ##             custody, wiretap, where the player put them on the board, then a
 ##             history of everything learned about them, week by week.
+##   LOCATIONS every place the unit knows of (corners, stash houses, hangouts):
+##             type, probable cause, people and crimes tied to it, history.
 ##   EVIDENCE  every piece of evidence, newest first.
 ##   CRIMES    every crime the unit has heard of.
 ## Everything comes from what the player knows (knowledge, and the jobs,
 ## wiretap and board sections), never the sim's truth.
+## Anything that has a file of its own (a suspect, a place, a crime, a piece of
+## evidence) is drawn as a link: underlined in LINK colour; clicking it opens
+## that file (open_file). Text with links is an Array of segments, each
+## [text, link or null], link = {tab, id}.
 
-const TABS := ["suspects", "evidence", "crimes"]
+const TABS := ["suspects", "locations", "evidence", "crimes"]
 const LIST_W := 150
 const ROW := 13
+static var LINK := GamePalette.snap(Color("7a1424"))       # links to other files
+static var LINK_HOT := GamePalette.snap(Color("b8404e"))
+const PC_LINES := 4   # evidence lines under the PC score before "+N MORE"
 const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "home", "car", "property"]
 
 var _tab := "suspects"
 var _selected := ""
+var _selected_place := ""
+var _focus := ""          # evidence or crime row a link pointed at, highlighted
+var _focus_scroll := false  # scroll _focus into view on the next draw
 var _list_scroll := 0
 var _page_scroll := 0
 var _hits: Array[Dictionary] = []
@@ -41,6 +53,35 @@ func refresh() -> void:
 		var ids := suspect_ids(_k())
 		if not ids.has(_selected):
 			_selected = ids[0] if not ids.is_empty() else ""
+		var place_ids := location_ids(_k())
+		if not place_ids.has(_selected_place):
+			_selected_place = place_ids[0] if not place_ids.is_empty() else ""
+	queue_redraw()
+
+
+## Opens a tab, and for suspects or locations that person's or place's file
+## (used by the cork board).
+func open_file(tab: String, id := "") -> void:
+	if not TABS.has(tab):
+		return
+	if tab != _tab:
+		_list_scroll = 0
+	_tab = tab
+	_page_scroll = 0
+	var ids: Array = []
+	if tab == "suspects" and id != "":
+		_selected = id
+		ids = suspect_ids(_k())
+	elif tab == "locations" and id != "":
+		_selected_place = id
+		ids = location_ids(_k())
+	_focus = id if tab == "evidence" or tab == "crimes" else ""
+	_focus_scroll = _focus != ""
+	if not ids.is_empty():
+		var i := ids.find(id)
+		var rows := int((content_rect().size.y - 18) / ROW)   # rows the list shows
+		if i < _list_scroll or i >= _list_scroll + rows:
+			_list_scroll = maxi(0, i - rows / 2)
 	queue_redraw()
 
 
@@ -55,6 +96,126 @@ static func suspect_ids(k: Dictionary) -> Array:
 	return ids
 
 
+# ---------------------------------------------------------------- links
+
+static func person_link(k: Dictionary, person_id: String) -> Array:
+	if not k.get("people", {}).has(person_id):
+		return []
+	return [KnowledgeQueries.display_name(k, person_id), {"tab": "suspects", "id": person_id}]
+
+
+static func place_link(k: Dictionary, place_id: String) -> Array:
+	var places: Dictionary = k.get("places", {})
+	if not places.has(place_id):
+		return []
+	return [String(places[place_id].get("name", "?")), {"tab": "locations", "id": place_id}]
+
+
+## The key of a piece of evidence (the same id the cork board gives its card).
+static func evidence_key(e: Dictionary) -> String:
+	return "ev/%d" % absi(hash(var_to_str(e)))
+
+
+## The key of a crime (the same id the cork board gives its card).
+static func crime_key(k: Dictionary, c: Dictionary) -> String:
+	var id := String(c.get("id", ""))
+	return "crime/" + (id if id != "" else str(k.get("incidents", []).find(c)))
+
+
+## The place id of a crime, also for crimes logged with only a place name.
+static func crime_place(k: Dictionary, c: Dictionary) -> String:
+	var places: Dictionary = k.get("places", {})
+	if places.has(String(c.get("place", ""))):
+		return String(c.place)
+	for id: String in places:
+		if String(places[id].get("name", "")) == String(c.get("place_name", "")):
+			return id
+	return ""
+
+
+## Segments for a crime: "MURDER of <victim>", each part linked where it can be.
+static func crime_segs(k: Dictionary, c: Dictionary) -> Array:
+	var segs: Array = [[String(c.get("kind", "crime")).replace("_", " "), {"tab": "crimes", "id": crime_key(k, c)}]]
+	if c.has("victim_name"):
+		segs.append([" of ", null])
+		var v := person_link(k, String(c.get("victim", "")))
+		segs.append(v if not v.is_empty() else [String(c.victim_name), null])
+	return segs
+
+
+## Plain text of segments.
+static func seg_text(segs: Array) -> String:
+	var out := ""
+	for sg: Array in segs:
+		out += String(sg[0])
+	return out
+
+
+## Known places, sorted by type then name.
+static func location_ids(k: Dictionary) -> Array:
+	var places: Dictionary = k.get("places", {})
+	var ids: Array = places.keys()
+	ids.sort_custom(func(a, b):
+		var ka := "%s %s" % [places[a].get("kind", ""), places[a].get("name", "")]
+		var kb := "%s %s" % [places[b].get("kind", ""), places[b].get("name", "")]
+		return ka.to_lower() < kb.to_lower())
+	return ids
+
+
+static func place_kind(place: Dictionary) -> String:
+	if place.get("abandoned", false):
+		return "abandoned " + String(place.get("kind", "place")).replace("_", " ")
+	return String(place.get("kind", "place")).replace("_", " ")
+
+
+## People the unit has tied to a place through evidence there.
+static func people_at(k: Dictionary, place_id: String) -> Array:
+	var out: Array = []
+	var people: Dictionary = k.get("people", {})
+	for id: String in people:
+		for e: Dictionary in people[id].get("evidence", []):
+			if String(e.get("place", "")) == place_id and not out.has(id):
+				out.append(id)
+	for e: Dictionary in k.get("places", {}).get(place_id, {}).get("evidence", []):
+		var who := String(e.get("person", ""))
+		if who != "" and people.has(who) and not out.has(who):
+			out.append(who)
+	return out
+
+
+## Crimes the unit knows happened at a place.
+static func crimes_at(k: Dictionary, place_id: String) -> Array:
+	var name := String(k.get("places", {}).get(place_id, {}).get("name", ""))
+	var out: Array = []
+	for c: Variant in k.get("incidents", []):
+		if c is Dictionary and crime_place(k, c) == place_id:
+			out.append(c)
+	return out
+
+
+## Everything learned at a place, oldest first. Each: {week, text}
+static func place_history(k: Dictionary, place_id: String) -> Array:
+	var out: Array = []
+	var people: Dictionary = k.get("people", {})
+	for e: Dictionary in k.get("places", {}).get(place_id, {}).get("evidence", []):
+		if people.values().any(func(p): return p.get("evidence", []).has(e)):
+			continue  # on a person too: listed below, with their name
+		var segs: Array = [[BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": evidence_key(e)}],
+			[": %s (%s)" % [e.get("detail", ""), e.get("source", "")], null]]
+		out.append({"week": int(e.get("week", 0)), "text": seg_text(segs), "segs": segs})
+	for id: String in people:
+		for e: Dictionary in people[id].get("evidence", []):
+			if String(e.get("place", "")) == place_id:
+				var segs: Array = [[BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": evidence_key(e)}],
+					[", ", null], person_link(k, id), [": %s" % e.get("detail", ""), null]]
+				out.append({"week": int(e.get("week", 0)), "text": seg_text(segs), "segs": segs})
+	for c: Dictionary in crimes_at(k, place_id):
+		var segs := crime_segs(k, c)
+		out.append({"week": int(c.get("week", 0)), "text": seg_text(segs), "segs": segs})
+	out.sort_custom(func(a, b): return a.week < b.week)
+	return out
+
+
 ## Everything learned about a person, oldest first: facts and evidence.
 ## Each: {week, text}
 static func history(k: Dictionary, person_id: String) -> Array:
@@ -63,9 +224,16 @@ static func history(k: Dictionary, person_id: String) -> Array:
 	for c: String in p.get("facts", {}):
 		var f: Dictionary = p.facts[c]
 		var v := "on file" if c == "photo" else String(f.get("value", ""))
-		out.append({"week": int(f.get("week", 0)), "text": "%s: %s (%s)" % [c.replace("_", " "), v, f.get("source", "")]})
+		var line := "%s: %s (%s)" % [c.replace("_", " "), v, f.get("source", "")]
+		out.append({"week": int(f.get("week", 0)), "text": line, "segs": [[line, null]]})
 	for e: Dictionary in p.get("evidence", []):
-		out.append({"week": int(e.get("week", 0)), "text": "evidence: %s (%s)" % [e.get("detail", e.get("kind", "")), e.get("source", "")]})
+		var segs: Array = [["evidence: ", null], [BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": evidence_key(e)}]]
+		var at := place_link(k, String(e.get("place", "")))
+		if not at.is_empty():
+			segs.append([" at ", null])
+			segs.append(at)
+		segs.append([", %s (%s)" % [e.get("detail", ""), e.get("source", "")], null])
+		out.append({"week": int(e.get("week", 0)), "text": seg_text(segs), "segs": segs})
 	out.sort_custom(func(a, b): return a.week < b.week)
 	return out
 
@@ -86,15 +254,23 @@ func _gui_input(event: InputEvent) -> void:
 					if (h.rect as Rect2).has_point(p):
 						match h.kind:
 							"tab":
+								if _tab != h.id:
+									_list_scroll = 0
+									_focus = ""
 								_tab = h.id
 								_page_scroll = 0
 							"suspect":
 								_selected = h.id
 								_page_scroll = 0
+							"place":
+								_selected_place = h.id
+								_page_scroll = 0
+							"link":
+								open_file(h.tab, h.id)
 						break
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				var d := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
-				if _tab == "suspects" and p.x < content_rect().position.x + LIST_W:
+				if (_tab == "suspects" or _tab == "locations") and p.x < content_rect().position.x + LIST_W:
 					_list_scroll = maxi(0, _list_scroll + d)
 				else:
 					_page_scroll = maxi(0, _page_scroll + d)
@@ -128,6 +304,8 @@ func _draw() -> void:
 	match _tab:
 		"suspects":
 			_draw_suspects(page)
+		"locations":
+			_draw_locations(page)
 		"evidence":
 			_draw_evidence(page)
 		"crimes":
@@ -195,7 +373,26 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	var pc := KnowledgeQueries.probable_cause(k, id)
 	var need := int(KnowledgeQueries.pc_rules().threshold)
 	UiStyle.text(self, Vector2(photo.position.x, sy), "PC %d/%d" % [pc, need], UiStyle.RED_DARK if pc >= need else dim, false)
-	sy += 13
+	sy += 12
+	# what the score is made of: one line per piece of evidence that counts
+	var parts := KnowledgeQueries.probable_cause_parts(k, id)
+	if parts.is_empty():
+		UiStyle.text(self, Vector2(photo.position.x, sy), "NO EVIDENCE YET", dim, false)
+		sy += 11
+	for i in mini(parts.size(), PC_LINES):
+		var part: Dictionary = parts[i]
+		if i == PC_LINES - 1 and parts.size() > PC_LINES:
+			UiStyle.text(self, Vector2(photo.position.x, sy), "+%d MORE (%d)" % [parts.size() - i,
+				parts.slice(i).reduce(func(t, q): return t + int(q.points), 0)], dim, false)
+		else:
+			var title := BoardScreen.evidence_title(part.kind)
+			var wk := " WK%d" % int(part.week)
+			if UiStyle.text_width("%+d %s%s" % [int(part.points), title.to_upper(), wk]) > photo.size.x + 4:
+				wk = ""
+			_rich(Vector2(photo.position.x, sy), [["%+d " % int(part.points), null],
+				[title, {"tab": "evidence", "id": part.key}], [wk, null]], photo.size.x + 6, ink)
+		sy += 11
+	sy += 4
 	for stamp in _stamps(id, k):
 		UiStyle.frame(self, Rect2(photo.position.x - 1, sy - 2, UiStyle.text_width(stamp) + 4, 13), UiStyle.RED_DARK)
 		UiStyle.text(self, Vector2(photo.position.x + 1, sy), stamp, UiStyle.RED_DARK, false)
@@ -229,7 +426,7 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 			break
 		var h: Dictionary = hist[i]
 		UiStyle.text(self, Vector2(x, y), "WK %d" % h.week, dim, false)
-		UiStyle.text(self, Vector2(x + 36, y), _fit(String(h.text).to_upper(), chars - 6), ink, false)
+		_rich(Vector2(x + 36, y), h.get("segs", [[h.text, null]]), r.end.x - 6 - (x + 36), ink)
 		y += 12
 
 
@@ -253,40 +450,142 @@ func _stamps(id: String, k: Dictionary) -> Array[String]:
 	return out
 
 
+func _draw_locations(r: Rect2) -> void:
+	var k := _k()
+	var ids := location_ids(k)
+	var places: Dictionary = k.get("places", {})
+	var list := Rect2(r.position, Vector2(LIST_W, r.size.y))
+	_paper(list)
+	UiStyle.text(self, list.position + Vector2(4, 3), "LOCATIONS (%d)" % ids.size(), _ink_dim(), false)
+	var y := list.position.y + 16
+	_list_scroll = clampi(_list_scroll, 0, maxi(0, ids.size() - 1))
+	var need := int(KnowledgeQueries.pc_rules().threshold)
+	for i in range(_list_scroll, ids.size()):
+		if y + ROW > list.end.y - 2:
+			break
+		var id: String = ids[i]
+		var row := Rect2(list.position.x + 1, y, list.size.x - 2, ROW)
+		if id == _selected_place:
+			draw_rect(row, GamePalette.snap(Color("e0c070")))
+		elif row.has_point(_hover):
+			draw_rect(row, GamePalette.snap(Color("e8e2cc")))
+		UiStyle.text(self, row.position + Vector2(4, 2), _fit(String(places[id].get("name", "?")).to_upper(), 18), _ink(), false)
+		if KnowledgeQueries.place_probable_cause(k, id) >= need:
+			UiStyle.text(self, Vector2(row.end.x - 16, row.position.y + 2), "PC", UiStyle.RED_DARK, false)
+		_hits.append({"rect": row, "kind": "place", "id": id})
+		y += ROW
+	if ids.is_empty() or _selected_place == "":
+		return
+	var file := Rect2(list.end.x + 4, r.position.y, r.size.x - LIST_W - 4, r.size.y)
+	_paper(file)
+	_draw_location_file(file, k, _selected_place)
+
+
+func _draw_location_file(r: Rect2, k: Dictionary, id: String) -> void:
+	var ink := _ink()
+	var dim := _ink_dim()
+	var place: Dictionary = k.places[id]
+	var x := r.position.x + 6
+	var y := r.position.y + 6
+	var chars := int((r.end.x - x - 6) / 6)
+	UiStyle.text(self, Vector2(x, y), String(place.get("name", "?")).to_upper(), ink, false)
+	y += 14
+	var rows: Array = [["TYPE", place_kind(place).to_upper()]]
+	if Game.ctx.has_module(&"board"):
+		var slot := BoardCommands.slot_of(Game.ctx, "place/" + id)
+		for s in BoardChart.slots():
+			if s.id == slot:
+				rows.append(["BOARD", BoardChart.tier_label(s.tier)])
+	var pc := KnowledgeQueries.place_probable_cause(k, id)
+	var need := int(KnowledgeQueries.pc_rules().threshold)
+	var parts: Array[String] = []
+	for part in KnowledgeQueries.place_probable_cause_parts(k, id):
+		parts.append("%+d %s" % [int(part.points), BoardScreen.evidence_title(part.kind).to_upper()])
+	rows.append(["PC", "%d/%d%s" % [pc, need, ("  " + ", ".join(parts)) if not parts.is_empty() else ""]])
+	var names: Array = []
+	for p: String in people_at(k, id):
+		if not names.is_empty():
+			names.append([", ", null])
+		names.append(person_link(k, p))
+	rows.append(["PEOPLE", names if not names.is_empty() else "-"])
+	var crimes: Array = []
+	for c: Dictionary in crimes_at(k, id):
+		if not crimes.is_empty():
+			crimes.append([", ", null])
+		crimes.append_array(crime_segs(k, c))
+	rows.append(["CRIMES", crimes if not crimes.is_empty() else "-"])
+	for row: Array in rows:
+		UiStyle.text(self, Vector2(x, y), row[0], dim, false)
+		var col := UiStyle.RED_DARK if row[0] == "PC" and pc >= need else ink
+		if row[1] is Array:
+			_rich(Vector2(x + 56, y), row[1], r.end.x - 6 - (x + 56), col)
+		else:
+			UiStyle.text(self, Vector2(x + 56, y), _fit(String(row[1]), chars - 10), col, false)
+		y += 12
+	y += 3
+	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
+	y += 4
+	UiStyle.text(self, Vector2(x, y), "HISTORY", dim, false)
+	y += 13
+	var hist := place_history(k, id)
+	hist.reverse()  # newest at the top
+	if hist.is_empty():
+		UiStyle.text(self, Vector2(x, y), "NOTHING SEEN HERE YET", dim, false)
+	_page_scroll = clampi(_page_scroll, 0, maxi(0, hist.size() - 1))
+	for i in range(_page_scroll, hist.size()):
+		if y + 12 > r.end.y - 3:
+			break
+		var h: Dictionary = hist[i]
+		UiStyle.text(self, Vector2(x, y), "WK %d" % h.week, dim, false)
+		_rich(Vector2(x + 36, y), h.get("segs", [[h.text, null]]), r.end.x - 6 - (x + 36), ink)
+		y += 12
+
+
 func _draw_evidence(r: Rect2) -> void:
 	_paper(r)
 	var k := _k()
 	var rows: Array = []
 	var people: Dictionary = k.get("people", {})
 	var places: Dictionary = k.get("places", {})
+	var seen := {}
 	for id: String in people:
 		for e: Dictionary in people[id].get("evidence", []):
-			rows.append([int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
-				KnowledgeQueries.display_name(k, id), String(e.get("detail", ""))])
+			var who: Array = [person_link(k, id)]
+			var at := place_link(k, String(e.get("place", "")))
+			if not at.is_empty():
+				who.append_array([[", ", null], at])
+			seen[evidence_key(e)] = true
+			rows.append({"key": evidence_key(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
+				who, String(e.get("detail", ""))]})
 	for id: String in places:
 		for e: Dictionary in places[id].get("evidence", []):
-			if String(e.get("person", "")) == "":
-				rows.append([int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
-					String(places[id].name), String(e.get("detail", ""))])
+			if not seen.has(evidence_key(e)):
+				rows.append({"key": evidence_key(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
+					[place_link(k, id)], String(e.get("detail", ""))]})
 	var items: Dictionary = k.get("items", {})
 	for id: String in items:
 		var it: Dictionary = items[id]
 		var tags: Array[String] = []
 		for t: String in it.get("tags", {}):
 			tags.append("%s %s" % [t.replace("_", " "), it.tags[t]])
-		rows.append([int(it.get("week", 0)), String(it.get("label", "item")), String(it.get("where", "")),
-			", ".join(tags) if not tags.is_empty() else "no tests run yet"])
-	rows.sort_custom(func(a, b): return a[0] > b[0])
+		rows.append({"key": "item/" + id, "cells": [int(it.get("week", 0)), String(it.get("label", "item")), String(it.get("where", "")),
+			", ".join(tags) if not tags.is_empty() else "no tests run yet"]})
+	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
 	_table(r, "EVIDENCE (%d)" % rows.size(), ["WK", "WHAT", "WHO / WHERE", "DETAIL"], [24, 92, 120, 0], rows)
 
 
 func _draw_crimes(r: Rect2) -> void:
 	_paper(r)
 	var rows: Array = []
-	for c: Dictionary in _k().get("incidents", []):
-		rows.append([int(c.get("week", 0)), String(c.get("kind", "crime")), String(c.get("place_name", "")),
-			"victim %s%s" % [c.get("victim_name", "unknown"), ", scene searched" if c.get("searched", false) else ""]])
-	rows.sort_custom(func(a, b): return a[0] > b[0])
+	var k := _k()
+	for c: Dictionary in k.get("incidents", []):
+		var at := place_link(k, crime_place(k, c))
+		var victim := person_link(k, String(c.get("victim", "")))
+		rows.append({"key": crime_key(k, c), "cells": [int(c.get("week", 0)), String(c.get("kind", "crime")),
+			[at] if not at.is_empty() else String(c.get("place_name", "")),
+			[["victim ", null], victim if not victim.is_empty() else [String(c.get("victim_name", "unknown")), null],
+				[", scene searched" if c.get("searched", false) else "", null]]]})
+	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
 	_table(r, "CRIMES (%d)" % rows.size(), ["WK", "CRIME", "WHERE", "DETAIL"], [24, 60, 150, 0], rows)
 
 
@@ -310,17 +609,62 @@ func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array) 
 	if rows.is_empty():
 		UiStyle.text(self, Vector2(x0, y + 2), "NOTHING ON FILE YET", dim, false)
 		return
+	if _focus_scroll:
+		# scroll a row a link pointed at into view, once
+		_focus_scroll = false
+		for ri in rows.size():
+			if rows[ri].key == _focus:
+				var fit := int((r.end.y - 3 - y) / 13)
+				if ri < _page_scroll or ri >= _page_scroll + fit:
+					_page_scroll = maxi(0, ri - fit / 2)
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - 1))
 	for ri in range(_page_scroll, rows.size()):
 		if y + 13 > r.end.y - 3:
 			break
-		var row: Array = rows[ri]
+		var row: Array = rows[ri].cells
+		if rows[ri].key == _focus:
+			draw_rect(Rect2(x0 - 2, y - 2, r.size.x - 8, 13), GamePalette.snap(Color("e0c070")))
 		for i in row.size():
 			var w := int(widths[i]) if int(widths[i]) > 0 else int(r.end.x - 6 - xs[i])
-			var text := str(row[i]).to_upper()
-			UiStyle.text(self, Vector2(xs[i], y), _fit(text, maxi(1, int(w / 6))), ink, false)
+			if row[i] is Array:
+				_rich(Vector2(xs[i], y), row[i], w, ink)
+			else:
+				UiStyle.text(self, Vector2(xs[i], y), _fit(str(row[i]).to_upper(), maxi(1, int(w / 6))), ink, false)
 		y += 13
 		draw_rect(Rect2(x0, y - 1, r.size.x - 12, 1), GamePalette.snap(Color("e8e2cc")))
+
+
+## Draws segments ([text, link or null]) in a row, upper case, cut to max_w
+## pixels. Links are drawn in LINK colour, underlined, and become click hits.
+func _rich(pos: Vector2, segs: Array, max_w: float, col: Color) -> void:
+	var x := pos.x
+	var end := pos.x + max_w
+	for sg: Array in segs:
+		if sg.is_empty():
+			continue
+		var t := String(sg[0]).to_upper()
+		if t == "":
+			continue
+		var w := UiStyle.text_width(t)
+		var cut := x + w > end
+		if cut:
+			while t.length() > 1 and x + UiStyle.text_width(t + ".") > end:
+				t = t.left(t.length() - 1)
+			t += "."
+			w = UiStyle.text_width(t)
+		var link: Variant = sg[1] if sg.size() > 1 else null
+		if link is Dictionary:
+			var hit := Rect2(x, pos.y - 1, w + 1, 12)
+			var hot := hit.has_point(_hover)
+			var lc := LINK_HOT if hot else LINK
+			UiStyle.text(self, Vector2(x, pos.y), t, lc, false)
+			draw_rect(Rect2(x, pos.y + UiStyle.CAP + 1, w, 1), lc)
+			_hits.append({"rect": hit, "kind": "link", "tab": link.tab, "id": link.id})
+		else:
+			UiStyle.text(self, Vector2(x, pos.y), t, col, false)
+		x += w + 1
+		if cut or x >= end:
+			break
 
 
 static func _fit(s: String, chars: int) -> String:
