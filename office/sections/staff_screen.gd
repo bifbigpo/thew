@@ -168,7 +168,7 @@ func _click(p: Vector2) -> void:
 	if not _popup.is_empty():
 		var r: Rect2 = _popup.rect
 		if r.has_point(p):
-			var i := int((p.y - r.position.y - 15) / POPUP_ROW)
+			var i := popup_index(_popup, p)
 			if i >= 0 and i < _popup.options.size():
 				var o: Dictionary = _popup.options[i]
 				if o.enabled:
@@ -234,13 +234,29 @@ func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable)
 	for o in options:
 		w = maxi(w, UiStyle.text_width(String(o.label).to_upper()) + 16)
 	var r := content_rect()
-	w = mini(w, int(r.size.x))
-	var h := 18 + options.size() * POPUP_ROW
+	# Too many options for one column: split them into side-by-side columns.
+	var fit := maxi(1, int((r.size.y - 18) / POPUP_ROW))
+	var cols := ceili(float(options.size()) / fit)
+	var rows := ceili(float(options.size()) / cols)
+	w = mini(w, int(r.size.x) / cols)
+	var h := 18 + rows * POPUP_ROW
 	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
-	pos.x = clampf(pos.x, r.position.x, r.end.x - w)
+	pos.x = clampf(pos.x, r.position.x, r.end.x - w * cols)
 	if pos.y + h > r.end.y:
 		pos.y = maxf(r.position.y, anchor.position.y - h - 2)
-	_popup = {"rect": Rect2(pos.round(), Vector2(w, h)), "title": heading, "options": options, "pick": pick}
+	_popup = {"rect": Rect2(pos.round(), Vector2(w * cols, h)), "title": heading, "options": options, "pick": pick,
+		"rows": rows, "col_w": w}
+
+
+## The option under a point of an open popup, or -1.
+static func popup_index(popup: Dictionary, p: Vector2) -> int:
+	var r: Rect2 = popup.rect
+	var row := int(floor((p.y - r.position.y - 15) / POPUP_ROW))
+	var col := int((p.x - r.position.x) / int(popup.get("col_w", r.size.x)))
+	var rows := int(popup.get("rows", popup.options.size()))
+	if row < 0 or row >= rows:
+		return -1
+	return col * rows + row
 
 
 # ---------------------------------------------------------------- drawing
@@ -466,12 +482,14 @@ func _draw_popup() -> void:
 	var hint := ""
 	for i in _popup.options.size():
 		var o: Dictionary = _popup.options[i]
-		var row := Rect2(r.position.x + 1, r.position.y + 15 + i * POPUP_ROW, r.size.x - 2, POPUP_ROW)
+		var rows := int(_popup.get("rows", _popup.options.size()))
+		var col_w := float(_popup.get("col_w", r.size.x))
+		var row := Rect2(r.position.x + 1 + (i / rows) * col_w, r.position.y + 15 + (i % rows) * POPUP_ROW, col_w - 2, POPUP_ROW)
 		if row.has_point(_hover):
 			draw_rect(row, UiStyle.PANEL_HI if o.enabled else UiStyle.BG)
 			if not o.enabled:
 				hint = String(o.reason)
-		var chars := int((r.size.x - 10) / 6)
+		var chars := int((col_w - 10) / 6)
 		UiStyle.text(self, row.position + Vector2(7, 2), _fit(String(o.label).to_upper(), chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
 	if hint != "":
 		_status = hint

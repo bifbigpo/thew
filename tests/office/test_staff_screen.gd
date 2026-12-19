@@ -33,3 +33,10 @@ func test_planned_action_reads_as_job_and_target() -> void:
 	check_eq(JobCommands.plan(ctx, "ruiz", "photos", t.id), "", "plan photos")
 	var a: Dictionary = ctx.state.section(&"staff").assignments.ruiz[0]
 	check(StaffScreen.action_label(ctx, a).begins_with("Surveillance photos: "), "label names job and place")
+
+
+func test_a_long_option_list_splits_into_columns() -> void:
+	var popup := {"rect": Rect2(10, 30, 200, 18 + 10 * 13), "options": range(19), "rows": 10, "col_w": 100}
+	check_eq(StaffScreen.popup_index(popup, Vector2(20, 30 + 15 + 2)), 0, "first row, first column")
+	check_eq(StaffScreen.popup_index(popup, Vector2(120, 30 + 15 + 13 * 3 + 2)), 13, "second column")
+	check_eq(StaffScreen.popup_index(popup, Vector2(20, 30 + 5)), -1, "title is not an option")
