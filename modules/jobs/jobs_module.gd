@@ -13,6 +13,11 @@ extends GameModule
 ##   photos        at a place. Photographs the people seen there, which
 ##                 identifies them, and shows each corner worker's job.
 ##   stop_and_id   at a corner. Stops someone seen there and gets their legal name.
+##   follow        on a photographed person, Focus skill. Can lead to their home,
+##                 a meet (whoever they called about business last week is
+##                 photographed with them), or a stash house (for stash runners,
+##                 captains and lieutenants: the stash their crew uses).
+##                 Smart suspects may lose the tail.
 ##   arrest        on a known person with probable cause. Gets their name, and
 ##                 their phone is seized: its number and recent contacts.
 ##                 They are held until the player charges or releases them
@@ -50,6 +55,10 @@ const ROLE_NAMES := {
 func register(ctx: GameContext) -> void:
 	ctx.turns.add_handler(TurnRunner.RESOLVE_JOBS, id, _resolve)
 	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _release_overdue)
+	# Anyone arrested, by a job here or by another module (a raid), is held.
+	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary):
+		if not state(ctx).custody.has(p.person):
+			state(ctx).custody[p.person] = {"week": ctx.state.week})
 
 
 func new_game(ctx: GameContext) -> void:
@@ -137,6 +146,11 @@ func _do_photos(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 			var what := "taking the money" if city.people[seller].rank == "money_taker" else "handing over product"
 			ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": seller, "place": w.target,
 				"detail": "Photographed %s in a sale to an undercover officer" % what, "source": source})
+	# People coming and going from a stash house: evidence of what it is.
+	if city.places[w.target].kind == "stash_house" and not seen.is_empty() and not buys.has(w.target + ":traffic"):
+		buys[w.target + ":traffic"] = true
+		ctx.bus.publish(&"evidence_found", {"kind": "stash_traffic", "place": w.target,
+			"detail": "Photographed people coming and going with bags", "source": source})
 	if seen.is_empty():
 		return "Nobody worth photographing at %s." % place_name
 	return "Photographed %d %s at %s." % [seen.size(), "person" if seen.size() == 1 else "people", place_name]
@@ -156,6 +170,78 @@ func _do_stop_and_id(ctx: GameContext, w: Dictionary, buys: Dictionary) -> Strin
 	ctx.bus.publish(&"fact_learned", {"person": person, "class": "name",
 		"value": city.people[person].name, "source": "stop and ID, %s" % _officer_name(ctx, w.officer)})
 	return "Stopped and ID'd %s at %s." % [city.people[person].name, place_name]
+
+
+func _do_follow(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	var person: Dictionary = city.people[w.target]
+	var who := KnowledgeQueries.display_name(knowledge, w.target)
+	if person.status != "active":
+		return "Couldn't find %s on the street." % who
+	var r := rng(ctx)
+	if r.randf() < float(person.smarts) * float(JobRules.data().follow_lost_per_smarts):
+		return "%s spotted the tail and lost us." % who
+	var source := "follow, %s" % _officer_name(ctx, w.officer)
+	var leads := []
+	var stash := _stash_of(city, w.target)
+	if stash != "":
+		leads.append("stash")
+	var partners := _business_partners(city, w.target, ctx.state.week - 1)
+	if not partners.is_empty():
+		leads.append("meet")
+	if not KnowledgeQueries.knows(knowledge, w.target, "home") and person.home != "":
+		leads.append("home")
+	if leads.is_empty():
+		return "Followed %s all week. Nothing new." % who
+	match leads[r.randi_range(0, leads.size() - 1)]:
+		"stash":
+			var name: String = city.places[stash].name
+			ctx.bus.publish(&"evidence_found", {"kind": "stash_traffic", "place": stash,
+				"detail": "Followed %s here; they left with a bag" % who, "source": source})
+			return "Followed %s to %s. Looks like a stash house." % [who, name]
+		"meet":
+			var other: String = partners[r.randi_range(0, partners.size() - 1)]
+			ctx.bus.publish(&"fact_learned", {"person": other, "class": "photo",
+				"value": "Photographed meeting %s, week %d" % [who, ctx.state.week], "source": source})
+			return "Followed %s to a meet and photographed who they met." % who
+		_:
+			ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "home", "value": person.home, "source": source})
+			return "Followed %s home: %s." % [who, person.home]
+
+
+## The stash house a person's crew uses, if following them would lead there.
+func _stash_of(city: Dictionary, person_id: String) -> String:
+	var person: Dictionary = city.people[person_id]
+	var captain := ""
+	match person.rank:
+		"stash_runner":
+			return person.runs
+		"captain":
+			captain = person_id
+		"lieutenant":
+			captain = person.boss
+		_:
+			return ""
+	var ids: Array = city.people.keys()
+	ids.sort()
+	for p: String in ids:
+		if city.people[p].rank == "stash_runner" and city.people[p].boss == captain and city.people[p].runs != "":
+			return city.people[p].runs
+	return ""
+
+
+## People this person talked business with (pertinent calls) in a week.
+func _business_partners(city: Dictionary, person_id: String, week: int) -> Array:
+	var out := []
+	for c: Dictionary in CityQueries.calls_in_week(city, week):
+		if not c.pertinent:
+			continue
+		var other: String = c.to if c.from == person_id else (c.from if c.to == person_id else "")
+		if other != "" and not other in out and city.people[other].status == "active":
+			out.append(other)
+	out.sort()
+	return out
 
 
 func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:

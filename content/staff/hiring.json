@@ -1,0 +1,17 @@
+{
+	"_note": "Hiring (Liam, 2026-12-19). Command offers officers (see content/command/command.json); an offer stays open for offer_weeks. The team has max_officers slots. Every officer is paid a weekly wage from the budget (see the wage rule below). Traits and flaws are all shown for now. Numbers and names are placeholders.",
+	"max_officers": 5,
+	"offer_weeks": 2,
+	"_wage_note": "wage = base_wage + wage_per_skill_point * (sum of the three skills) + wage_per_experience * experience.",
+	"base_wage": 40,
+	"wage_per_skill_point": 8,
+	"wage_per_experience": 20,
+	"_quality_note": "quality (0-1) comes with the offer. Each skill is rolled 1-5 and nudged up by quality * quality_skill_bonus; experience is 0 to max_experience, scaled by quality; a flaw appears with flaw_chance * (1 - quality).",
+	"quality_skill_bonus": 2,
+	"max_experience": 3,
+	"flaw_chance": 0.7,
+	"personalities": ["driven", "normal", "uninterested"],
+	"flaws": ["alcoholic", "lazy"],
+	"first_names": ["Maria", "Tom", "Priya", "Marcus", "Ellen", "Jamal", "Rosa", "Frank", "Nadia", "Owen", "Grace", "Victor", "Hana", "Luis", "Carla", "Dev"],
+	"last_names": ["Kowalski", "Price", "Osei", "Brennan", "Mendez", "Hart", "Novak", "Achebe", "Lund", "Carver", "Shah", "Doyle", "Ferreira", "Quinn", "Abara", "Walsh"]
+}

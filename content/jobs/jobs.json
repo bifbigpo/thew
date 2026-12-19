@@ -8,10 +8,13 @@
 	"max_people_photographed": 4,
 	"phone_from_buy_chance": 0.3,
 	"narcotics_max_discipline": 0.7,
+	"_follow_note": "Follow suspect (Liam, 2026-12-19): can lead to their home, a meet, or a stash house, depending on who is followed. Needs a photo of the suspect. A suspect spots and loses the tail at smarts * follow_lost_per_smarts. Placeholder.",
+	"follow_lost_per_smarts": 0.4,
 	"jobs": [
 		{"id": "hand_to_hand", "name": "Hand-to-hand buy", "skill": "street", "target": "place", "place_kinds": ["corner"], "ap_cost": 3, "money_cost": 60, "order": 0},
 		{"id": "photos", "name": "Surveillance photos", "skill": "focus", "target": "place", "place_kinds": ["corner", "stash_house"], "ap_cost": 2, "order": 1},
 		{"id": "stop_and_id", "name": "Stop and ID", "skill": "street", "target": "place", "place_kinds": ["corner"], "ap_cost": 1, "order": 2},
+		{"id": "follow", "name": "Follow suspect", "skill": "focus", "target": "person", "ap_cost": 3, "order": 2},
 		{"id": "arrest", "name": "Arrest", "skill": "street", "target": "person", "ap_cost": 3, "order": 3},
 		{"id": "ask_narcotics", "name": "Ask narcotics", "skill": "investigation", "target": "none", "ap_cost": 1, "order": 4},
 		{"id": "pull_records", "name": "Pull records", "skill": "investigation", "target": "person", "ap_cost": 1, "order": 5},
@@ -20,6 +23,10 @@
 		{"id": "search_weapon", "name": "Search for the weapon", "module": "evidence", "skill": "investigation", "target": "incident", "ap_cost": 1, "chance": 1.0, "order": 7},
 		{"id": "lab_prints", "name": "Lab: test for prints", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 1, "order": 8},
 		{"id": "print_match", "name": "Match prints", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 1, "order": 9},
-		{"id": "ballistics", "name": "Ballistics", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 2, "order": 10}
+		{"id": "ballistics", "name": "Ballistics", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 2, "order": 10},
+		{"id": "pole_camera", "name": "Put up a pole camera", "module": "raids", "skill": "focus", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 2, "order": 11},
+		{"id": "trash_pull", "name": "Search the garbage", "module": "raids", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 2, "order": 12},
+		{"id": "search_warrant", "name": "Write a search warrant", "module": "raids", "skill": "investigation", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 2, "order": 13},
+		{"id": "execute_warrant", "name": "Raid", "module": "raids", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 3, "chance": 1.0, "order": 14}
 	]
 }

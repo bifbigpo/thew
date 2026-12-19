@@ -1,7 +1,9 @@
 extends GameModule
 ## The unit's money. Any module spends by publishing
 ##   money_spent {amount, reason}
-## and the budget records it. Weekly funds arrive at the end of each week.
+## and the budget records it. Weekly funds arrive at the end of each week,
+## passed through the "weekly_funds" pipeline (value: the amount) so other
+## modules, such as command, can raise or cut them.
 ## Switched off, nothing costs money.
 ##
 ## State section "budget":
@@ -17,7 +19,7 @@ func register(ctx: GameContext) -> void:
 	_config = Content.load_json(BUDGET_PATH)
 	ctx.bus.subscribe(&"money_spent", func(p: Dictionary): _record(ctx, -int(p.amount), p.reason))
 	ctx.turns.add_handler(TurnRunner.WEEK_REPORT, id, func(c: GameContext):
-		_record(c, int(_config.weekly_funds), "weekly funds"))
+		_record(c, int(c.pipelines.run(&"weekly_funds", int(_config.weekly_funds), {})), "weekly funds"))
 
 
 func new_game(ctx: GameContext) -> void:

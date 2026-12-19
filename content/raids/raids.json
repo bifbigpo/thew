@@ -1,0 +1,11 @@
+{
+	"_note": "Stash house raids (Liam, 2026-12-19): a seizure needs evidence the place is a stash house. Probable cause on the place allows cameras or a garbage search. Then a search warrant can be drawn up, then executed. A raid makes the gang more conservative for a few weeks. Points, thresholds and amounts are placeholders.",
+	"_pc_note": "Probable cause on a place works like on a person: evidence on the place adds points (content/knowledge/probable_cause.json). place_pc_threshold allows cameras and trash pulls; warrant_threshold allows a search warrant.",
+	"place_pc_threshold": 5,
+	"warrant_threshold": 10,
+	"camera_weeks": 4,
+	"trash_find_chance": 0.6,
+	"caution_weeks": 3,
+	"_stash_note": "What a raid seizes: the gang loses stash_value in money and product.",
+	"stash_value": 800
+}

@@ -11,6 +11,8 @@ extends GameModule
 ##                   aggression, recklessness, money, income_per_corner,
 ##                   recruit_cost, enforcer_cost, max_enforcers, weekly_costs}
 ##   gangs[].comms_style  smart, lazy or dumb: how the gang talks about what it does
+##   gangs[].cautious_until  after a raid the gang talks one step more carefully
+##                   (dumb -> lazy -> smart) until this week
 ##   spending        [{week, gang, kind, amount}]: every payment a gang makes.
 ##                   Kept so spending can later leave evidence for the player.
 ##   people          id -> {gang, name, alias, rank, boss, runs, works, voice, smarts, home, car, phone, status}
@@ -42,6 +44,7 @@ func register(ctx: GameContext) -> void:
 	_topics = Content.load_json(TOPICS_PATH)
 	_lingo = Content.load_json(LINGO_PATH)
 	ctx.bus.subscribe(&"gang_action", func(p: Dictionary): _on_gang_action(ctx, p))
+	ctx.bus.subscribe(&"stash_raided", func(p: Dictionary): _on_stash_raided(ctx, p))
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts)
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _set_status(ctx, p.person, "in_custody"))
 	ctx.bus.subscribe(&"suspect_released", func(p: Dictionary): _set_status(ctx, p.person, "active"))
@@ -71,7 +74,8 @@ func new_game(ctx: GameContext) -> void:
 			"recruit_cost": int(gang.get("recruit_cost", 0)), "enforcer_cost": int(gang.get("enforcer_cost", 0)),
 			"max_enforcers": int(gang.structure.enforcers[1]), "prefix": gang.get("id_prefix", ""),
 			"weekly_costs": gang.get("weekly_costs", {}).duplicate(true),
-			"comms_style": gang.get("comms_style", "lazy")}
+			"comms_style": gang.get("comms_style", "lazy"), "cautious_until": 0,
+			"stash_value": int(gang.get("stash_value", 800))}
 		var built := GangBuilder.build(gang, rng(ctx), used)
 		s.places.merge(built.places)
 		var ids: Array = built.people.keys()
@@ -289,7 +293,7 @@ func _on_gang_action(ctx: GameContext, p: Dictionary) -> void:
 	for who: String in [p.from, p.to]:
 		if s.people[who].status != "active":
 			return
-	var style: String = s.gangs[p.gang].comms_style
+	var style := CityQueries.comms_style(s, p.gang, p.week)
 	var lines: Array = action.get(style, [])
 	if lines.is_empty():
 		return
@@ -310,6 +314,31 @@ func _on_gang_action(ctx: GameContext, p: Dictionary) -> void:
 		"line": line.text.replace("{place}", place_name), "meaning": line.meaning.replace("{place}", place_name),
 	})
 	s.next_call += 1
+
+
+## A raid: the gang loses the stash, moves it to a new house, and goes
+## cautious for a few weeks (Liam, 2026-12-19).
+func _on_stash_raided(ctx: GameContext, p: Dictionary) -> void:
+	var s := state(ctx)
+	var gang: Dictionary = s.gangs[p.gang]
+	gang.money -= int(gang.stash_value)
+	s.spending.append({"week": p.week, "gang": p.gang, "kind": "stash seized", "amount": int(gang.stash_value)})
+	gang.cautious_until = p.week + int(Content.load_json("res://content/raids/raids.json").get("caution_weeks", 3))
+	# The gang moves the stash (Liam, 2026-12-19): a new house, same runner.
+	var old: Dictionary = s.places[p.place]
+	var n := 2
+	while s.places.has("%s_m%d" % [p.place, n]):
+		n += 1
+	var new_id := "%s_m%d" % [p.place, n]
+	var gang_file: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, p.gang])
+	s.places[new_id] = {"gang": p.gang, "kind": "stash_house", "watchable": true,
+		"name": GangBuilder.new_address(gang_file, rng(ctx))}
+	old.gang = ""
+	old.abandoned = true
+	for person_id: String in s.people:
+		if s.people[person_id].runs == p.place:
+			s.people[person_id].runs = new_id
+	ctx.bus.publish(&"stash_moved", {"gang": p.gang, "from": p.place, "to": new_id})
 
 
 func _set_status(ctx: GameContext, person_id: String, status: String) -> void:

@@ -8,6 +8,7 @@ extends GameModule
 ##   item_found       {item, kind, where, source, person?}: a physical item the unit now holds
 ##   item_tag_learned {item, tag, value, source}: something a test showed about an item
 ##   scene_searched   {crime}: the unit has what was recovered at that murder scene
+##   place_heard      {place, source}: a place named on the wire is now known
 ## Facts pass through the "intel_fact" pipeline first, so a later module (for
 ## example lying informants) can change or drop them. A filter that returns
 ## null drops the fact.
@@ -37,6 +38,9 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"item_found", func(p: Dictionary): _on_item_found(ctx, p))
 	ctx.bus.subscribe(&"item_tag_learned", func(p: Dictionary): _on_item_tag(ctx, p))
 	ctx.bus.subscribe(&"scene_searched", func(p: Dictionary): _on_scene_searched(ctx, p))
+	ctx.bus.subscribe(&"place_heard", func(p: Dictionary):
+		_ensure_place(state(ctx), ctx.state.section(&"city_sim"), p.place)
+		ctx.bus.publish(&"knowledge_changed", {"place": p.place}))
 
 
 func new_game(ctx: GameContext) -> void:

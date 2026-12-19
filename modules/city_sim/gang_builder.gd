@@ -82,6 +82,11 @@ static func build(gang: Dictionary, rng: RandomNumberGenerator, used: Dictionary
 	}
 
 
+## A fresh address from the gang's street pool (for a stash house that moves).
+static func new_address(gang: Dictionary, rng: RandomNumberGenerator) -> String:
+	return _Builder.new(gang.pools, rng, {}).address()
+
+
 ## A new member for an existing gang, with a name and alias nobody in the
 ## city has. Fields as from build(), without phone and status.
 static func recruit(gang: Dictionary, people: Dictionary, role: String, boss: String, rng: RandomNumberGenerator) -> Dictionary:

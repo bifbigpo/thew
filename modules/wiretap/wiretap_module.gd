@@ -23,7 +23,8 @@ extends GameModule
 ##               strings, the true one among decoys, shuffled.
 ##   next_intercept
 ##
-## Events published: tap_started {phone, person}, tap_lapsed {phone, person},
+## Events published: place_heard {place, source} (a place named on a call
+## the unit heard), tap_started {phone, person}, tap_lapsed {phone, person},
 ## intercepts_ready {week, count}.
 
 const ROUTINE_PATH := "res://content/wiretap/routine.json"
@@ -61,6 +62,9 @@ func _on_intercept(ctx: GameContext) -> void:
 		for phone: String in [c.from_phone, c.to_phone]:
 			if s.taps.has(phone) and s.taps[phone].status == "active":
 				s.intercepts.append(_intercept(ctx, city, c, phone))
+				for m: String in c.mentions:
+					if city.places.has(m):
+						ctx.bus.publish(&"place_heard", {"place": m, "source": "wire"})
 				count += 1
 				if c.pertinent:
 					s.taps[phone].goal.found += 1
