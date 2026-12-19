@@ -4,10 +4,15 @@ extends RefCounted
 ## by tools/art/build_palette.py). All art is drawn in those 128 colours, then
 ## shown through a graded copy of the palette with the same order (for example
 ## wiretap128_grime.png, from tools/art/grade_palette.py): each base colour is
-## swapped for the entry at the same index. Set VARIANT to "" for the base look.
+## swapped for the entry at the same index. The player picks the variant in
+## the options menu; "" is the base (standard) look.
 
 const PATH := "res://assets/palette/wiretap128.png"
-const VARIANT := ""
+## Variant id -> name shown in the options menu, in menu order.
+const VARIANTS := {"": "STANDARD", "grime": "GRIME", "neon": "NEON"}
+
+## The variant in use, read from the player's settings on first use.
+static var variant: String = Settings.get_value("graphics", "palette", "")
 
 static var _colors: PackedColorArray = PackedColorArray()
 static var _labs: PackedVector3Array = PackedVector3Array()
@@ -31,8 +36,23 @@ static func colors() -> PackedColorArray:
 		var base := _swatch(PATH)
 		for c in base:
 			_labs.append(_lab(c))
-		_colors = base if VARIANT == "" else _swatch(PATH.replace(".png", "_%s.png" % VARIANT))
+		_colors = base if variant == "" else _swatch(PATH.replace(".png", "_%s.png" % variant))
 	return _colors
+
+
+## Switches the shown palette and forgets everything drawn in the old one.
+## Screens built before the switch keep their old colours, so the caller
+## rebuilds them (the options menu reloads the scene).
+static func set_variant(v: String) -> void:
+	if not VARIANTS.has(v):
+		v = ""
+	variant = v
+	_colors = PackedColorArray()
+	_labs = PackedVector3Array()
+	_cache.clear()
+	_textures.clear()
+	PortraitGenerator._cache.clear()
+	UiStyle.refresh()
 
 
 ## Snaps a colour to the nearest base colour (by perceived difference, in Lab)

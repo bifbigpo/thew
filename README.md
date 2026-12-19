@@ -14,10 +14,10 @@ plus **feature modules** that plug into it.
 
 | Folder | What lives there |
 | --- | --- |
-| `core/` | Game state, the weekly turn runner, the event bus, pipelines, seeded random numbers, the module loader, save and load |
+| `core/` | Game state, the weekly turn runner, the event bus, pipelines, seeded random numbers, the module loader, save and load, save slots, player settings |
 | `modules/<id>/` | One feature each, with a `module.tres` manifest |
 | `config/modules.cfg` | Which modules are switched on |
-| `office/` | The office hub: the room and its section close-ups on top, the control strip along the bottom |
+| `office/` | The main menu, the office hub (the room and its section close-ups on top, the control strip along the bottom) and the Esc options menu |
 | `portraits/` | The portrait generator (96x96 faces from a seed) |
 | `assets/` | Art: office background, pixel font, strip icons |
 | `content/` | Gangs, officers, intercept templates, code words (data, not code) |
