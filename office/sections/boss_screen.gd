@@ -65,7 +65,7 @@ func _draw() -> void:
 	var desk := Rect2(left.position.x + 1, pr.end.y + 6, left.size.x - 2, 22)
 	draw_rect(desk, GamePalette.snap(Color("3a2414")))
 	draw_rect(Rect2(desk.position, Vector2(desk.size.x, 1)), GamePalette.snap(Color("5e3c22")))
-	var plate := Rect2(desk.get_center() - Vector2(48, 6), Vector2(96, 12))
+	var plate := Rect2(desk.get_center() - Vector2(48, 7), Vector2(96, 14))
 	draw_rect(plate, GamePalette.snap(Color("c48a1a")))
 	draw_rect(Rect2(plate.position + Vector2(0, plate.size.y - 1), Vector2(plate.size.x, 1)), GamePalette.snap(Color("6e4424")))
 	UiStyle.text_centered(self, plate, plate.position.y + 3, "LT. HARGREAVE", GamePalette.snap(Color("1a1a2a")), false)
@@ -77,9 +77,9 @@ func _draw() -> void:
 	draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * clampf(sat / 100.0, 0, 1)), bar.size.y)), _mood_col(mood))
 	for m in [20, 40, 60, 80]:
 		draw_rect(Rect2(bar.position.x + roundf(bar.size.x * m / 100.0), bar.position.y, 1, bar.size.y), UiStyle.BG)
-	y += 11
+	y += 12
 	UiStyle.text_centered(self, left, y, "SATISFACTION %d/100" % sat, UiStyle.TEXT_DIM, false)
-	y += 11
+	y += 13
 	if Game.ctx.has_module(&"staff"):
 		var cands := (Game.ctx.state.section(&"staff").get("candidates", []) as Array).size()
 		UiStyle.text_centered(self, left, y, "%d OFFICER%s ON OFFER" % [cands, "" if cands == 1 else "S"], UiStyle.TEXT_DIM, false)
@@ -104,7 +104,7 @@ func _order_card(r: Rect2, heading: String, order: Dictionary, urgent: bool) -> 
 		UiStyle.text(self, r.position + Vector2(6, 18), "NONE RIGHT NOW", UiStyle.TEXT_DIM, false)
 		return r.end.y
 	var band := UiStyle.RED_DARK if urgent else UiStyle.PANEL_HI
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 11)), band)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 13)), band)
 	UiStyle.text(self, r.position + Vector2(6, 2), heading, UiStyle.LIGHT, false)
 	var due := "DUE WEEK %d" % int(order.get("due_week", 0))
 	var weeks_left := int(order.get("due_week", 0)) - Game.ctx.state.week
@@ -112,17 +112,17 @@ func _order_card(r: Rect2, heading: String, order: Dictionary, urgent: bool) -> 
 		due, UiStyle.AMBER if weeks_left <= 1 else UiStyle.LIGHT, false)
 	var chars := int((r.size.x - 12) / 6)
 	var lines := _wrap(String(order.get("text", "")).to_upper(), chars)
-	var y := r.position.y + 14
+	var y := r.position.y + 17
 	for line in lines.slice(0, 2):
 		UiStyle.text(self, Vector2(r.position.x + 6, y), line, ink, false)
-		y += 10
+		y += 12
 	if order.has("needed"):
 		var prog := "PROGRESS %d/%d" % [int(order.get("progress", 0)), int(order.needed)]
 		UiStyle.text(self, Vector2(r.end.x - 6 - UiStyle.text_width(prog), r.end.y - 11), prog, GamePalette.snap(Color("6a2a2a")), false)
 	if urgent:
 		# a rubber stamp
 		var stamp := "PRIORITY"
-		var sr := Rect2(r.end.x - UiStyle.text_width(stamp) - 14, r.end.y - 14, UiStyle.text_width(stamp) + 8, 11)
+		var sr := Rect2(r.end.x - UiStyle.text_width(stamp) - 14, r.end.y - 16, UiStyle.text_width(stamp) + 8, 13)
 		UiStyle.frame(self, sr, UiStyle.RED)
 		UiStyle.text(self, sr.position + Vector2(4, 2), stamp, UiStyle.RED, false)
 	return r.end.y
@@ -132,7 +132,7 @@ func _ledger(r: Rect2, cmd: Dictionary) -> void:
 	draw_rect(r, UiStyle.BG)
 	UiStyle.frame(self, r, UiStyle.EDGE)
 	UiStyle.text(self, r.position + Vector2(6, 4), "WHAT COMMAND THINKS OF YOU", UiStyle.TEXT_DIM, false)
-	var y := r.position.y + 16
+	var y := r.position.y + 18
 	var entries: Array = []
 	for h: Dictionary in cmd.get("history", []):
 		entries.append({"week": int(h.get("week", 0)), "text": "%+d  %s" % [int(h.get("change", 0)), _reason(String(h.get("reason", "")))], "good": int(h.get("change", 0)) >= 0})
@@ -146,14 +146,14 @@ func _ledger(r: Rect2, cmd: Dictionary) -> void:
 		return
 	var chars := int((r.size.x - 48) / 6)
 	for e: Dictionary in entries:
-		if y + 10 > r.end.y - 2:
+		if y + 12 > r.end.y - 2:
 			break
 		UiStyle.text(self, Vector2(r.position.x + 6, y), "WK %d" % e.week, UiStyle.TEXT_DIM, false)
 		var t := String(e.text).to_upper()
 		if t.length() > chars:
 			t = t.left(chars - 1) + "."
 		UiStyle.text(self, Vector2(r.position.x + 42, y), t, UiStyle.GREEN if e.good else UiStyle.RED, false)
-		y += 10
+		y += 12
 
 
 static func _reason(r: String) -> String:
