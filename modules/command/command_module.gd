@@ -16,6 +16,9 @@ extends GameModule
 ##   history       [{week, change, reason}]
 ##   goal          the current goal {id, text, progress, needed, set_week, due_week}, or {}
 ##   goals_done    [{id, text, week, met}]
+##   request       a showy request that may hurt the case {id, text, place, set_week, due_week}, or {}
+##   requests_done [{id, text, week, met}]
+## Events: request_set {request}, request_ended {request, met}.
 ##   next_goal_week
 
 const RULES_PATH := "res://content/command/command.json"
@@ -29,6 +32,8 @@ func register(ctx: GameContext) -> void:
 		ctx.bus.subscribe(StringName(event), func(_p: Dictionary): _change(ctx, int(_rules.changes[event]), event))
 	ctx.turns.add_handler(TurnRunner.WEEK_REPORT, id, _maybe_offer)
 	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _check_goal)
+	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _check_request, 1)
+	ctx.bus.subscribe(&"stash_raided", func(p: Dictionary): _on_raid(ctx, p.place))
 	ctx.pipelines.add_filter(&"weekly_funds", id, func(amount: Variant, _c: Dictionary): return _scale_funds(ctx, amount))
 	var counted := {}
 	for g: Dictionary in _rules.goals:
@@ -43,6 +48,8 @@ func new_game(ctx: GameContext) -> void:
 	s.history = []
 	s.goal = {}
 	s.goals_done = []
+	s.request = {}
+	s.requests_done = []
 	s.next_goal_week = ctx.state.week
 	_set_goal(ctx, ctx.state.week)
 
@@ -122,3 +129,57 @@ func _maybe_offer(ctx: GameContext) -> void:
 	if rng(ctx).randf() < quality * float(_rules.max_offer_chance):
 		ctx.bus.publish(&"officer_offered", {"quality": quality})
 
+
+
+func _request_rule(request_id: String) -> Dictionary:
+	for r: Dictionary in _rules.get("requests", []):
+		if r.id == request_id:
+			return r
+	return {}
+
+
+func _on_raid(ctx: GameContext, place: String) -> void:
+	var s := state(ctx)
+	if not s.request.is_empty() and s.request.id == "raid_stash" and s.request.place == place:
+		_end_request(ctx, true)
+
+
+func _end_request(ctx: GameContext, met: bool) -> void:
+	var s := state(ctx)
+	var r := _request_rule(s.request.id)
+	_change(ctx, int(r.reward if met else r.penalty), ("request done: " if met else "request ignored: ") + s.request.text)
+	s.requests_done.append({"id": s.request.id, "text": s.request.text, "week": ctx.state.week, "met": met})
+	ctx.bus.publish(&"request_ended", {"request": s.request.duplicate(), "met": met})
+	s.request = {}
+
+
+## Ends an overdue request, or maybe makes a new one.
+func _check_request(ctx: GameContext) -> void:
+	var s := state(ctx)
+	if not s.request.is_empty():
+		if ctx.state.week >= s.request.due_week:
+			_end_request(ctx, false)
+		return
+	var r := _request_rule("raid_stash")
+	if r.is_empty() or rng(ctx).randf() >= float(r.chance):
+		return
+	var place := _unraided_stash(ctx)
+	if place == "":
+		return
+	var name: String = ctx.state.section(&"knowledge").places[place].name
+	s.request = {"id": r.id, "text": r.text.replace("{place}", name), "place": place,
+		"set_week": ctx.state.week + 1, "due_week": ctx.state.week + int(r.weeks)}
+	ctx.bus.publish(&"request_set", {"request": s.request.duplicate()})
+
+
+## A stash house the unit knows of and hasn't raided, or "".
+func _unraided_stash(ctx: GameContext) -> String:
+	if not ctx.has_module(&"knowledge"):
+		return ""
+	var places: Dictionary = ctx.state.section(&"knowledge").places
+	var ids: Array = places.keys()
+	ids.sort()
+	for p: String in ids:
+		if places[p].kind == "stash_house" and not places[p].evidence.any(func(e): return e.kind == "raided"):
+			return p
+	return ""

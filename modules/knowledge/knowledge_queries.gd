@@ -49,6 +49,17 @@ static func probable_cause(knowledge: Dictionary, person_id: String) -> int:
 	return total
 
 
+## The probable cause score on a place: points of every piece of evidence on it.
+static func place_probable_cause(knowledge: Dictionary, place_id: String) -> int:
+	if not knowledge.places.has(place_id):
+		return 0
+	var points: Dictionary = pc_rules().points
+	var total := 0
+	for e: Dictionary in knowledge.places[place_id].evidence:
+		total += int(points.get(e.kind, 0))
+	return total
+
+
 ## Enough evidence for an arrest or a subpoena.
 static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
 	return probable_cause(knowledge, person_id) >= int(pc_rules().threshold)

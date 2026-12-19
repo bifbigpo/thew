@@ -50,6 +50,10 @@ const ROLE_NAMES := {
 func register(ctx: GameContext) -> void:
 	ctx.turns.add_handler(TurnRunner.RESOLVE_JOBS, id, _resolve)
 	ctx.turns.add_handler(TurnRunner.CONSEQUENCES, id, _release_overdue)
+	# Anyone arrested, by a job here or by another module (a raid), is held.
+	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary):
+		if not state(ctx).custody.has(p.person):
+			state(ctx).custody[p.person] = {"week": ctx.state.week})
 
 
 func new_game(ctx: GameContext) -> void:
@@ -137,6 +141,11 @@ func _do_photos(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 			var what := "taking the money" if city.people[seller].rank == "money_taker" else "handing over product"
 			ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": seller, "place": w.target,
 				"detail": "Photographed %s in a sale to an undercover officer" % what, "source": source})
+	# People coming and going from a stash house: evidence of what it is.
+	if city.places[w.target].kind == "stash_house" and not seen.is_empty() and not buys.has(w.target + ":traffic"):
+		buys[w.target + ":traffic"] = true
+		ctx.bus.publish(&"evidence_found", {"kind": "stash_traffic", "place": w.target,
+			"detail": "Photographed people coming and going with bags", "source": source})
 	if seen.is_empty():
 		return "Nobody worth photographing at %s." % place_name
 	return "Photographed %d %s at %s." % [seen.size(), "person" if seen.size() == 1 else "people", place_name]
