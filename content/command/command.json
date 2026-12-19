@@ -1,0 +1,11 @@
+{
+	"_note": "Chain of command (Liam, 2026-12-19): command offers the unit new officers depending on how happy it is with the unit's success. Satisfaction runs 0 to 100. Every number here is a placeholder: what pleases or angers command, and how much, is still to be designed.",
+	"starting_satisfaction": 50,
+	"changes": {
+		"suspect_charged": 5,
+		"murder": -2
+	},
+	"_offer_note": "Each week command offers one officer with chance = satisfaction / 100 * max_offer_chance. Offered officers are better the happier command is.",
+	"max_offer_chance": 0.5,
+	"moods": [[0, "Furious"], [20, "Unhappy"], [40, "Neutral"], [60, "Pleased"], [80, "Impressed"]]
+}

@@ -1,5 +1,5 @@
 {
-	"_note": "Placeholder amounts. The unit starts with starting_balance and gets weekly_funds at the end of each week. Spending categories so far: buy money (hand-to-hands); informant pay, overtime and equipment will use the same ledger.",
+	"_note": "Placeholder amounts. The unit starts with starting_balance and gets weekly_funds at the end of each week. Spending categories so far: officer wages (the starting three cost 400 a week), buy money (hand-to-hands); informant pay, overtime and equipment will use the same ledger.",
 	"starting_balance": 2000,
-	"weekly_funds": 500
+	"weekly_funds": 900
 }

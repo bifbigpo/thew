@@ -20,7 +20,8 @@ func test_buys_cost_money_and_funds_arrive_weekly() -> void:
 	var price := int(JobRules.job("hand_to_hand").money_cost)
 	check_eq(JobCommands.plan(ctx, "ruiz", "hand_to_hand", CORNER), "", "plan")
 	ctx.end_week()
-	check_eq(ctx.state.section(&"budget").balance, int(cfg.starting_balance) - price + int(cfg.weekly_funds), "balance")
+	var wages := StaffRules.wage_bill(ctx.state.section(&"staff"))
+	check_eq(ctx.state.section(&"budget").balance, int(cfg.starting_balance) - price - wages + int(cfg.weekly_funds), "balance")
 	JobRules._data = {}
 
 
