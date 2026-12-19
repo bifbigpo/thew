@@ -13,7 +13,7 @@ extends CloseupScreen
 ## (file_requested, which the office routes to FilesScreen.open_file).
 
 ## A card was clicked: tab is "suspects", "locations", "evidence" or "crimes";
-## id is the person or place to open, "" for the other tabs.
+## id is the person or place to open, or the evidence or crime row to show.
 signal file_requested(tab: String, id: String)
 
 const PHOTO := 48
@@ -415,11 +415,11 @@ func _release() -> void:
 ## Where a card's file is: [tab, person id or ""].
 static func file_for(card_id: String) -> Array:
 	if card_id.begins_with("crime/"):
-		return ["crimes", ""]
+		return ["crimes", card_id]
 	if card_id.begins_with("place/"):
 		return ["locations", card_id.trim_prefix("place/")]
 	if card_id.begins_with("ev/") or card_id.begins_with("item/"):
-		return ["evidence", ""]
+		return ["evidence", card_id]
 	return ["suspects", card_id]
 
 

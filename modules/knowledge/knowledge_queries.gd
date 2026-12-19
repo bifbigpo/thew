@@ -70,7 +70,8 @@ static func _pc_parts(evidence: Array) -> Array[Dictionary]:
 	for e: Dictionary in evidence:
 		var n := int(points.get(e.kind, 0))
 		if n != 0:
-			out.append({"kind": String(e.kind), "points": n, "week": int(e.get("week", 0)), "detail": String(e.get("detail", ""))})
+			out.append({"kind": String(e.kind), "points": n, "week": int(e.get("week", 0)), "detail": String(e.get("detail", "")),
+				"key": "ev/%d" % absi(hash(var_to_str(e)))})
 	return out
 
 
