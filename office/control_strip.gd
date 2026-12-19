@@ -2,9 +2,11 @@ class_name ControlStrip
 extends Control
 ## The control strip along the bottom fifth of the screen: unit status, one
 ## button per section (Office first), and End week. Keys 1-6 pick a section.
+## A small menu button in the status block opens the options menu (as Esc does).
 
 signal section_chosen(id: StringName)
 signal end_week_pressed
+signal menu_pressed
 
 const SECTIONS: Array[StringName] = [&"office", &"board", &"wire", &"staff", &"files", &"boss"]
 const LABELS := {&"office": "OFFICE", &"board": "BOARD", &"wire": "WIRE", &"staff": "STAFF", &"files": "FILES", &"boss": "BOSS"}
@@ -20,7 +22,7 @@ var money := ""          # empty hides the line
 var heat := ""           # empty shows "--"
 var boss := ""           # command's mood; empty hides the line
 
-var _hover := -2         # -2 none, -1 end week, else section index
+var _hover := -2         # -2 none, -1 end week, -3 menu, else section index
 var _icons := {}
 
 
@@ -40,7 +42,13 @@ func _end_rect() -> Rect2:
 	return Rect2(x0, TOP_PAD, size.x - 6 - x0, size.y - TOP_PAD - BOTTOM_PAD)
 
 
+func _menu_rect() -> Rect2:
+	return Rect2(110, TOP_PAD + 3, 15, 12)
+
+
 func _hit(p: Vector2) -> int:
+	if _menu_rect().has_point(p):
+		return -3
 	for i in SECTIONS.size():
 		if _button_rect(i).has_point(p):
 			return i
@@ -62,6 +70,8 @@ func _gui_input(event: InputEvent) -> void:
 			section_chosen.emit(SECTIONS[h])
 		elif h == -1:
 			end_week_pressed.emit()
+		elif h == -3:
+			menu_pressed.emit()
 
 
 func _notification(what: int) -> void:
@@ -95,6 +105,13 @@ func _draw() -> void:
 	UiStyle.text(self, Vector2(12, TOP_PAD + 30), "HEAT %s" % (heat if heat != "" else "--"), UiStyle.AMBER)
 	if boss != "":
 		UiStyle.text(self, Vector2(12, TOP_PAD + 42), "BOSS " + boss.to_upper(), UiStyle.TEXT_DIM)
+
+	var m := _menu_rect()
+	var mhov := _hover == -3
+	draw_rect(m, UiStyle.PANEL_HI if mhov else UiStyle.BG)
+	UiStyle.frame(self, m, UiStyle.ACCENT if mhov else UiStyle.EDGE)
+	for k in 3:
+		draw_rect(Rect2(m.position.x + 4, m.position.y + 3 + k * 2, 7, 1), UiStyle.TEXT if mhov else UiStyle.TEXT_DIM)
 
 	for i in SECTIONS.size():
 		var id := SECTIONS[i]

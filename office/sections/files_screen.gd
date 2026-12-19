@@ -12,7 +12,7 @@ extends CloseupScreen
 
 const TABS := ["suspects", "evidence", "crimes"]
 const LIST_W := 150
-const ROW := 11
+const ROW := 13
 const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "home", "car", "property"]
 
 var _tab := "suspects"
@@ -154,7 +154,7 @@ func _draw_suspects(r: Rect2) -> void:
 	var list := Rect2(r.position, Vector2(LIST_W, r.size.y))
 	_paper(list)
 	UiStyle.text(self, list.position + Vector2(4, 3), "SUSPECTS (%d)" % ids.size(), _ink_dim(), false)
-	var y := list.position.y + 14
+	var y := list.position.y + 16
 	_list_scroll = clampi(_list_scroll, 0, maxi(0, ids.size() - 1))
 	for i in range(_list_scroll, ids.size()):
 		if y + ROW > list.end.y - 2:
@@ -195,16 +195,16 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	var pc := KnowledgeQueries.probable_cause(k, id)
 	var need := int(KnowledgeQueries.pc_rules().threshold)
 	UiStyle.text(self, Vector2(photo.position.x, sy), "PC %d/%d" % [pc, need], UiStyle.RED_DARK if pc >= need else dim, false)
-	sy += 10
+	sy += 13
 	for stamp in _stamps(id, k):
-		UiStyle.frame(self, Rect2(photo.position.x - 1, sy - 2, UiStyle.text_width(stamp) + 4, 11), UiStyle.RED_DARK)
+		UiStyle.frame(self, Rect2(photo.position.x - 1, sy - 2, UiStyle.text_width(stamp) + 4, 13), UiStyle.RED_DARK)
 		UiStyle.text(self, Vector2(photo.position.x + 1, sy), stamp, UiStyle.RED_DARK, false)
-		sy += 13
+		sy += 15
 	# details, each with where it came from
 	var x := photo.end.x + 10
 	var y := r.position.y + 6
 	UiStyle.text(self, Vector2(x, y), KnowledgeQueries.display_name(k, id).to_upper(), ink, false)
-	y += 12
+	y += 14
 	var chars := int((r.end.x - x - 6) / 6)
 	for c: String in DETAIL_CLASSES:
 		var v := KnowledgeQueries.fact(k, id, c)
@@ -215,22 +215,22 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 			var f: Dictionary = k.people[id].facts[c]
 			shown += "  (WK %d, %s)" % [int(f.get("week", 0)), String(f.get("source", "")).to_upper()]
 		UiStyle.text(self, Vector2(x + 72, y), _fit(shown, chars - 12), ink if v != "" else dim, false)
-		y += 10
+		y += 12
 	y += 3
 	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
 	y += 4
 	UiStyle.text(self, Vector2(x, y), "HISTORY", dim, false)
-	y += 11
+	y += 13
 	var hist := history(k, id)
 	hist.reverse()  # newest at the top
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, hist.size() - 1))
 	for i in range(_page_scroll, hist.size()):
-		if y + 10 > r.end.y - 3:
+		if y + 12 > r.end.y - 3:
 			break
 		var h: Dictionary = hist[i]
 		UiStyle.text(self, Vector2(x, y), "WK %d" % h.week, dim, false)
 		UiStyle.text(self, Vector2(x + 36, y), _fit(String(h.text).to_upper(), chars - 6), ink, false)
-		y += 10
+		y += 12
 
 
 ## Short stamps for the file: custody, tap, place on the board.
@@ -295,7 +295,7 @@ func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array) 
 	var ink := _ink()
 	var dim := _ink_dim()
 	UiStyle.text(self, r.position + Vector2(6, 4), heading, dim, false)
-	var y := r.position.y + 16
+	var y := r.position.y + 18
 	var x0 := r.position.x + 6
 	var xs: Array = []
 	var x := x0
@@ -304,7 +304,7 @@ func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array) 
 		x += int(w) + 6
 	for i in cols.size():
 		UiStyle.text(self, Vector2(xs[i], y), cols[i], dim, false)
-	y += 10
+	y += 12
 	draw_rect(Rect2(x0, y, r.size.x - 12, 1), dim)
 	y += 3
 	if rows.is_empty():
@@ -312,14 +312,14 @@ func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array) 
 		return
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - 1))
 	for ri in range(_page_scroll, rows.size()):
-		if y + 10 > r.end.y - 3:
+		if y + 13 > r.end.y - 3:
 			break
 		var row: Array = rows[ri]
 		for i in row.size():
 			var w := int(widths[i]) if int(widths[i]) > 0 else int(r.end.x - 6 - xs[i])
 			var text := str(row[i]).to_upper()
 			UiStyle.text(self, Vector2(xs[i], y), _fit(text, maxi(1, int(w / 6))), ink, false)
-		y += 10
+		y += 13
 		draw_rect(Rect2(x0, y - 1, r.size.x - 12, 1), GamePalette.snap(Color("e8e2cc")))
 
 

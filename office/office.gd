@@ -7,13 +7,18 @@ extends Control
 const STRIP_H := 72
 
 var _strip: ControlStrip
+var _options: OptionsMenu
 var _view: Control
 var _sections := {}
 var _current: StringName = &""
+## The section showing when the scene was last left, so a palette change
+## (which rebuilds the scene) comes back to it.
+static var _last_section: StringName = &"office"
 
 
 func _ready() -> void:
-	Game.ctx.new_game(randi())
+	if not Game.started:
+		Game.new_game()
 	_view = Control.new()
 	_view.position = Vector2.ZERO
 	_view.size = Vector2(640, 360 - STRIP_H)
@@ -34,9 +39,16 @@ func _ready() -> void:
 	_strip.size = Vector2(640, STRIP_H)
 	_strip.section_chosen.connect(show_section)
 	_strip.end_week_pressed.connect(_on_end_week)
+	_strip.menu_pressed.connect(func() -> void: _options.open())
 	add_child(_strip)
 
-	show_section(&"office")
+	var resume := _last_section if OptionsMenu.reopen_page != &"" else &"office"
+	_options = OptionsMenu.new()
+	_options.position = Vector2.ZERO
+	_options.size = Vector2(640, 360)
+	add_child(_options)
+
+	show_section(resume)
 	_refresh()
 
 
@@ -61,6 +73,7 @@ func show_section(id: StringName) -> void:
 	if _current != &"":
 		_sections[_current].visible = false
 	_current = id
+	_last_section = id
 	_sections[id].visible = true
 	if _sections[id].has_method("refresh"):
 		_sections[id].refresh()

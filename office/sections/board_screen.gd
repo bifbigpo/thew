@@ -25,11 +25,12 @@ const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE 
 ## in proportion, so 200% shows twice as much board as 400%.
 const ZOOM_LEVELS: Array[int] = [200, 300, 400]
 ## Board text is never scaled: each zoom level draws it fresh, in a pixel font
-## sized for that level (same order as ZOOM_LEVELS; "" = the game font, 5x7).
-const LEVEL_FONTS: Array[String] = ["res://assets/ui/pixel_3x5.fnt", "res://assets/ui/pixel_4x5.fnt", ""]
-const LEVEL_ADVANCE: Array[int] = [4, 5, 6]   # screen pixels per character
-const LEVEL_HEIGHT: Array[int] = [5, 5, 7]    # glyph height
-const LEVEL_LINE: Array[int] = [6, 7, 9]      # line step
+## sized for that level (same order as ZOOM_LEVELS; "" = Wiretap Sans, the UI font).
+const LEVEL_FONTS: Array[String] = ["res://assets/ui/pixel_3x5.fnt", "res://assets/ui/pixel_5x7.fnt", ""]
+const LEVEL_SIZE: Array[int] = [8, 8, UiStyle.FONT_SIZE]   # font size that draws each font 1:1
+const LEVEL_ADVANCE: Array[int] = [4, 6, 6]   # typical screen pixels per character
+const LEVEL_HEIGHT: Array[int] = [5, 7, UiStyle.CAP]   # capital height
+const LEVEL_LINE: Array[int] = [6, 8, 11]     # line step
 
 var _canvas: Control
 var _cork: Texture2D
@@ -449,7 +450,7 @@ func _draw_canvas() -> void:
 func _draw_zoom_tag(view: Rect2) -> void:
 	var s := "ZOOM %d%%  Z/X/WHEEL" % zoom_level()
 	var w := UiStyle.text_width(s) + 6
-	var r := Rect2(view.end.x - w - 3, 3, w, 11)
+	var r := Rect2(view.end.x - w - 3, 3, w, UiStyle.CAP + 4)
 	_canvas.draw_rect(r, UiStyle.BG)
 	UiStyle.frame(_canvas, r, UiStyle.EDGE)
 	UiStyle.text(_canvas, r.position + Vector2(3, 2), s, UiStyle.TEXT_DIM, false)
@@ -565,19 +566,25 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 	_paper(r, paper, paper_dark)
 	var small := r.size.y < BoardChart.CARD.y
 	var size := SMALL_PHOTO if small else PHOTO
-	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 8), Vector2(size, size))
+	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 5), Vector2(size, size))
 	if KnowledgeQueries.is_identified(k, id):
 		c.draw_texture_rect_region(PortraitGenerator.texture(photo_seed(id), "suspect"), photo, SMALL_SRC if small else PHOTO_SRC)
 	else:
 		_draw_no_photo(photo, small)
 	if not small:
 		UiStyle.frame(c, photo.grow(1), paper_dark)
-		var lines := card_lines(k, id, _chars(r.size.x))
-		if _line() * lines.size() > r.end.y - photo.end.y - 2:
+		var lines := card_lines(k, id, 99)
+		if _line() * (lines.size() - 1) + LEVEL_HEIGHT[_zoom_index] / zoom() > r.end.y - photo.end.y - 1.0 / zoom():
 			lines = [lines[-1]] as Array[String]  # no room for two: the street name, or the real name
-		var y := photo.end.y + 3
+		var y := photo.end.y + (2.0 if zoom() == 1.0 else 1.0 / zoom())
+		var room := r.size.x - 2.0 / zoom()
 		for i in lines.size():
-			_text_centered(r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")))
+			var line := lines[i]
+			if line.begins_with("\""):
+				line = "\"%s\"" % _fit_w(line.trim_prefix("\"").trim_suffix("\""), room - _text_w("\"\""))
+			else:
+				line = _fit_w(line, room)
+			_text_centered(r, y, line, ink if i == 0 else GamePalette.snap(Color("6a2a2a")))
 			y += _line()
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
@@ -609,16 +616,17 @@ func _draw_item(id: String, r: Rect2) -> void:
 		"crime":
 			band = UiStyle.RED_DARK
 	_paper(r, paper, paper.darkened(0.25))
-	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 10)), band)
+	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 12)), band)
 	var ink := GamePalette.snap(Color("1a1a2a"))
 	var chars := _chars(r.size.x)
-	_text_centered(r, r.position.y + 11.5 - _half_h(), _fit(String(item.title).to_upper(), chars), UiStyle.LIGHT)
+	var room := r.size.x - 3.0 / zoom()
+	_text_centered(r, r.position.y + 13.5 - _half_h(), _fit_w(String(item.title).to_upper(), room), UiStyle.LIGHT)
 	var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
-	for y in [28, 38]:
+	for y in [30, 41]:
 		c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
 	var lines := _wrap(String(item.line).to_upper(), chars, 2)
 	for i in lines.size():
-		_text_centered(r, r.position.y + 20 + i * maxf(10.0, _line()), lines[i], ink)
+		_text_centered(r, r.position.y + 21 + i * maxf(11.0, _line()), _fit_w(lines[i], room), ink)
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
@@ -674,13 +682,24 @@ static func _fit(s: String, chars: int = 10) -> String:
 func _font() -> Font:
 	if not _fonts.has(_zoom_index):
 		var path := LEVEL_FONTS[_zoom_index]
-		_fonts[_zoom_index] = load(path) if path != "" else _canvas.get_theme_default_font()
+		_fonts[_zoom_index] = load(path) if path != "" else UiStyle.FONT
 	return _fonts[_zoom_index]
 
 
 ## Width of s in canvas pixels at the current zoom.
 func _text_w(s: String) -> float:
-	return maxi(0, s.length() * LEVEL_ADVANCE[_zoom_index] - 1) / zoom()
+	if s.is_empty():
+		return 0.0
+	return maxf(0.0, _font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_SIZE[_zoom_index]).x - 1.0) / zoom()
+
+
+## s, shortened (see _fit) until it fits a width of canvas pixels.
+func _fit_w(s: String, width: float) -> String:
+	for n in range(s.length(), 0, -1):
+		var t := _fit(s, n)
+		if _text_w(t) <= width:
+			return t
+	return ""
 
 
 ## A line step in canvas pixels.
@@ -700,7 +719,7 @@ func _chars(width: float) -> int:
 func _text(p: Vector2, s: String, col: Color) -> void:
 	var at := ((p - _pan) * zoom()).round() + Vector2(0, LEVEL_HEIGHT[_zoom_index])
 	_canvas.draw_set_transform(Vector2.ZERO)
-	_canvas.draw_string(_font(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+	_canvas.draw_string(_font(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, LEVEL_SIZE[_zoom_index], col)
 	_canvas.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
 
 
