@@ -27,7 +27,7 @@
 		"corner_crew": ["money_taker", "runner", "lookout", "lookout"]
 	},
 	"_bail_note": "How much the gang values each role. A charged member is bailed if the value is at least bail_threshold, otherwise they stay in jail. Placeholder.",
-	"rank_value": {"leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 3, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
+	"rank_value": {"leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 5, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
 	"bail_threshold": 5,
 	"starting_intel": {"gang_name": true, "lieutenants": 1, "corners_of_that_lieutenant": 1},
 	"pools": {

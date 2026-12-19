@@ -1,11 +1,30 @@
 {
 	"_note": "Chain of command (Liam, 2026-12-19): command offers the unit new officers depending on how happy it is with the unit's success. Satisfaction runs 0 to 100. Every number here is a placeholder: what pleases or angers command, and how much, is still to be designed.",
 	"starting_satisfaction": 50,
+	"_murder_note": "Only murders by the gang the unit is targeting count against it (Liam, 2026-12-19).",
+	"murders_by_target_gang_only": true,
+	"_dismiss_note": "Letting an officer go needs satisfaction of at least min_satisfaction_to_dismiss (Liam, 2026-12-19).",
+	"min_satisfaction_to_dismiss": 60,
 	"changes": {
 		"suspect_charged": 5,
-		"murder": -2
+		"murder": -1,
+		"stash_raided": 8
 	},
 	"_offer_note": "Each week command offers one officer with chance = satisfaction / 100 * max_offer_chance. Offered officers are better the happier command is.",
 	"max_offer_chance": 0.5,
+	"_budget_note": "Command's satisfaction scales the unit's weekly funds (Liam, 2026-12-19): -50% at 0, unchanged at 50, +50% at 100.",
+	"budget_at_0": 0.5,
+	"budget_at_100": 1.5,
+	"_goals_note": "Command sets one goal at a time (Liam, 2026-12-19). kinds: count_event (n of an event within the weeks), tap_ready (the unit holds a suspect's phone number and probable cause, so a tap warrant is possible). Met: reward is added to satisfaction; missed by the deadline: penalty. A new goal follows goal_gap_weeks later. Goals, text and numbers are placeholders.",
+	"goal_gap_weeks": 1,
+	"_requests_note": "Command sometimes asks for something showy that may hurt the case (Liam, 2026-12-19), such as raiding a stash house before it can be tied to the leader. A raid_stash request can come once the unit knows a stash house it hasn't raided: each week at chance, if no request is open. Done in time: reward; not done: penalty. Placeholders.",
+	"requests": [
+		{"id": "raid_stash", "chance": 0.25, "weeks": 3, "text": "Raid the stash house at {place} within 3 weeks. The deputy commissioner wants drugs on the table.", "reward": 12, "penalty": -8}
+	],
+	"goals": [
+		{"id": "charge_one", "kind": "count_event", "event": "suspect_charged", "n": 1, "weeks": 4, "text": "Charge 1 suspect within 4 weeks.", "reward": 10, "penalty": -10},
+		{"id": "tap_ready", "kind": "tap_ready", "weeks": 6, "text": "Get enough evidence for a wiretap within 6 weeks.", "reward": 10, "penalty": -10},
+		{"id": "charge_three", "kind": "count_event", "event": "suspect_charged", "n": 3, "weeks": 8, "text": "Charge 3 suspects within 8 weeks.", "reward": 15, "penalty": -10}
+	],
 	"moods": [[0, "Furious"], [20, "Unhappy"], [40, "Neutral"], [60, "Pleased"], [80, "Impressed"]]
 }

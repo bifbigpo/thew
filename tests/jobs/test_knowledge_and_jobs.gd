@@ -285,3 +285,37 @@ func test_no_buy_when_money_taker_and_runner_are_locked_up() -> void:
 	ctx.end_week()
 	check_eq(_k(ctx).places[CORNER].evidence.size(), 0, "no buy evidence")
 	_done()
+
+
+func test_follow_needs_a_photo_and_leads_somewhere() -> void:
+	var ctx := _game()
+	var d: Dictionary = JobRules._data
+	d.follow_lost_per_smarts = 0.0
+	ctx.end_week()
+	check(JobRules.check(ctx, "follow", LT).contains("photo"), "needs a photo")
+	_learn(ctx, LT, "photo", "test")
+	var stash_seen := false
+	var home_seen := false
+	for i in 8:
+		_plan(ctx, "ruiz", "follow", LT)
+		ctx.end_week()
+		var k := _k(ctx)
+		home_seen = home_seen or KnowledgeQueries.knows(k, LT, "home")
+		for p: String in k.places:
+			if k.places[p].kind == "stash_house":
+				stash_seen = true
+	check(home_seen, "never followed home in 8 weeks")
+	check(stash_seen, "a lieutenant leads to their crew's stash")
+	_done()
+
+
+func test_smart_suspects_can_lose_the_tail() -> void:
+	var ctx := _game()
+	var d: Dictionary = JobRules._data
+	d.follow_lost_per_smarts = 100.0
+	_learn(ctx, LT, "photo", "test")
+	_plan(ctx, "ruiz", "follow", LT)
+	ctx.end_week()
+	var res: Array = ctx.state.section(&"jobs").last_results.filter(func(r): return r.job == "follow")
+	check(res[0].summary.contains("lost"), res[0].summary)
+	_done()

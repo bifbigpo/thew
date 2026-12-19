@@ -45,6 +45,9 @@ static func dismiss(ctx: GameContext, officer_id: String) -> String:
 	var s := ctx.state.section(&"staff")
 	if not s.officers.has(officer_id):
 		return "No such officer."
+	var blocked := CommandQueries.dismiss_blocked(ctx)
+	if blocked != "":
+		return blocked
 	s.officers.erase(officer_id)
 	s.assignments.erase(officer_id)
 	ctx.bus.publish(&"officer_dismissed", {"officer": officer_id})

@@ -49,3 +49,16 @@ static func on_corner(city: Dictionary, place_id: String, role: String) -> Array
 			out.append(p)
 	out.sort()
 	return out
+
+
+const STYLES: Array[String] = ["dumb", "lazy", "smart"]
+
+
+## How the gang talks this week: its own style, one step more careful while
+## it is cautious after a raid.
+static func comms_style(city: Dictionary, gang_id: String, week: int) -> String:
+	var gang: Dictionary = city.gangs[gang_id]
+	var style: String = gang.comms_style
+	if week <= int(gang.get("cautious_until", 0)):
+		style = STYLES[mini(STYLES.find(style) + 1, STYLES.size() - 1)]
+	return style

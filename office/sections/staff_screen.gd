@@ -331,10 +331,17 @@ func _draw_detail(r: Rect2) -> void:
 		UiStyle.text(self, Vector2(pr.position.x, sy + 11), String(o.flaw).to_upper(), UiStyle.RED, false)
 	UiStyle.text(self, Vector2(pr.position.x, sy + 22), "EXP %d  $%d/WK" % [int(o.get("experience", 0)), int(o.get("wage", 0))], UiStyle.TEXT_DIM, false)
 	var dis := Rect2(pr.position.x, r.end.y - 18, 96, 13)
-	draw_rect(dis, UiStyle.RED_DARK if dis.has_point(_hover) or _confirm_dismiss else UiStyle.BG)
-	UiStyle.frame(self, dis, UiStyle.RED_DARK)
-	UiStyle.text_centered(self, dis, dis.position.y + 3, "SURE? CLICK AGAIN" if _confirm_dismiss else "DISMISS", UiStyle.LIGHT if _confirm_dismiss else UiStyle.RED, false)
-	_hits.append({"rect": dis, "kind": "dismiss"})
+	var blocked := CommandQueries.dismiss_blocked(Game.ctx)
+	if blocked != "":
+		UiStyle.frame(self, dis, UiStyle.EDGE)
+		UiStyle.text_centered(self, dis, dis.position.y + 3, "DISMISS", UiStyle.EDGE, false)
+		if dis.has_point(_hover):
+			_status = blocked
+	else:
+		draw_rect(dis, UiStyle.RED_DARK if dis.has_point(_hover) or _confirm_dismiss else UiStyle.BG)
+		UiStyle.frame(self, dis, UiStyle.RED_DARK)
+		UiStyle.text_centered(self, dis, dis.position.y + 3, "SURE? CLICK AGAIN" if _confirm_dismiss else "DISMISS", UiStyle.LIGHT if _confirm_dismiss else UiStyle.RED, false)
+		_hits.append({"rect": dis, "kind": "dismiss"})
 	# this week's plan
 	var px := pr.end.x + 12
 	var pw := r.end.x - px - 6

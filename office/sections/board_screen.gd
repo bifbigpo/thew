@@ -153,7 +153,10 @@ static func items(k: Dictionary) -> Array[Dictionary]:
 	place_ids.sort()
 	for place_id: String in place_ids:
 		var p: Dictionary = places[place_id]
-		out.append({"id": "place/" + place_id, "kind": "place", "title": String(p.get("kind", "place")).replace("_", " "),
+		var place_title := String(p.get("kind", "place")).replace("_", " ")
+		if p.get("abandoned", false):
+			place_title = "abandoned"
+		out.append({"id": "place/" + place_id, "kind": "place", "title": place_title,
 			"line": String(p.get("name", "")), "detail": "%s: %s" % [p.get("kind", "place"), p.get("name", "")]})
 	var things: Dictionary = k.get("items", {})
 	var thing_ids := things.keys()
