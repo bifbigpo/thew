@@ -24,11 +24,18 @@ const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE 
 ## at its natural size (one board pixel per screen pixel); the others shrink it
 ## in proportion, so 200% shows twice as much board as 400%.
 const ZOOM_LEVELS: Array[int] = [200, 300, 400]
+## Board text is never scaled: each zoom level draws it fresh, in a pixel font
+## sized for that level (same order as ZOOM_LEVELS; "" = the game font, 5x7).
+const LEVEL_FONTS: Array[String] = ["res://assets/ui/pixel_3x5.fnt", "res://assets/ui/pixel_4x5.fnt", ""]
+const LEVEL_ADVANCE: Array[int] = [4, 5, 6]   # screen pixels per character
+const LEVEL_HEIGHT: Array[int] = [5, 5, 7]    # glyph height
+const LEVEL_LINE: Array[int] = [6, 7, 9]      # line step
 
 var _canvas: Control
 var _cork: Texture2D
 var _pan := Vector2.ZERO          # top-left of the view, in canvas pixels
 var _zoom_index := ZOOM_LEVELS.size() - 1
+var _fonts: Dictionary = {}       # zoom index -> Font
 var _slots: Array[Dictionary] = []
 var _cards: Dictionary = {}       # card id -> Rect2 on the canvas, rebuilt as needed
 var _items: Dictionary = {}       # item card id -> item
@@ -472,8 +479,9 @@ func _draw_sections(c: Control) -> void:
 
 
 func _tag(c: Control, p: Vector2, s: String, bg: Color) -> void:
-	c.draw_rect(Rect2(p - Vector2(2, 1), Vector2(UiStyle.text_width(s) + 4, 9)), bg)
-	UiStyle.text(c, p, s, GamePalette.snap(Color("e8e2cc")), false)
+	var px := 1.0 / zoom()
+	c.draw_rect(Rect2(p - Vector2(2, 1) * px, Vector2(_text_w(s) + 4 * px, (LEVEL_HEIGHT[_zoom_index] + 2) * px)), bg)
+	_text(p, s, GamePalette.snap(Color("e8e2cc")))
 
 
 func _draw_chart(c: Control) -> void:
@@ -505,9 +513,9 @@ func _draw_chart(c: Control) -> void:
 				c.draw_rect(r, empty_bg)
 			_dotted_rect(c, r, UiStyle.AMBER if hot else empty_edge)
 			if BoardChart.takes_place(s):
-				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "CORNER?", empty_edge, false)
+				_text_centered(r, r.position.y + r.size.y / 2.0 - _half_h(), "CORNER?", empty_edge)
 			elif not s.small:
-				UiStyle.text_centered(c, r, r.position.y + r.size.y / 2.0 - 4, "?", empty_edge, false)
+				_text_centered(r, r.position.y + r.size.y / 2.0 - _half_h(), "?", empty_edge)
 
 
 func _dotted(c: Control, pts: PackedVector2Array, col: Color) -> void:
@@ -564,11 +572,13 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 		_draw_no_photo(photo, small)
 	if not small:
 		UiStyle.frame(c, photo.grow(1), paper_dark)
-		var lines := card_lines(k, id)
+		var lines := card_lines(k, id, _chars(r.size.x))
+		if _line() * lines.size() > r.end.y - photo.end.y - 2:
+			lines = [lines[-1]] as Array[String]  # no room for two: the street name, or the real name
 		var y := photo.end.y + 3
 		for i in lines.size():
-			UiStyle.text_centered(c, r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")), false)
-			y += 9
+			_text_centered(r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")))
+			y += _line()
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
@@ -583,8 +593,8 @@ func _draw_no_photo(r: Rect2, small: bool) -> void:
 	c.draw_circle(top + Vector2(0, 19) * s, 8 * s, fg)
 	c.draw_circle(top + Vector2(0, 36) * s, 13 * s, fg)
 	c.draw_rect(Rect2(top + Vector2(-13, 36) * s, Vector2(26, 12) * s), fg)
-	if not small:
-		UiStyle.text_centered(c, r, r.position.y + 2, "NO PHOTO", UiStyle.TEXT_DIM, false)
+	if not small and _text_w("NO PHOTO") <= r.size.x:
+		_text_centered(r, r.position.y + 2, "NO PHOTO", UiStyle.TEXT_DIM)
 
 
 func _draw_item(id: String, r: Rect2) -> void:
@@ -601,13 +611,14 @@ func _draw_item(id: String, r: Rect2) -> void:
 	_paper(r, paper, paper.darkened(0.25))
 	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 10)), band)
 	var ink := GamePalette.snap(Color("1a1a2a"))
-	UiStyle.text_centered(c, r, r.position.y + 8, _fit(String(item.title).to_upper(), 11), UiStyle.LIGHT, false)
+	var chars := _chars(r.size.x)
+	_text_centered(r, r.position.y + 11.5 - _half_h(), _fit(String(item.title).to_upper(), chars), UiStyle.LIGHT)
 	var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
 	for y in [28, 38]:
 		c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
-	var lines := _wrap(String(item.line).to_upper(), 11, 2)
+	var lines := _wrap(String(item.line).to_upper(), chars, 2)
 	for i in lines.size():
-		UiStyle.text_centered(c, r, r.position.y + 20 + i * 10, lines[i], ink, false)
+		_text_centered(r, r.position.y + 20 + i * maxf(10.0, _line()), lines[i], ink)
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
@@ -634,13 +645,14 @@ static func photo_seed(person_id: String) -> int:
 
 
 ## The two lines under the photo: real name (or UNKNOWN), then street name.
-static func card_lines(k: Dictionary, person_id: String) -> Array[String]:
+## `chars` is how many characters fit across the card.
+static func card_lines(k: Dictionary, person_id: String, chars := 10) -> Array[String]:
 	var name := KnowledgeQueries.fact(k, person_id, "name").to_upper()
 	var alias := KnowledgeQueries.fact(k, person_id, "street_name").to_upper()
 	var out: Array[String] = []
-	out.append(_fit(name, 10) if name != "" else "UNKNOWN")
+	out.append(_fit(name, chars) if name != "" else _fit("UNKNOWN", chars))
 	if alias != "":
-		out.append("\"%s\"" % _fit(alias, 8))
+		out.append("\"%s\"" % _fit(alias, chars - 2))
 	return out
 
 
@@ -653,6 +665,47 @@ static func _fit(s: String, chars: int = 10) -> String:
 		if s.length() <= chars:
 			return s
 	return s.left(chars - 1) + "."
+
+
+# ---------------------------------------------------------------- board text
+# Positions are in canvas pixels; the text itself is drawn unscaled, at the
+# nearest screen pixel, in the font for the current zoom level.
+
+func _font() -> Font:
+	if not _fonts.has(_zoom_index):
+		var path := LEVEL_FONTS[_zoom_index]
+		_fonts[_zoom_index] = load(path) if path != "" else _canvas.get_theme_default_font()
+	return _fonts[_zoom_index]
+
+
+## Width of s in canvas pixels at the current zoom.
+func _text_w(s: String) -> float:
+	return maxi(0, s.length() * LEVEL_ADVANCE[_zoom_index] - 1) / zoom()
+
+
+## A line step in canvas pixels.
+func _line() -> float:
+	return LEVEL_LINE[_zoom_index] / zoom()
+
+
+func _half_h() -> float:
+	return LEVEL_HEIGHT[_zoom_index] / 2.0 / zoom()
+
+
+## How many characters fit across a width of canvas pixels.
+func _chars(width: float) -> int:
+	return int((width * zoom() + 1) / LEVEL_ADVANCE[_zoom_index])
+
+
+func _text(p: Vector2, s: String, col: Color) -> void:
+	var at := ((p - _pan) * zoom()).round() + Vector2(0, LEVEL_HEIGHT[_zoom_index])
+	_canvas.draw_set_transform(Vector2.ZERO)
+	_canvas.draw_string(_font(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+	_canvas.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
+
+
+func _text_centered(r: Rect2, y: float, s: String, col: Color) -> void:
+	_text(Vector2(r.position.x + (r.size.x - _text_w(s)) / 2.0, y), s, col)
 
 
 func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
