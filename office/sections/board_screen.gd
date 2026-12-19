@@ -505,13 +505,13 @@ func _draw_chart(c: Control) -> void:
 		else:
 			_dotted(c, pts, chalk)
 	var empty_bg := GamePalette.snap(Color("5a3418"))
+	var empty_fill := GamePalette.snap(Color("6e4424"))   # a darker patch of cork
 	var empty_edge := GamePalette.snap(Color("e0c070"))
 	for s in _slots:
 		var r: Rect2 = s.rect
 		var hot: bool = s.id == _hover_slot
 		if BoardCommands.in_slot(Game.ctx, s.id) == "" or hot:
-			if hot:
-				c.draw_rect(r, empty_bg)
+			c.draw_rect(r, empty_bg if hot else empty_fill)
 			_dotted_rect(c, r, UiStyle.AMBER if hot else empty_edge)
 			if BoardChart.takes_place(s):
 				_text_centered(r, r.position.y + r.size.y / 2.0 - _half_h(), "CORNER?", empty_edge)
@@ -519,18 +519,34 @@ func _draw_chart(c: Control) -> void:
 				_text_centered(r, r.position.y + r.size.y / 2.0 - _half_h(), "?", empty_edge)
 
 
+## A dashed line through pts (canvas pixels), drawn in screen pixels so it
+## stays crisp at every zoom: 2 on, 1 off, with a dark shadow under it.
 func _dotted(c: Control, pts: PackedVector2Array, col: Color) -> void:
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var n := int(a.distance_to(b))
-		for t in range(0, n + 1, 3):
-			c.draw_rect(Rect2(a.lerp(b, float(t) / maxf(1, n)).round(), Vector2.ONE), col)
+	var shadow := GamePalette.snap(Color("2a1608"))
+	c.draw_set_transform(Vector2.ZERO)
+	for pass_i in 2:
+		var off := Vector2.ONE if pass_i == 0 else Vector2.ZERO
+		var ink := shadow if pass_i == 0 else col
+		for i in pts.size() - 1:
+			var a := _screen(pts[i])
+			var b := _screen(pts[i + 1])
+			var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y)))
+			for t in n + 1:
+				if t % 3 != 2:
+					c.draw_rect(Rect2(a.lerp(b, float(t) / maxf(1, n)).round() + off, Vector2.ONE), ink)
+	c.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
+
+
+## A canvas point in view (screen) pixels.
+func _screen(p: Vector2) -> Vector2:
+	return ((p - _pan) * zoom()).round()
 
 
 func _dotted_rect(c: Control, r: Rect2, col: Color) -> void:
-	_dotted(c, PackedVector2Array([r.position, Vector2(r.end.x - 1, r.position.y), r.end - Vector2.ONE,
-		Vector2(r.position.x, r.end.y - 1), r.position]), col)
+	var px := 1.0 / zoom()
+	var e := r.end - Vector2(px, px)
+	_dotted(c, PackedVector2Array([r.position, Vector2(e.x, r.position.y), e,
+		Vector2(r.position.x, e.y), r.position]), col)
 
 
 func _draw_string(a: Vector2, b: Vector2, lit: bool) -> void:
