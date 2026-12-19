@@ -50,6 +50,9 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 				return "An arrest needs probable cause: %d of %d points." % [KnowledgeQueries.probable_cause(knowledge, target), int(KnowledgeQueries.pc_rules().threshold)]
 			if ctx.state.section(&"jobs").custody.has(target):
 				return "Already in custody."
+		"follow":
+			if not KnowledgeQueries.is_identified(knowledge, target):
+				return "Following someone needs a photo of them."
 		"pull_records":
 			if not KnowledgeQueries.knows(knowledge, target, "name"):
 				return "Records need a legal name."
