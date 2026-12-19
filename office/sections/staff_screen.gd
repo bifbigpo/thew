@@ -1,18 +1,32 @@
 class_name StaffScreen
 extends CloseupScreen
-## The squad close-up: a portrait card per officer with skills and traits.
+## The squad close-up, where the week is planned. The roster on the left
+## lists each officer with the action points they have left. Pick one to see
+## their skills and traits, and this week's actions on the right. ADD ACTION
+## opens the jobs they can do (AP cost and odds for them), then the targets
+## for that job; each action can be taken off again. Plans go through
+## JobCommands.plan, which checks the job, the target, the AP and the money.
 ## Portrait looks come from content/portraits/officers.json; mood and flaws
 ## follow the officer's personality and flaw.
 
 const LOOKS_PATH := "res://content/portraits/officers.json"
-const CARD_W := 196
+const ROSTER_W := 150
+const ROSTER_ROW := 58
+const FACE_SRC := Rect2(24, 16, 48, 48)
+const ROW_H := 12
 
 var _looks: Dictionary = {}
+var _selected := ""
+var _hits: Array[Dictionary] = []
+var _popup: Dictionary = {}       # {rect, title, options [{label, enabled, reason}], pick Callable}
+var _hover := Vector2(-1, -1)
+var _status := ""                 # last message, e.g. why a plan was refused
 
 
 func _ready() -> void:
 	super()
 	title = "THE SQUAD"
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	_looks = Content.load_json(LOOKS_PATH)
 	refresh()
 
@@ -22,7 +36,20 @@ func refresh() -> void:
 	placeholder = ""
 	if not Game.ctx.has_module(&"staff"):
 		placeholder = "Staff module is switched off."
+	else:
+		var ids := _officer_ids()
+		if not ids.has(_selected):
+			_selected = ids[0] if not ids.is_empty() else ""
+		subtitle = "WEEK %d PLAN" % Game.ctx.state.week
 	queue_redraw()
+
+
+func _staff() -> Dictionary:
+	return Game.ctx.state.section(&"staff")
+
+
+func _officer_ids() -> Array:
+	return _staff().get("officers", {}).keys()
 
 
 static func portrait_traits(officer_id: String, officer: Dictionary, looks: Dictionary) -> Dictionary:
@@ -37,46 +64,311 @@ static func portrait_traits(officer_id: String, officer: Dictionary, looks: Dict
 	return traits
 
 
-func _draw() -> void:
-	super()
+func _portrait(id: String) -> Texture2D:
+	var o: Dictionary = _staff().officers[id]
+	var entry: Dictionary = _looks.get("officers", {}).get(id, {})
+	return PortraitGenerator.texture(int(entry.get("seed", hash(id))), "staff", portrait_traits(id, o, _looks))
+
+
+# ---------------------------------------------------------------- choices
+
+## Jobs this officer could be given, with why not where they can't.
+## Each: {id, label, enabled, reason}
+static func job_choices(ctx: GameContext, officer_id: String) -> Array:
+	var officer: Dictionary = ctx.state.section(&"staff").officers[officer_id]
+	var left := JobRules.ap_left(ctx, officer_id)
+	var jobs: Array = JobRules.data().jobs.duplicate()
+	jobs.sort_custom(func(a, b): return int(a.get("order", 0)) < int(b.get("order", 0)))
+	var out: Array = []
+	for j: Dictionary in jobs:
+		if j.has("module") and not ctx.has_module(StringName(j.module)):
+			continue
+		var c := JobRules.cost(officer, j)
+		var reason := ""
+		if not StaffRules.can_take(officer, j.id):
+			reason = "won't take this job"
+		elif c > left:
+			reason = "needs %d AP, has %d" % [c, left]
+		else:
+			var ts := targets(ctx, j.id)
+			if ts.is_empty():
+				reason = "no known targets"
+			elif ts.filter(func(t): return t.enabled).is_empty():
+				reason = String(ts[0].reason)
+		var odds := "" if j.has("chance") else " %d%%" % roundi(JobRules.chance(officer, j) * 100)
+		out.append({"id": j.id, "label": "%s  %dAP%s" % [j.name, c, odds], "enabled": reason == "", "reason": reason})
+	return out
+
+
+## Targets the unit knows for a job. Each: {id, label, enabled, reason}
+static func targets(ctx: GameContext, job_id: String) -> Array:
+	var j := JobRules.job(job_id)
+	var k: Dictionary = ctx.state.section(&"knowledge")
+	var raw: Array = []  # [id, label]
+	match String(j.get("target", "none")):
+		"none":
+			raw.append(["", "no target"])
+		"place":
+			for id: String in k.get("places", {}):
+				if k.places[id].kind in j.get("place_kinds", []):
+					raw.append([id, "%s (%s)" % [k.places[id].name, String(k.places[id].kind).replace("_", " ")]])
+		"person":
+			for id: String in k.get("people", {}):
+				raw.append([id, KnowledgeQueries.display_name(k, id)])
+		"incident":
+			for i: Dictionary in k.get("incidents", []):
+				raw.append([String(i.get("id", "")), "%s, %s, week %d" % [i.get("kind", "crime"), i.get("place_name", ""), int(i.get("week", 0))]])
+		"item":
+			for id: String in k.get("items", {}):
+				raw.append([id, "%s (%s)" % [k.items[id].get("label", id), k.items[id].get("where", "")]])
+	raw.sort_custom(func(a, b): return String(a[1]) < String(b[1]))
+	var out: Array = []
+	for r in raw:
+		var why := JobRules.check(ctx, job_id, r[0])
+		out.append({"id": r[0], "label": r[1], "enabled": why == "", "reason": why})
+	return out
+
+
+## How an action reads in the plan list.
+static func action_label(ctx: GameContext, action: Dictionary) -> String:
+	var j := JobRules.job(action.job)
+	var name := String(j.get("name", action.job))
+	if String(action.get("target", "")) == "":
+		return name
+	for t in targets(ctx, action.job):
+		if t.id == action.target:
+			return "%s: %s" % [name, t.label]
+	return "%s: ?" % name
+
+
+# ---------------------------------------------------------------- input
+
+func _gui_input(event: InputEvent) -> void:
 	if not Game.ctx.has_module(&"staff"):
 		return
-	var officers: Dictionary = Game.ctx.state.section(&"staff").get("officers", {})
-	var ids := officers.keys()
+	if event is InputEventMouseMotion:
+		_hover = event.position
+		queue_redraw()
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_click(event.position)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_popup = {}
+		queue_redraw()
+
+
+func _click(p: Vector2) -> void:
+	if not _popup.is_empty():
+		var r: Rect2 = _popup.rect
+		if r.has_point(p):
+			var i := int((p.y - r.position.y - 12) / 10)
+			if i >= 0 and i < _popup.options.size():
+				var o: Dictionary = _popup.options[i]
+				if o.enabled:
+					var pick: Callable = _popup.pick
+					_popup = {}
+					pick.call(o)
+					return
+				_status = String(o.reason)
+				return
+		_popup = {}
+		return
+	for h in _hits:
+		if (h.rect as Rect2).has_point(p):
+			_act(h)
+			return
+
+
+func _act(h: Dictionary) -> void:
+	var ctx := Game.ctx
+	match h.kind:
+		"officer":
+			_selected = h.id
+			_status = ""
+		"remove":
+			StaffCommands.remove_action(ctx, _selected, int(h.index))
+			_status = ""
+		"add":
+			var officer_id := _selected
+			_open_popup(h.rect, "PICK A JOB", job_choices(ctx, officer_id), func(job: Dictionary):
+				var ts := targets(ctx, job.id)
+				if ts.size() == 1 and ts[0].id == "":
+					_plan(officer_id, job.id, "")
+				else:
+					_open_popup(h.rect, "WHERE OR WHO?", ts, func(t: Dictionary): _plan(officer_id, job.id, t.id)))
+		"hire":
+			_status = "Hiring isn't in the game yet."
+
+
+func _plan(officer_id: String, job_id: String, target: String) -> void:
+	var why := JobCommands.plan(Game.ctx, officer_id, job_id, target)
+	_status = why
+	queue_redraw()
+
+
+func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable) -> void:
+	var w := UiStyle.text_width(heading) + 12
+	for o in options:
+		w = maxi(w, UiStyle.text_width(String(o.label).to_upper()) + 16)
 	var r := content_rect()
-	var gap := floorf((r.size.x - ids.size() * CARD_W) / maxf(1, ids.size() + 1))
-	for n in ids.size():
-		var id: String = ids[n]
-		var o: Dictionary = officers[id]
-		var card := Rect2(r.position.x + gap + n * (CARD_W + gap), r.position.y, CARD_W, r.size.y)
-		draw_rect(card, UiStyle.BG)
-		UiStyle.frame(self, card, UiStyle.EDGE)
-		var entry: Dictionary = _looks.get("officers", {}).get(id, {})
-		var tex := PortraitGenerator.texture(int(entry.get("seed", hash(id))), "staff", portrait_traits(id, o, _looks))
-		var pr := Rect2(card.position + Vector2(6, 6), Vector2(96, 96))
-		draw_texture(tex, pr.position)
-		UiStyle.frame(self, pr.grow(1), UiStyle.EDGE_HI)
-		var tx := pr.end.x + 8
-		var ty := pr.position.y + 2
-		for part in String(o.get("name", id)).to_upper().split(" "):
-			UiStyle.text(self, Vector2(tx, ty), part, UiStyle.TEXT)
-			ty += 11
-		ty += 4
-		UiStyle.text(self, Vector2(tx, ty), "AP %d" % StaffRules.action_points(o), UiStyle.ACCENT)
-		ty += 11
-		UiStyle.text(self, Vector2(tx, ty), "EXP %d" % int(o.get("experience", 0)), UiStyle.TEXT_DIM)
-		var sy := pr.end.y + 10
-		var skills: Dictionary = o.get("skills", {})
-		for skill in ["focus", "investigation", "street"]:
-			var v := int(skills.get(skill, 0))
-			UiStyle.text(self, Vector2(card.position.x + 8, sy), skill.to_upper(), UiStyle.TEXT_DIM)
-			for k in 5:
-				var pip := Rect2(card.position.x + 104 + k * 9, sy, 7, 7)
-				draw_rect(pip, UiStyle.GREEN if k < v else UiStyle.PANEL_HI)
-			sy += 12
-		sy += 4
-		var personality := String(o.get("personality", ""))
-		var flaw := String(o.get("flaw", ""))
-		UiStyle.text(self, Vector2(card.position.x + 8, sy), personality.to_upper(), UiStyle.TEXT)
-		if flaw != "":
-			UiStyle.text(self, Vector2(card.position.x + 8, sy + 12), flaw.to_upper(), UiStyle.RED)
+	w = mini(w, int(r.size.x))
+	var h := 16 + options.size() * 10
+	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
+	pos.x = clampf(pos.x, r.position.x, r.end.x - w)
+	if pos.y + h > r.end.y:
+		pos.y = maxf(r.position.y, anchor.position.y - h - 2)
+	_popup = {"rect": Rect2(pos.round(), Vector2(w, h)), "title": heading, "options": options, "pick": pick}
+
+
+# ---------------------------------------------------------------- drawing
+
+func _draw() -> void:
+	super()
+	_hits.clear()
+	if not Game.ctx.has_module(&"staff") or _selected == "":
+		return
+	var r := content_rect()
+	_draw_roster(Rect2(r.position, Vector2(ROSTER_W, r.size.y - 14)))
+	_draw_detail(Rect2(r.position + Vector2(ROSTER_W + 6, 0), Vector2(r.size.x - ROSTER_W - 6, r.size.y - 14)))
+	_draw_status(Rect2(r.position.x, r.end.y - 11, r.size.x, 11))
+	if not _popup.is_empty():
+		_draw_popup()
+
+
+func _draw_roster(r: Rect2) -> void:
+	draw_rect(r, UiStyle.BG)
+	UiStyle.frame(self, r, UiStyle.EDGE)
+	var y := r.position.y + 3
+	for id: String in _officer_ids():
+		var o: Dictionary = _staff().officers[id]
+		var row := Rect2(r.position.x + 3, y, r.size.x - 6, ROSTER_ROW - 4)
+		var sel := id == _selected
+		draw_rect(row, UiStyle.PANEL_HI if sel else (UiStyle.PANEL if row.has_point(_hover) else UiStyle.BG))
+		if sel:
+			UiStyle.frame(self, row, UiStyle.ACCENT)
+		var face := Rect2(row.position + Vector2(3, 3), Vector2(48, 48))
+		draw_texture_rect_region(_portrait(id), face, FACE_SRC)
+		UiStyle.frame(self, face.grow(1), UiStyle.EDGE_HI if sel else UiStyle.EDGE)
+		var parts := String(o.get("name", id)).to_upper().split(" ")
+		var name_line := " ".join(parts.slice(1)) if parts.size() > 1 else parts[0]
+		UiStyle.text(self, Vector2(face.end.x + 6, row.position.y + 4), _fit(name_line, 14), UiStyle.TEXT, false)
+		var left := JobRules.ap_left(Game.ctx, id)
+		var total := StaffRules.action_points(o)
+		UiStyle.text(self, Vector2(face.end.x + 6, row.position.y + 16), "AP %d/%d" % [left, total], UiStyle.ACCENT if left > 0 else UiStyle.TEXT_DIM, false)
+		_ap_pips(Vector2(face.end.x + 6, row.position.y + 28), left, total, 6)
+		var n := (_staff().assignments.get(id, []) as Array).size()
+		UiStyle.text(self, Vector2(face.end.x + 6, row.position.y + 38), "%d ACTION%s" % [n, "" if n == 1 else "S"], UiStyle.TEXT_DIM, false)
+		_hits.append({"rect": row, "kind": "officer", "id": id})
+		y += ROSTER_ROW
+	var hire := Rect2(r.position.x + 3, r.end.y - 17, r.size.x - 6, 14)
+	draw_rect(hire, UiStyle.PANEL if hire.has_point(_hover) else UiStyle.BG)
+	UiStyle.frame(self, hire, UiStyle.EDGE)
+	UiStyle.text_centered(self, hire, hire.position.y + 3, "+ HIRE (SOON)", UiStyle.TEXT_DIM, false)
+	_hits.append({"rect": hire, "kind": "hire"})
+
+
+func _ap_pips(p: Vector2, left: int, total: int, w: int) -> void:
+	for i in total:
+		var pip := Rect2(p + Vector2(i * (w + 2), 0), Vector2(w, 5))
+		draw_rect(pip, UiStyle.ACCENT if i < left else UiStyle.PANEL_HI)
+
+
+func _draw_detail(r: Rect2) -> void:
+	draw_rect(r, UiStyle.BG)
+	UiStyle.frame(self, r, UiStyle.EDGE)
+	var id := _selected
+	var o: Dictionary = _staff().officers[id]
+	var pr := Rect2(r.position + Vector2(6, 6), Vector2(96, 96))
+	draw_texture(_portrait(id), pr.position)
+	UiStyle.frame(self, pr.grow(1), UiStyle.EDGE_HI)
+	# skills and traits under the portrait
+	var sy := pr.end.y + 7
+	var skills: Dictionary = o.get("skills", {})
+	var short := {"focus": "FOCUS", "investigation": "INVEST", "street": "STREET"}
+	for skill in ["focus", "investigation", "street"]:
+		var v := int(skills.get(skill, 0))
+		UiStyle.text(self, Vector2(pr.position.x, sy), short[skill], UiStyle.TEXT_DIM, false)
+		for k in 5:
+			draw_rect(Rect2(pr.position.x + 44 + k * 10, sy + 1, 8, 6), UiStyle.GREEN if k < v else UiStyle.PANEL_HI)
+		sy += 11
+	sy += 3
+	UiStyle.text(self, Vector2(pr.position.x, sy), String(o.get("personality", "")).to_upper(), UiStyle.TEXT, false)
+	if String(o.get("flaw", "")) != "":
+		UiStyle.text(self, Vector2(pr.position.x, sy + 11), String(o.flaw).to_upper(), UiStyle.RED, false)
+	UiStyle.text(self, Vector2(pr.position.x, sy + 22), "EXP %d" % int(o.get("experience", 0)), UiStyle.TEXT_DIM, false)
+	# this week's plan
+	var px := pr.end.x + 12
+	var pw := r.end.x - px - 6
+	var py := r.position.y + 6
+	UiStyle.text(self, Vector2(px, py), String(o.get("name", id)).to_upper(), UiStyle.TEXT, false)
+	var left := JobRules.ap_left(Game.ctx, id)
+	var total := StaffRules.action_points(o)
+	var ap := "AP LEFT %d OF %d" % [left, total]
+	UiStyle.text(self, Vector2(r.end.x - 6 - UiStyle.text_width(ap), py), ap, UiStyle.ACCENT, false)
+	py += 12
+	_ap_pips(Vector2(px, py), left, total, 14)
+	py += 10
+	draw_rect(Rect2(px, py, pw, 1), UiStyle.EDGE)
+	py += 4
+	UiStyle.text(self, Vector2(px, py), "THIS WEEK", UiStyle.TEXT_DIM, false)
+	py += 12
+	var actions: Array = _staff().assignments.get(id, [])
+	if actions.is_empty():
+		UiStyle.text(self, Vector2(px + 4, py), "NOTHING PLANNED", UiStyle.TEXT_DIM, false)
+		py += ROW_H
+	for i in actions.size():
+		var a: Dictionary = actions[i]
+		var row := Rect2(px, py - 1, pw, ROW_H)
+		if row.has_point(_hover):
+			draw_rect(row, UiStyle.PANEL)
+		var j := JobRules.job(a.job)
+		var cost := "%dAP" % JobRules.cost(o, j)
+		UiStyle.text(self, Vector2(px + 4, py + 1), _fit(action_label(Game.ctx, a).to_upper(), int((pw - 60) / 6)), UiStyle.TEXT, false)
+		UiStyle.text(self, Vector2(row.end.x - 30 - UiStyle.text_width(cost), py + 1), cost, UiStyle.ACCENT, false)
+		var x := Rect2(row.end.x - 14, py, 11, 10)
+		draw_rect(x, UiStyle.RED_DARK if x.has_point(_hover) else UiStyle.PANEL_HI)
+		UiStyle.text(self, x.position + Vector2(3, 1), "X", UiStyle.LIGHT, false)
+		_hits.append({"rect": x, "kind": "remove", "index": i})
+		py += ROW_H
+	py += 4
+	var add := Rect2(px, py, 96, 14)
+	var can_add := left > 0
+	draw_rect(add, (UiStyle.PANEL_HI if add.has_point(_hover) else UiStyle.PANEL) if can_add else UiStyle.BG)
+	UiStyle.frame(self, add, UiStyle.ACCENT if can_add else UiStyle.EDGE)
+	UiStyle.text_centered(self, add, add.position.y + 3, "+ ADD ACTION", UiStyle.TEXT if can_add else UiStyle.TEXT_DIM, false)
+	if can_add:
+		_hits.append({"rect": add, "kind": "add"})
+
+
+func _draw_status(r: Rect2) -> void:
+	var msg := _status.to_upper()
+	if msg == "":
+		var free := JobRules.money_free(Game.ctx)
+		msg = "PICK AN OFFICER, THEN ADD ACTIONS UNTIL THEIR AP RUNS OUT."
+		if free >= 0:
+			msg += "  MONEY PLANNED $%d, FREE $%d" % [JobRules.money_planned(Game.ctx), free]
+	UiStyle.text(self, r.position + Vector2(2, 2), msg.left(int(r.size.x / 6)), UiStyle.AMBER if _status != "" else UiStyle.TEXT_DIM, false)
+
+
+func _draw_popup() -> void:
+	var r: Rect2 = _popup.rect
+	draw_rect(Rect2(r.position + Vector2(2, 2), r.size), UiStyle.SHADOW)
+	draw_rect(r, UiStyle.PANEL)
+	UiStyle.frame(self, r, UiStyle.ACCENT)
+	UiStyle.text(self, r.position + Vector2(5, 3), _popup.title, UiStyle.ACCENT, false)
+	var hint := ""
+	for i in _popup.options.size():
+		var o: Dictionary = _popup.options[i]
+		var row := Rect2(r.position.x + 1, r.position.y + 12 + i * 10, r.size.x - 2, 10)
+		if row.has_point(_hover):
+			draw_rect(row, UiStyle.PANEL_HI if o.enabled else UiStyle.BG)
+			if not o.enabled:
+				hint = String(o.reason)
+		var chars := int((r.size.x - 10) / 6)
+		UiStyle.text(self, row.position + Vector2(7, 1), _fit(String(o.label).to_upper(), chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
+	if hint != "":
+		_status = hint
+
+
+static func _fit(s: String, chars: int) -> String:
+	return s if s.length() <= chars else s.left(maxi(chars - 1, 1)) + "."

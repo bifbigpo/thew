@@ -115,6 +115,10 @@ right-click a string to cut it. Drag empty cork or use the wheel to look
 around. The `board` module keeps slots, card positions and strings
 (`BoardCommands`); placements are the player's guess and never checked.
 
+The squad screen (`office/sections/staff_screen.gd`) plans the week: pick an
+officer, ADD ACTION to choose a job (AP cost and odds shown, greyed with the
+reason when it can't be done) and then its target; X takes an action off.
+
 The wire room (`office/sections/wire_screen.gd`) is a computer screen:
 intercepted calls on the left, the chosen transcript on the right. Click a
 highlighted coded word to pick its meaning (shown as a note over the word),

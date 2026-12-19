@@ -16,7 +16,23 @@ func _process(_d: float) -> bool:
 			office.show_section(steps[f][0])
 		if frames == f + 4:
 			root.get_texture().get_image().save_png("/tmp/shot_%s.png" % steps[f][1])
+	if frames == 12:
+		_demo_staff()
 	if frames == 20:
+		var staff: Control = office._sections[&"staff"]
+		for h: Dictionary in staff._hits:
+			if h.kind == "add":
+				staff._act(h)
+				staff._hover = (staff._popup.rect as Rect2).position + Vector2(20, 16 + 2 * 10)
+				staff.queue_redraw()
+	if frames == 22:
+		root.get_texture().get_image().save_png("/tmp/shot_staff_jobs.png")
+	if frames == 23:
+		var staff: Control = office._sections[&"staff"]
+		staff._popup = {}
+		staff._status = ""
+		staff.queue_redraw()
+	if frames == 24:
 		_demo_wire()
 	if frames == 31:
 		# open the decode list on the first coded word, and save that too
@@ -132,6 +148,19 @@ func _demo_wire() -> void:
 			screen._selected = c.id
 			WiretapCommands.mark_read(ctx, c.id)
 			break
+
+
+## Plans a few actions and opens the job list for the staff shots.
+func _demo_staff() -> void:
+	var ctx: GameContext = root.get_node("Game").ctx
+	var k: Dictionary = ctx.state.section(&"knowledge")
+	var staff: Control = office._sections[&"staff"]
+	var place: String = k.places.keys()[0] if not k.places.is_empty() else ""
+	JobCommands.plan(ctx, "ruiz", "hand_to_hand", place)
+	JobCommands.plan(ctx, "ruiz", "stop_and_id", place)
+	JobCommands.plan(ctx, "doherty", "ask_narcotics", "")
+	staff._selected = "ruiz"
+	staff.queue_redraw()
 
 
 func _mouse(target: Control, pos: Vector2, button: bool, pressed: bool) -> void:
