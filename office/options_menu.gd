@@ -19,6 +19,8 @@ var in_game := true
 var page := &"root"
 var message := ""         # a line under the rows, e.g. "SAVED TO SLOT 1"
 var _confirm := &""       # what the confirm page will do on YES
+## Set before the scene reloads (palette change): the next menu opens on this page.
+static var reopen_page := &""
 var _hover := -1
 var _rows: Array[Dictionary] = []   # rows of the current page, rebuilt after any change
 
@@ -26,6 +28,14 @@ var _rows: Array[Dictionary] = []   # rows of the current page, rebuilt after an
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+
+
+func _ready() -> void:
+	if reopen_page != &"":
+		var p := reopen_page
+		reopen_page = &""
+		open()
+		_go(p)
 
 
 func open() -> void:
@@ -74,6 +84,7 @@ func _build_rows() -> Array[Dictionary]:
 						[&"sound", "SOUND"], [&"exit_windows", "EXIT TO WINDOWS"]]:
 					out.append(_row(r[0], r[1]))
 		&"options":
+			out.append(_row(&"palette", "PALETTE", "< %s >" % GamePalette.VARIANTS.get(GamePalette.variant, "STANDARD")))
 			out.append(_row(&"back", "BACK"))
 		&"graphics":
 			out.append(_row(&"fullscreen", "DISPLAY", "FULLSCREEN" if Settings.fullscreen() else "WINDOWED"))
@@ -101,8 +112,6 @@ func _row(id: StringName, label: String, value := "", enabled := true) -> Dictio
 ## A line of text shown above the rows, if the page has one.
 func note() -> String:
 	match page:
-		&"options":
-			return "NOTHING HERE YET"
 		&"confirm":
 			return "UNSAVED PROGRESS WILL BE LOST"
 	return ""
@@ -155,6 +164,16 @@ func choose(id: StringName, right_half := true) -> void:
 			var i := sizes.find(Settings.window_size())
 			Settings.set_value("display", "window_size", sizes[(i + 1) % sizes.size()])
 			Settings.apply()
+		&"palette":
+			var ids: Array = GamePalette.VARIANTS.keys()
+			var next: String = ids[posmod(ids.find(GamePalette.variant) + (1 if right_half else -1), ids.size())]
+			Settings.set_value("graphics", "palette", next)
+			GamePalette.set_variant(next)
+			# Everything on screen was drawn in the old palette: rebuild the scene,
+			# then come back to this page (the game itself is untouched).
+			reopen_page = &"options"
+			if is_inside_tree():
+				get_tree().reload_current_scene()
 		&"volume":
 			var v := clampi(Settings.volume() + (Settings.VOLUME_STEP if right_half else -Settings.VOLUME_STEP), 0, 100)
 			Settings.set_value("sound", "master", v)

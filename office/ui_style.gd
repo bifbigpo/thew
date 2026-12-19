@@ -21,6 +21,25 @@ static var RED_DARK := GamePalette.snap(Color("9e1430"))
 static var LIGHT := GamePalette.snap(Color("f4f8ff"))
 
 
+## Re-snaps the colours after the palette variant changes.
+static func refresh() -> void:
+	BG = GamePalette.snap(Color("07091c"))
+	PANEL = GamePalette.snap(Color("10163a"))
+	PANEL_HI = GamePalette.snap(Color("1c2860"))
+	EDGE = GamePalette.snap(Color("2e3f8a"))
+	EDGE_HI = GamePalette.snap(Color("9ec2ff"))
+	ACCENT = GamePalette.snap(Color("3ff0ff"))
+	TEXT = GamePalette.snap(Color("e0ecff"))
+	TEXT_DIM = GamePalette.snap(Color("a6b8e8"))
+	TEXT_FAINT = GamePalette.snap(Color("2e3f8a"))
+	SHADOW = GamePalette.snap(Color("04040c"))
+	GREEN = GamePalette.snap(Color("3fe07a"))
+	AMBER = GamePalette.snap(Color("ffb03a"))
+	RED = GamePalette.snap(Color("ff3b4e"))
+	RED_DARK = GamePalette.snap(Color("9e1430"))
+	LIGHT = GamePalette.snap(Color("f4f8ff"))
+
+
 ## A 1px rectangle outline, pixel exact.
 static func frame(ci: CanvasItem, r: Rect2, c: Color) -> void:
 	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), c)

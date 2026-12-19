@@ -8,13 +8,14 @@ var _bg: Texture2D
 
 
 func _ready() -> void:
-	_bg = load("res://assets/office/office_bg.png")
+	_bg = GamePalette.texture("res://assets/office/office_bg.png")
 	_menu = OptionsMenu.new()
 	_menu.in_game = false
 	_menu.position = Vector2(0, 40)
 	_menu.size = Vector2(640, 320)
 	add_child(_menu)
-	_menu.open()
+	if not _menu.visible:
+		_menu.open()
 
 
 func _draw() -> void:

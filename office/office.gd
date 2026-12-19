@@ -11,6 +11,9 @@ var _options: OptionsMenu
 var _view: Control
 var _sections := {}
 var _current: StringName = &""
+## The section showing when the scene was last left, so a palette change
+## (which rebuilds the scene) comes back to it.
+static var _last_section: StringName = &"office"
 
 
 func _ready() -> void:
@@ -39,12 +42,13 @@ func _ready() -> void:
 	_strip.menu_pressed.connect(func() -> void: _options.open())
 	add_child(_strip)
 
+	var resume := _last_section if OptionsMenu.reopen_page != &"" else &"office"
 	_options = OptionsMenu.new()
 	_options.position = Vector2.ZERO
 	_options.size = Vector2(640, 360)
 	add_child(_options)
 
-	show_section(&"office")
+	show_section(resume)
 	_refresh()
 
 
@@ -69,6 +73,7 @@ func show_section(id: StringName) -> void:
 	if _current != &"":
 		_sections[_current].visible = false
 	_current = id
+	_last_section = id
 	_sections[id].visible = true
 	if _sections[id].has_method("refresh"):
 		_sections[id].refresh()

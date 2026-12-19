@@ -90,3 +90,24 @@ func test_settings_persist_and_step() -> void:
 	check_eq(Settings.volume(), 40, "left half turns it down")
 	Settings.set_value("sound", "master", before)
 	menu.free()
+
+
+func test_palette_switch_recolours_and_persists() -> void:
+	var before: String = GamePalette.variant
+	var standard_bg := UiStyle.BG
+	var menu := OptionsMenu.new()
+	menu._go(&"options")
+	check_eq(menu.rows()[0].id, &"palette", "options page has the palette switch")
+	GamePalette.set_variant("")
+	menu.choose(&"palette", true)
+	check_eq(GamePalette.variant, "grime", "next palette is grime")
+	check_eq(Settings.get_value("graphics", "palette", ""), "grime", "choice saved")
+	check(UiStyle.BG != standard_bg, "UI colours follow the palette")
+	check_eq(menu.rows()[0].value, "< GRIME >", "row shows the palette")
+	menu.choose(&"palette", false)
+	check_eq(GamePalette.variant, "", "back to standard")
+	check_eq(UiStyle.BG, standard_bg, "standard colours again")
+	OptionsMenu.reopen_page = &""
+	Settings.set_value("graphics", "palette", before)
+	GamePalette.set_variant(before)
+	menu.free()
