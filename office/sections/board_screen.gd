@@ -12,8 +12,8 @@ extends CloseupScreen
 ## Clicking a card without dragging it opens it in the case files
 ## (file_requested, which the office routes to FilesScreen.open_file).
 
-## A card was clicked: tab is "suspects", "evidence" or "crimes"; id is the
-## person for suspects, "" otherwise.
+## A card was clicked: tab is "suspects", "locations", "evidence" or "crimes";
+## id is the person or place to open, "" for the other tabs.
 signal file_requested(tab: String, id: String)
 
 const PHOTO := 48
@@ -416,7 +416,9 @@ func _release() -> void:
 static func file_for(card_id: String) -> Array:
 	if card_id.begins_with("crime/"):
 		return ["crimes", ""]
-	if card_id.begins_with("ev/") or card_id.begins_with("item/") or card_id.begins_with("place/"):
+	if card_id.begins_with("place/"):
+		return ["locations", card_id.trim_prefix("place/")]
+	if card_id.begins_with("ev/") or card_id.begins_with("item/"):
 		return ["evidence", ""]
 	return ["suspects", card_id]
 

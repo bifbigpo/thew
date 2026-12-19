@@ -6,7 +6,7 @@ func test_card_files() -> void:
 	check_eq(BoardScreen.file_for("p_12"), ["suspects", "p_12"], "a person opens their file")
 	check_eq(BoardScreen.file_for("crime/3"), ["crimes", ""], "a crime opens the crimes tab")
 	check_eq(BoardScreen.file_for("ev/123"), ["evidence", ""], "evidence opens the evidence tab")
-	check_eq(BoardScreen.file_for("place/corner_1"), ["evidence", ""], "a place opens the evidence tab")
+	check_eq(BoardScreen.file_for("place/corner_1"), ["locations", "corner_1"], "a place opens its location file")
 
 
 func test_probable_cause_parts() -> void:
@@ -20,3 +20,15 @@ func test_probable_cause_parts() -> void:
 	for part in parts:
 		total += int(part.points)
 	check_eq(total, KnowledgeQueries.probable_cause(k, "p"), "parts add up to the score")
+
+
+func test_location_files() -> void:
+	var k := {"people": {"p": {"label": "p", "facts": {}, "evidence": [{"kind": "photographed_buy", "week": 2, "place": "c1", "detail": "sale"}]}},
+		"places": {"c1": {"name": "Pier Corner", "kind": "corner", "evidence": []},
+			"s1": {"name": "Blue House", "kind": "stash_house", "evidence": [{"kind": "stash_traffic", "week": 3, "detail": "runners"}]}},
+		"incidents": [{"kind": "murder", "place": "c1", "place_name": "Pier Corner", "week": 1, "victim_name": "X"}]}
+	check_eq(FilesScreen.location_ids(k), ["c1", "s1"], "corners before stash houses")
+	check_eq(FilesScreen.people_at(k, "c1"), ["p"], "people tied by evidence at the place")
+	check_eq(FilesScreen.crimes_at(k, "c1").size(), 1, "the murder on the corner")
+	check_eq(FilesScreen.place_history(k, "c1").size(), 2, "sale and murder in the corner's history")
+	check_eq(KnowledgeQueries.place_probable_cause_parts(k, "s1").size(), 1, "stash traffic scores")
