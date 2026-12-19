@@ -4,6 +4,13 @@ extends RefCounted
 ## approved office art. Colours go through GamePalette so they follow the
 ## palette variant.
 
+const FONT: Font = preload("res://assets/fonts/wiretap_sans.ttf")   # UI, menus, names
+const MONO: Font = preload("res://assets/fonts/wiretap_mono.ttf")   # wire room terminal
+const HAND: Font = preload("res://assets/fonts/wiretap_hand.ttf")   # notes written by officers
+const FONT_SIZE := 16   # the fonts are drawn 1:1 at 16; use whole multiples to scale
+const CAP := 9          # capital height in pixels
+const MONO_W := 6       # advance of every Wiretap Mono character
+
 static var BG := GamePalette.snap(Color("07091c"))
 static var PANEL := GamePalette.snap(Color("10163a"))
 static var PANEL_HI := GamePalette.snap(Color("1c2860"))
@@ -48,17 +55,19 @@ static func frame(ci: CanvasItem, r: Rect2, c: Color) -> void:
 	ci.draw_rect(Rect2(r.position + Vector2(r.size.x - 1, 0), Vector2(1, r.size.y)), c)
 
 
-## Text with a 1px drop shadow. pos is the top-left of the text.
-static func text(ci: CanvasItem, pos: Vector2, s: String, c: Color, shadow := true) -> void:
-	var font: Font = ci.get_theme_default_font()
-	var base := pos + Vector2(0, 7)
+## Text with a 1px drop shadow. pos is the top-left of the capitals.
+static func text(ci: CanvasItem, pos: Vector2, s: String, c: Color, shadow := true, font: Font = FONT) -> void:
+	var base := pos + Vector2(0, CAP)
 	if shadow:
-		ci.draw_string(font, base + Vector2.ONE, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, SHADOW)
-	ci.draw_string(font, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, c)
+		ci.draw_string(font, base + Vector2.ONE, s, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, SHADOW)
+	ci.draw_string(font, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, c)
 
 
-static func text_width(s: String) -> int:
-	return maxi(0, s.length() * 6 - 1)
+## Width in pixels of s as drawn, without the trailing letter gap.
+static func text_width(s: String, font: Font = FONT) -> int:
+	if s.is_empty():
+		return 0
+	return maxi(0, int(font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x) - 1)
 
 
 ## Text centred horizontally in a rect, top at y.

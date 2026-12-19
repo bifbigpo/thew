@@ -16,7 +16,8 @@ const LOOKS_PATH := "res://content/portraits/officers.json"
 const ROSTER_W := 150
 const ROSTER_ROW := 58
 const FACE_SRC := Rect2(24, 16, 48, 48)
-const ROW_H := 12
+const ROW_H := 14
+const POPUP_ROW := 13
 
 var _looks: Dictionary = {}
 var _selected := ""
@@ -167,7 +168,7 @@ func _click(p: Vector2) -> void:
 	if not _popup.is_empty():
 		var r: Rect2 = _popup.rect
 		if r.has_point(p):
-			var i := int((p.y - r.position.y - 12) / 10)
+			var i := int((p.y - r.position.y - 15) / POPUP_ROW)
 			if i >= 0 and i < _popup.options.size():
 				var o: Dictionary = _popup.options[i]
 				if o.enabled:
@@ -234,7 +235,7 @@ func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable)
 		w = maxi(w, UiStyle.text_width(String(o.label).to_upper()) + 16)
 	var r := content_rect()
 	w = mini(w, int(r.size.x))
-	var h := 16 + options.size() * 10
+	var h := 18 + options.size() * POPUP_ROW
 	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
 	pos.x = clampf(pos.x, r.position.x, r.end.x - w)
 	if pos.y + h > r.end.y:
@@ -323,14 +324,14 @@ func _draw_detail(r: Rect2) -> void:
 		var v := int(skills.get(skill, 0))
 		UiStyle.text(self, Vector2(pr.position.x, sy), short[skill], UiStyle.TEXT_DIM, false)
 		for k in 5:
-			draw_rect(Rect2(pr.position.x + 44 + k * 10, sy + 1, 8, 6), UiStyle.GREEN if k < v else UiStyle.PANEL_HI)
-		sy += 11
+			draw_rect(Rect2(pr.position.x + 44 + k * 10, sy + 2, 8, 6), UiStyle.GREEN if k < v else UiStyle.PANEL_HI)
+		sy += 12
 	sy += 3
 	UiStyle.text(self, Vector2(pr.position.x, sy), String(o.get("personality", "")).to_upper(), UiStyle.TEXT, false)
 	if String(o.get("flaw", "")) != "":
-		UiStyle.text(self, Vector2(pr.position.x, sy + 11), String(o.flaw).to_upper(), UiStyle.RED, false)
-	UiStyle.text(self, Vector2(pr.position.x, sy + 22), "EXP %d  $%d/WK" % [int(o.get("experience", 0)), int(o.get("wage", 0))], UiStyle.TEXT_DIM, false)
-	var dis := Rect2(pr.position.x, r.end.y - 18, 96, 13)
+		UiStyle.text(self, Vector2(pr.position.x, sy + 13), String(o.flaw).to_upper(), UiStyle.RED, false)
+	UiStyle.text(self, Vector2(pr.position.x, sy + 26), "EXP %d  $%d/WK" % [int(o.get("experience", 0)), int(o.get("wage", 0))], UiStyle.TEXT_DIM, false)
+	var dis := Rect2(pr.position.x, r.end.y - 19, 96, 14)
 	var blocked := CommandQueries.dismiss_blocked(Game.ctx)
 	if blocked != "":
 		UiStyle.frame(self, dis, UiStyle.EDGE)
@@ -351,33 +352,33 @@ func _draw_detail(r: Rect2) -> void:
 	var total := StaffRules.action_points(o)
 	var ap := "AP LEFT %d OF %d" % [left, total]
 	UiStyle.text(self, Vector2(r.end.x - 6 - UiStyle.text_width(ap), py), ap, UiStyle.ACCENT, false)
-	py += 12
+	py += 13
 	_ap_pips(Vector2(px, py), left, total, 14)
 	py += 10
 	draw_rect(Rect2(px, py, pw, 1), UiStyle.EDGE)
 	py += 4
 	UiStyle.text(self, Vector2(px, py), "THIS WEEK", UiStyle.TEXT_DIM, false)
-	py += 12
+	py += 14
 	var actions: Array = _staff().assignments.get(id, [])
 	if actions.is_empty():
 		UiStyle.text(self, Vector2(px + 4, py), "NOTHING PLANNED", UiStyle.TEXT_DIM, false)
 		py += ROW_H
 	for i in actions.size():
 		var a: Dictionary = actions[i]
-		var row := Rect2(px, py - 1, pw, ROW_H)
+		var row := Rect2(px, py - 1, pw, ROW_H - 1)
 		if row.has_point(_hover):
 			draw_rect(row, UiStyle.PANEL)
 		var j := JobRules.job(a.job)
 		var cost := "%dAP" % JobRules.cost(o, j)
 		UiStyle.text(self, Vector2(px + 4, py + 1), _fit(action_label(Game.ctx, a).to_upper(), int((pw - 60) / 6)), UiStyle.TEXT, false)
 		UiStyle.text(self, Vector2(row.end.x - 30 - UiStyle.text_width(cost), py + 1), cost, UiStyle.ACCENT, false)
-		var x := Rect2(row.end.x - 14, py, 11, 10)
+		var x := Rect2(row.end.x - 14, py - 1, 11, 13)
 		draw_rect(x, UiStyle.RED_DARK if x.has_point(_hover) else UiStyle.PANEL_HI)
-		UiStyle.text(self, x.position + Vector2(3, 1), "X", UiStyle.LIGHT, false)
+		UiStyle.text(self, x.position + Vector2(3, 2), "X", UiStyle.LIGHT, false)
 		_hits.append({"rect": x, "kind": "remove", "index": i})
 		py += ROW_H
 	py += 4
-	var add := Rect2(px, py, 96, 14)
+	var add := Rect2(px, py, 96, 15)
 	var can_add := left > 0
 	draw_rect(add, (UiStyle.PANEL_HI if add.has_point(_hover) else UiStyle.PANEL) if can_add else UiStyle.BG)
 	UiStyle.frame(self, add, UiStyle.ACCENT if can_add else UiStyle.EDGE)
@@ -461,17 +462,17 @@ func _draw_popup() -> void:
 	draw_rect(Rect2(r.position + Vector2(2, 2), r.size), UiStyle.SHADOW)
 	draw_rect(r, UiStyle.PANEL)
 	UiStyle.frame(self, r, UiStyle.ACCENT)
-	UiStyle.text(self, r.position + Vector2(5, 3), _popup.title, UiStyle.ACCENT, false)
+	UiStyle.text(self, r.position + Vector2(5, 4), _popup.title, UiStyle.ACCENT, false)
 	var hint := ""
 	for i in _popup.options.size():
 		var o: Dictionary = _popup.options[i]
-		var row := Rect2(r.position.x + 1, r.position.y + 12 + i * 10, r.size.x - 2, 10)
+		var row := Rect2(r.position.x + 1, r.position.y + 15 + i * POPUP_ROW, r.size.x - 2, POPUP_ROW)
 		if row.has_point(_hover):
 			draw_rect(row, UiStyle.PANEL_HI if o.enabled else UiStyle.BG)
 			if not o.enabled:
 				hint = String(o.reason)
 		var chars := int((r.size.x - 10) / 6)
-		UiStyle.text(self, row.position + Vector2(7, 1), _fit(String(o.label).to_upper(), chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
+		UiStyle.text(self, row.position + Vector2(7, 2), _fit(String(o.label).to_upper(), chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
 	if hint != "":
 		_status = hint
 

@@ -1,7 +1,7 @@
 [gd_resource type="Theme" load_steps=2 format=3]
 
-[ext_resource type="FontFile" path="res://assets/ui/pixel_5x7.fnt" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/wiretap_sans.ttf" id="1_font"]
 
 [resource]
 default_font = ExtResource("1_font")
-default_font_size = 8
+default_font_size = 16

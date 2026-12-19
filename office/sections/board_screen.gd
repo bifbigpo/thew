@@ -506,7 +506,7 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 	_paper(r, paper, paper_dark)
 	var small := r.size.y < BoardChart.CARD.y
 	var size := SMALL_PHOTO if small else PHOTO
-	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 8), Vector2(size, size))
+	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 5), Vector2(size, size))
 	if KnowledgeQueries.is_identified(k, id):
 		c.draw_texture_rect_region(PortraitGenerator.texture(photo_seed(id), "suspect"), photo, SMALL_SRC if small else PHOTO_SRC)
 	else:
@@ -514,10 +514,10 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 	if not small:
 		UiStyle.frame(c, photo.grow(1), paper_dark)
 		var lines := card_lines(k, id)
-		var y := photo.end.y + 3
+		var y := photo.end.y + 2
 		for i in lines.size():
 			UiStyle.text_centered(c, r, y, lines[i], ink if i == 0 else GamePalette.snap(Color("6a2a2a")), false)
-			y += 9
+			y += 11
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
@@ -548,15 +548,15 @@ func _draw_item(id: String, r: Rect2) -> void:
 		"crime":
 			band = UiStyle.RED_DARK
 	_paper(r, paper, paper.darkened(0.25))
-	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 10)), band)
+	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 12)), band)
 	var ink := GamePalette.snap(Color("1a1a2a"))
-	UiStyle.text_centered(c, r, r.position.y + 8, _fit(String(item.title).to_upper(), 11), UiStyle.LIGHT, false)
+	UiStyle.text_centered(c, r, r.position.y + 9, _fit(String(item.title).to_upper(), 11), UiStyle.LIGHT, false)
 	var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
-	for y in [28, 38]:
+	for y in [30, 41]:
 		c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
 	var lines := _wrap(String(item.line).to_upper(), 11, 2)
 	for i in lines.size():
-		UiStyle.text_centered(c, r, r.position.y + 20 + i * 10, lines[i], ink, false)
+		UiStyle.text_centered(c, r, r.position.y + 21 + i * 11, lines[i], ink, false)
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 

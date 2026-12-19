@@ -9,10 +9,11 @@ extends CloseupScreen
 ## Reads the wiretap section; changes go through WiretapCommands.
 
 const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
-const CH := 6                 # character width of the pixel font
+const CH := UiStyle.MONO_W   # every character of Wiretap Mono is this wide
 const LIST_W := 168
-const LIST_ROW := 11
-const LINE_H := 19            # transcript row: a note above, the words below
+const LIST_ROW := 13
+const POPUP_ROW := 13
+const LINE_H := 25            # transcript row: a note above, the words below
 
 var _selected := ""
 var _list_scroll := 0
@@ -147,7 +148,7 @@ func _click(p: Vector2) -> void:
 	if not _popup.is_empty():
 		var r: Rect2 = _popup.rect
 		if r.has_point(p):
-			var i := int((p.y - r.position.y - 12) / 10)
+			var i := int((p.y - r.position.y - 15) / POPUP_ROW)
 			if i >= 0 and i < _popup.options.size():
 				_popup.pick.call(i)
 		_popup = {}
@@ -189,10 +190,10 @@ func _known_people() -> Array:
 
 
 func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable) -> void:
-	var w := UiStyle.text_width(heading) + 12
+	var w := _tw(heading) + 12
 	for o in options:
-		w = maxi(w, UiStyle.text_width(String(o).to_upper()) + 16)
-	var h := 16 + options.size() * 10
+		w = maxi(w, _tw(String(o).to_upper()) + 16)
+	var h := 18 + options.size() * POPUP_ROW
 	var s := screen_rect()
 	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
 	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - w - 2)
@@ -211,7 +212,7 @@ func _draw() -> void:
 		return
 	var s := screen_rect()
 	_draw_header(s)
-	var body := Rect2(s.position + Vector2(0, 14), s.size - Vector2(0, 26))
+	var body := Rect2(s.position + Vector2(0, 15), s.size - Vector2(0, 30))
 	_draw_list(Rect2(body.position, Vector2(LIST_W, body.size.y)))
 	var tx := Rect2(body.position + Vector2(LIST_W + 6, 0), Vector2(body.size.x - LIST_W - 6, body.size.y))
 	_draw_transcript(tx)
@@ -242,11 +243,11 @@ func _draw_monitor() -> void:
 		draw_rect(Rect2(s.position.x, y, s.size.x, 1), scan)
 	# power light and maker's badge
 	draw_rect(Rect2(bezel.end.x - 16, bezel.end.y - 7, 3, 2), UiStyle.GREEN)
-	UiStyle.text(self, Vector2(bezel.position.x + 8, bezel.end.y - 9), "INTERCEPT-9", plastic_hi, false)
+	_t(Vector2(bezel.position.x + 8, bezel.end.y - 10), "INTERCEPT-9", plastic_hi, false)
 
 
 func _draw_header(s: Rect2) -> void:
-	var bar := Rect2(s.position, Vector2(s.size.x, 12))
+	var bar := Rect2(s.position, Vector2(s.size.x, 13))
 	draw_rect(bar, UiStyle.PANEL_HI)
 	var taps := WiretapQueries.active_taps(_wire())
 	var parts: Array[String] = []
@@ -256,9 +257,9 @@ func _draw_header(s: Rect2) -> void:
 			Game.ctx.state.week - int(t.started_week) + 1, int(t.ends_week) - int(t.started_week) + 1,
 			int(t.goal.found), int(t.goal.needed)])
 	var line := "TAPS: " + (" | ".join(parts) if not parts.is_empty() else "NONE ACTIVE")
-	UiStyle.text(self, bar.position + Vector2(4, 2), line.left(int((s.size.x - 90) / CH)), UiStyle.TEXT, false)
+	_t(bar.position + Vector2(4, 2), line.left(int((s.size.x - 90) / CH)), UiStyle.TEXT, false)
 	var unread := "%d UNREAD" % WiretapQueries.unread_count(_wire())
-	UiStyle.text(self, Vector2(bar.end.x - 4 - UiStyle.text_width(unread), bar.position.y + 2), unread, UiStyle.AMBER, false)
+	_t(Vector2(bar.end.x - 4 - _tw(unread), bar.position.y + 2), unread, UiStyle.AMBER, false)
 
 
 func _draw_list(r: Rect2) -> void:
@@ -266,7 +267,7 @@ func _draw_list(r: Rect2) -> void:
 	UiStyle.frame(self, r, UiStyle.EDGE)
 	var list := _intercepts()
 	if list.is_empty():
-		UiStyle.text(self, r.position + Vector2(5, 5), "NO CALLS YET", UiStyle.TEXT_DIM, false)
+		_t(r.position + Vector2(5, 5), "NO CALLS YET", UiStyle.TEXT_DIM, false)
 		return
 	var y := r.position.y + 3
 	var last_week := -1
@@ -277,7 +278,7 @@ func _draw_list(r: Rect2) -> void:
 			last_week = int(c.week)
 			if y + LIST_ROW > r.end.y - 2:
 				break
-			UiStyle.text(self, Vector2(r.position.x + 4, y + 1), "WEEK %d" % last_week, UiStyle.ACCENT, false)
+			_t(Vector2(r.position.x + 4, y + 1), "WEEK %d" % last_week, UiStyle.ACCENT, false)
 			y += LIST_ROW
 		if y + LIST_ROW > r.end.y - 2:
 			break
@@ -291,7 +292,7 @@ func _draw_list(r: Rect2) -> void:
 			draw_rect(Rect2(row.position + Vector2(3, 4), Vector2(3, 3)), UiStyle.AMBER)
 		var text := "%s %s %s %s" % [DAYS[clampi(int(c.day) - 1, 0, 6)], clock(int(c.minute)),
 			String(c.other_phone), length_text(int(c.get("duration_seconds", 0)))]
-		UiStyle.text(self, row.position + Vector2(9, 2), text, UiStyle.TEXT if sel else UiStyle.TEXT_DIM, false)
+		_t(row.position + Vector2(9, 2), text, UiStyle.TEXT if sel else UiStyle.TEXT_DIM, false)
 		_hits.append({"rect": row, "kind": "call", "id": c.id})
 		y += LIST_ROW
 		rows += 1
@@ -302,32 +303,32 @@ func _draw_transcript(r: Rect2) -> void:
 	UiStyle.frame(self, r, UiStyle.EDGE)
 	var c: Dictionary = WiretapQueries.intercept(_wire(), _selected) if _selected != "" else {}
 	if c.is_empty():
-		UiStyle.text(self, r.position + Vector2(5, 5), "SELECT A CALL", UiStyle.TEXT_DIM, false)
+		_t(r.position + Vector2(5, 5), "SELECT A CALL", UiStyle.TEXT_DIM, false)
 		return
 	var x := r.position.x + 5
 	var y := r.position.y + 4
 	var head := "CALL %s  %s %s  %s" % [String(c.id).to_upper(), DAYS[clampi(int(c.day) - 1, 0, 6)],
 		clock(int(c.minute)), length_text(int(c.get("duration_seconds", 0)))]
-	UiStyle.text(self, Vector2(x, y), head, UiStyle.ACCENT, false)
-	y += 11
+	_t(Vector2(x, y), head, UiStyle.ACCENT, false)
+	y += 14
 	var tap_label := ""
 	var tap: Dictionary = _wire().get("taps", {}).get(c.tap_phone, {})
 	if not tap.is_empty():
 		tap_label = " (TAP ON %s)" % String(tap.get("label", "")).to_upper()
-	UiStyle.text(self, Vector2(x, y), "A %s%s  B %s" % [c.tap_phone, tap_label, c.other_phone], UiStyle.TEXT_DIM, false)
-	y += 12
+	_t(Vector2(x, y), "A %s%s  B %s" % [c.tap_phone, tap_label, c.other_phone], UiStyle.TEXT_DIM, false)
+	y += 15
 	# voices
 	for side in ["a", "b"]:
 		var desc := String(c.get("voices", {}).get(side, "")).to_upper()
-		UiStyle.text(self, Vector2(x, y), "VOICE %s: %s" % [side.to_upper(), desc], _voice_col(side), false)
+		_t(Vector2(x, y), "VOICE %s: %s" % [side.to_upper(), desc], _voice_col(side), false)
 		var who := _name(String(c.get("attributed", {}).get(side, "")))
 		var label := who
-		var bx := r.end.x - 6 - UiStyle.text_width(label)
-		var br := Rect2(bx - 2, y - 1, UiStyle.text_width(label) + 4, 10)
+		var bx := r.end.x - 6 - _tw(label)
+		var br := Rect2(bx - 2, y - 2, _tw(label) + 4, 13)
 		draw_rect(br, UiStyle.PANEL_HI if br.has_point(_hover) else UiStyle.PANEL)
-		UiStyle.text(self, Vector2(bx, y), label, UiStyle.AMBER if who == "WHO?" else UiStyle.TEXT, false)
+		_t(Vector2(bx, y), label, UiStyle.AMBER if who == "WHO?" else UiStyle.TEXT, false)
 		_hits.append({"rect": br, "kind": "voice", "side": side})
-		y += 11
+		y += 14
 	draw_rect(Rect2(r.position.x + 2, y + 1, r.size.x - 4, 1), UiStyle.EDGE)
 	y += 4
 	# lines, scrolled, clipped to the pane
@@ -342,13 +343,13 @@ func _draw_transcript(r: Rect2) -> void:
 		var rows := wrap_text(parsed.text, chars)
 		for ri in rows.size():
 			var row: Dictionary = rows[ri]
-			var ry := ty + 8  # words sit under the note space
-			if ry >= top and ry + 9 <= r.end.y - 2:
+			var ry := ty + 12  # words sit under the note space
+			if ry >= top and ry + UiStyle.CAP <= r.end.y - 2:
 				if ri == 0:
-					UiStyle.text(self, Vector2(x, ry), String(line.speaker).to_upper() + ":", _voice_col(String(line.speaker)), false)
-				UiStyle.text(self, Vector2(x + 3 * CH, ry), row.text, UiStyle.TEXT, false)
+					_t(Vector2(x, ry), String(line.speaker).to_upper() + ":", _voice_col(String(line.speaker)), false)
+				_t(Vector2(x + 3 * CH, ry), row.text, UiStyle.TEXT, false)
 				for span: Dictionary in parsed.spans:
-					_draw_span(c, phrases, span, row, Vector2(x + 3 * CH, ry), ry - 9 >= top - 1)
+					_draw_span(c, phrases, span, row, Vector2(x + 3 * CH, ry), ry - 12 >= top - 1)
 			ty += LINE_H
 		ty += 3
 	var content_h := ty + _text_scroll - top
@@ -364,32 +365,28 @@ func _draw_span(c: Dictionary, phrases: Dictionary, span: Dictionary, row: Dicti
 		return
 	var px := origin.x + (a - int(row.start)) * CH
 	var word := String(row.text).substr(a - int(row.start), b - a)
-	var rect := Rect2(px - 1, origin.y - 1, (b - a) * CH + 1, 10)
+	var rect := Rect2(px - 1, origin.y - 2, (b - a) * CH + 1, 13)
 	var hot := rect.has_point(_hover)
 	draw_rect(rect, UiStyle.PANEL_HI if hot else UiStyle.PANEL)
-	UiStyle.text(self, Vector2(px, origin.y), word, UiStyle.AMBER, false)
-	draw_rect(Rect2(px, origin.y + 8, (b - a) * CH - 1, 1), UiStyle.AMBER)
+	_t(Vector2(px, origin.y), word, UiStyle.AMBER, false)
+	draw_rect(Rect2(px, origin.y + UiStyle.CAP + 1, (b - a) * CH - 1, 1), UiStyle.AMBER)
 	if not phrases.has(span.phrase):
 		return
 	var phrase: Dictionary = phrases[span.phrase]
 	_hits.append({"rect": rect, "kind": "phrase", "phrase": phrase})
 	var chosen: Variant = c.get("decoded", {}).get(span.phrase)
 	if chosen != null and note_room and a == int(span.from):
-		_draw_note(Vector2(px, origin.y - 10), String(phrase.options[int(chosen)]).to_upper())
+		_draw_note(Vector2(px, origin.y - 13), String(phrase.options[int(chosen)]).to_upper())
 
 
 ## A meaning written over the word, like a scrawled note on a yellow tab.
 func _draw_note(p: Vector2, s: String) -> void:
-	var w := UiStyle.text_width(s) + 4
+	var w := UiStyle.text_width(s, UiStyle.HAND) + 6
 	var paper := GamePalette.snap(Color("e8d870"))
 	var ink := GamePalette.snap(Color("1a1a2a"))
-	draw_rect(Rect2(p + Vector2(-2, 0), Vector2(w, 9)), paper)
-	draw_rect(Rect2(p + Vector2(-2, 8), Vector2(w, 1)), paper.darkened(0.3))
-	# a slight hand-drawn wobble: every other letter dips a pixel
-	var font := get_theme_default_font()
-	for i in s.length():
-		var dy := 1 if i % 3 == 1 else 0
-		draw_string(font, p + Vector2(i * CH, 7 + dy), s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+	draw_rect(Rect2(p + Vector2(-2, -1), Vector2(w, 11)), paper)
+	draw_rect(Rect2(p + Vector2(-2, 10), Vector2(w, 1)), paper.darkened(0.3))
+	UiStyle.text(self, p + Vector2(0, 0), s, ink, false, UiStyle.HAND)
 
 
 func _voice_col(side: String) -> Color:
@@ -397,10 +394,10 @@ func _voice_col(side: String) -> Color:
 
 
 func _draw_footer(s: Rect2) -> void:
-	var y := s.end.y - 11
-	draw_rect(Rect2(s.position.x, y - 1, s.size.x, 12), UiStyle.PANEL)
+	var y := s.end.y - 12
+	draw_rect(Rect2(s.position.x, y - 2, s.size.x, 14), UiStyle.PANEL)
 	var msg := "CLICK A CALL TO READ IT. CLICK A HIGHLIGHTED WORD TO DECODE IT. CLICK WHO? TO NAME A VOICE"
-	UiStyle.text(self, Vector2(s.position.x + 4, y + 1), msg.left(int((s.size.x - 8) / CH)), UiStyle.TEXT_DIM, false)
+	_t(Vector2(s.position.x + 4, y + 1), msg.left(int((s.size.x - 8) / CH)), UiStyle.TEXT_DIM, false)
 
 
 func _draw_popup() -> void:
@@ -408,9 +405,18 @@ func _draw_popup() -> void:
 	draw_rect(Rect2(r.position + Vector2(2, 2), r.size), UiStyle.SHADOW)
 	draw_rect(r, UiStyle.PANEL)
 	UiStyle.frame(self, r, UiStyle.ACCENT)
-	UiStyle.text(self, r.position + Vector2(5, 3), _popup.title, UiStyle.ACCENT, false)
+	_t(r.position + Vector2(5, 4), _popup.title, UiStyle.ACCENT, false)
 	for i in _popup.options.size():
-		var row := Rect2(r.position.x + 1, r.position.y + 12 + i * 10, r.size.x - 2, 10)
+		var row := Rect2(r.position.x + 1, r.position.y + 15 + i * POPUP_ROW, r.size.x - 2, POPUP_ROW)
 		if row.has_point(_hover):
 			draw_rect(row, UiStyle.PANEL_HI)
-		UiStyle.text(self, row.position + Vector2(7, 1), String(_popup.options[i]).to_upper(), UiStyle.TEXT, false)
+		_t(row.position + Vector2(7, 2), String(_popup.options[i]).to_upper(), UiStyle.TEXT, false)
+
+
+## Everything on the wire room's computer screen is in the terminal font.
+func _t(pos: Vector2, s: String, c: Color, shadow := true) -> void:
+	UiStyle.text(self, pos, s, c, shadow, UiStyle.MONO)
+
+
+func _tw(s: String) -> int:
+	return UiStyle.text_width(s, UiStyle.MONO)
