@@ -18,7 +18,7 @@ func test_command_mood_moves_with_charges_and_murders() -> void:
 	ctx.bus.publish(&"suspect_charged", {"person": "x"})
 	check_eq(c.satisfaction, 55, "charge pleases command")
 	ctx.bus.publish(&"murder", {"victim": "x"})
-	check_eq(c.satisfaction, 53, "murder angers command")
+	check_eq(c.satisfaction, 54, "murder angers command")
 	check_eq(CommandQueries.mood(c.satisfaction), "Neutral", "mood word")
 	check_eq(CommandQueries.mood(85), "Impressed", "mood word high")
 
@@ -62,7 +62,7 @@ func test_hiring_fills_a_slot_and_wages_come_out_of_the_budget() -> void:
 	var before: int = ctx.state.section(&"budget").balance
 	ctx.state.section(&"command").satisfaction = 0
 	ctx.end_week()
-	var funds := int(Content.load_json("res://content/budget/budget.json").weekly_funds)
+	var funds := int(ctx.pipelines.run(&"weekly_funds", int(Content.load_json("res://content/budget/budget.json").weekly_funds)))
 	check_eq(ctx.state.section(&"budget").balance, before - bill + funds, "wages paid")
 
 
@@ -74,3 +74,51 @@ func test_no_hiring_without_a_free_slot() -> void:
 	check(StaffCommands.hire(ctx, c.id).contains("No free slots"), "slots full")
 	check_eq(StaffCommands.dismiss(ctx, "baptiste"), "", "dismissed")
 	check_eq(StaffCommands.hire(ctx, c.id), "", "slot freed")
+
+
+func test_satisfaction_scales_weekly_funds() -> void:
+	var ctx := _game()
+	var c: Dictionary = ctx.state.section(&"command")
+	for pair: Array in [[0, 450], [50, 900], [100, 1350]]:
+		c.satisfaction = pair[0]
+		check_eq(ctx.pipelines.run(&"weekly_funds", 900), pair[1], "funds at %d" % pair[0])
+
+
+func test_command_sets_a_goal_and_rewards_meeting_it() -> void:
+	var ctx := _game()
+	var c: Dictionary = ctx.state.section(&"command")
+	check_eq(c.goal.id, "charge_one", "first goal")
+	ctx.bus.publish(&"suspect_charged", {"person": "lt_1_1"})
+	var before: int = c.satisfaction
+	ctx.end_week()
+	check(c.goal.is_empty(), "goal done")
+	check_eq(c.goals_done[0].met, true, "met")
+	check(c.satisfaction > before, "rewarded")
+	ctx.end_week()
+	check_eq(c.goal.id, "tap_ready", "next goal")
+
+
+func test_a_missed_goal_costs_satisfaction() -> void:
+	var ctx := _game()
+	var c: Dictionary = ctx.state.section(&"command")
+	var weeks: int = c.goal.due_week - c.goal.set_week + 1
+	for i in weeks:
+		ctx.end_week()
+	check_eq(c.goals_done.size(), 1, "goal ended at the deadline")
+	check_eq(c.goals_done[0].met, false, "missed")
+	check(c.history.any(func(h): return h.reason.begins_with("goal missed")), "penalised")
+
+
+func test_tap_ready_goal_is_met_by_a_number_plus_probable_cause() -> void:
+	var ctx := _game()
+	var c: Dictionary = ctx.state.section(&"command")
+	ctx.bus.publish(&"suspect_charged", {"person": "cb_1_1_1"})
+	ctx.end_week()
+	ctx.end_week()
+	check_eq(c.goal.id, "tap_ready", "tap goal set")
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	ctx.bus.publish(&"fact_learned", {"person": "lt_1_1", "class": "phone", "value": city.people["lt_1_1"].phone, "source": "test"})
+	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": "lt_1_1", "detail": "", "source": "test"})
+	ctx.end_week()
+	check_eq(c.goals_done[-1].id, "tap_ready", "ended")
+	check_eq(c.goals_done[-1].met, true, "met")

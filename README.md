@@ -67,7 +67,7 @@ skipped with a warning.
 | `budget` | The unit's money (`content/budget/budget.json`): weekly funds, and spending recorded from `money_spent` events. Off means nothing costs money |
 | `evidence` | Physical evidence with hidden tags (`content/evidence/evidence.json`): enforcers' guns carry their prints and crimes, murders can leave casings or the gun at the scene, and shooters dump guns by smarts (ocean, drain, or keep). Adds the jobs liaise with scene officers, search for the weapon, lab prints, print match and ballistics. Off means no evidence and those jobs are refused |
 | `wiretap` | Phone taps (`content/wiretap/`): `WiretapCommands.request_tap` needs a known number and probable cause. Every call on a tapped phone becomes an intercept with lines, coded phrases to decode from a list, voices to attribute, and a goal per tap (catch a pertinent call within the tap period or it lapses). Wrong decodes are never flagged. Off means no wire |
-| `command` | The chain of command (`content/command/command.json`): satisfaction 0-100 moved by events (charges up, murders down), and weekly officer offers that come more often and better the happier command is. The staff module turns offers into candidates. Off means no offers |
+| `command` | The chain of command (`content/command/command.json`): satisfaction 0-100 moved by events (charges up, murders down), weekly officer offers that come more often and better the happier command is, goals that raise or cut satisfaction, and weekly funds scaled by satisfaction (-50% to +50%). The staff module turns offers into candidates. Off means no offers |
 | `debug_log` | Example module that prints each phase. Off by default |
 
 ## Running

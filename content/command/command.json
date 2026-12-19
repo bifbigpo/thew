@@ -3,9 +3,19 @@
 	"starting_satisfaction": 50,
 	"changes": {
 		"suspect_charged": 5,
-		"murder": -2
+		"murder": -1
 	},
 	"_offer_note": "Each week command offers one officer with chance = satisfaction / 100 * max_offer_chance. Offered officers are better the happier command is.",
 	"max_offer_chance": 0.5,
+	"_budget_note": "Command's satisfaction scales the unit's weekly funds (Liam, 2026-12-19): -50% at 0, unchanged at 50, +50% at 100.",
+	"budget_at_0": 0.5,
+	"budget_at_100": 1.5,
+	"_goals_note": "Command sets one goal at a time (Liam, 2026-12-19). kinds: count_event (n of an event within the weeks), tap_ready (the unit holds a suspect's phone number and probable cause, so a tap warrant is possible). Met: reward is added to satisfaction; missed by the deadline: penalty. A new goal follows goal_gap_weeks later. Goals, text and numbers are placeholders.",
+	"goal_gap_weeks": 1,
+	"goals": [
+		{"id": "charge_one", "kind": "count_event", "event": "suspect_charged", "n": 1, "weeks": 4, "text": "Charge 1 suspect within 4 weeks.", "reward": 10, "penalty": -10},
+		{"id": "tap_ready", "kind": "tap_ready", "weeks": 6, "text": "Get enough evidence for a wiretap within 6 weeks.", "reward": 10, "penalty": -10},
+		{"id": "charge_three", "kind": "count_event", "event": "suspect_charged", "n": 3, "weeks": 8, "text": "Charge 3 suspects within 8 weeks.", "reward": 15, "penalty": -10}
+	],
 	"moods": [[0, "Furious"], [20, "Unhappy"], [40, "Neutral"], [60, "Pleased"], [80, "Impressed"]]
 }
