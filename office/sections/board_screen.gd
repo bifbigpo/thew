@@ -157,7 +157,8 @@ static func items(k: Dictionary) -> Array[Dictionary]:
 		if p.get("abandoned", false):
 			place_title = "abandoned"
 		out.append({"id": "place/" + place_id, "kind": "place", "title": place_title,
-			"line": String(p.get("name", "")), "detail": "%s: %s" % [p.get("kind", "place"), p.get("name", "")]})
+			"line": String(p.get("name", "")), "detail": "%s: %s%s" % [p.get("kind", "place"), p.get("name", ""),
+				("  PROBABLE CAUSE %d" % KnowledgeQueries.place_probable_cause(k, place_id)) if String(p.get("kind", "")) == "stash_house" else ""]})
 	var things: Dictionary = k.get("items", {})
 	var thing_ids := things.keys()
 	thing_ids.sort()

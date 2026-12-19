@@ -123,6 +123,10 @@ reason when it can't be done) and then its target; X takes an action off.
 + HIRE lists the officers command offers (traits, wage, when the offer ends)
 with free slots and the wage bill; DISMISS lets an officer go.
 
+The lieutenant's office (`office/sections/boss_screen.gd`) shows command: the
+lieutenant's face follows its mood, with a satisfaction bar, the current goal
+and any request from upstairs, and a ledger of what moved its mood.
+
 The wire room (`office/sections/wire_screen.gd`) is a computer screen:
 intercepted calls on the left, the chosen transcript on the right. Click a
 highlighted coded word to pick its meaning (shown as a note over the word),

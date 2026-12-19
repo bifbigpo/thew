@@ -10,7 +10,7 @@ func _initialize() -> void:
 	root.add_child(office)
 func _process(_d: float) -> bool:
 	frames += 1
-	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 28: [&"wire", "wire"], 35: [&"board", "board"]}
+	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 28: [&"wire", "wire"], 35: [&"board", "board"], 70: [&"boss", "boss"]}
 	for f in steps:
 		if frames == f:
 			office.show_section(steps[f][0])
@@ -83,6 +83,7 @@ func _process(_d: float) -> bool:
 		office.show_section(&"wire")
 	if frames == 65:
 		root.get_texture().get_image().save_png("/tmp/shot_wire2.png")
+	if frames == 76:
 		return true
 	return false
 

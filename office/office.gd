@@ -27,7 +27,7 @@ func _ready() -> void:
 	_add_section(&"wire", WireScreen.new())
 	_add_section(&"staff", StaffScreen.new())
 	_add_section(&"files", _closeup("CASE FILES", "Close-up coming soon"))
-	_add_section(&"boss", _closeup("LIEUTENANT'S OFFICE", "Close-up coming soon"))
+	_add_section(&"boss", BossScreen.new())
 
 	_strip = ControlStrip.new()
 	_strip.position = Vector2(0, 360 - STRIP_H)
