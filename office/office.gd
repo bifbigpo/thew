@@ -26,7 +26,7 @@ func _ready() -> void:
 	_add_section(&"board", BoardScreen.new())
 	_add_section(&"wire", WireScreen.new())
 	_add_section(&"staff", StaffScreen.new())
-	_add_section(&"files", _closeup("CASE FILES", "Close-up coming soon"))
+	_add_section(&"files", FilesScreen.new())
 	_add_section(&"boss", BossScreen.new())
 
 	_strip = ControlStrip.new()

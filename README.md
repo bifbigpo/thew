@@ -127,6 +127,13 @@ The lieutenant's office (`office/sections/boss_screen.gd`) shows command: the
 lieutenant's face follows its mood, with a satisfaction bar, the current goal
 and any request from upstairs, and a ledger of what moved its mood.
 
+The case files (`office/sections/files_screen.gd`) are a manila folder with
+three tabs: suspects (each known person's file: photo, PC, custody and tap
+stamps, every detail class with the week and source it came from, and a
+history), evidence (everything collected, with what it shows), and crimes
+(incidents the unit knows of). Everything comes from the knowledge state, so
+the files only show what the unit has learned.
+
 The wire room (`office/sections/wire_screen.gd`) is a computer screen:
 intercepted calls on the left, the chosen transcript on the right. Click a
 highlighted coded word to pick its meaning (shown as a note over the word),

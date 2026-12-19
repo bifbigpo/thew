@@ -10,7 +10,7 @@ func _initialize() -> void:
 	root.add_child(office)
 func _process(_d: float) -> bool:
 	frames += 1
-	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 28: [&"wire", "wire"], 35: [&"board", "board"], 70: [&"boss", "boss"]}
+	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 28: [&"wire", "wire"], 35: [&"board", "board"], 70: [&"boss", "boss"], 60: [&"files", "files"]}
 	for f in steps:
 		if frames == f:
 			office.show_section(steps[f][0])
@@ -78,12 +78,30 @@ func _process(_d: float) -> bool:
 		root.push_input(ev)
 	if frames == 57:
 		root.get_texture().get_image().save_png("/tmp/shot_hover.png")
-	if frames == 59:
+		# open the file with the most history
+		var k: Dictionary = root.get_node("Game").ctx.state.section(&"knowledge")
+		var files: Control = office._sections[&"files"]
+		var best := ""
+		for id in files.suspect_ids(k):
+			if best == "" or files.history(k, id).size() > files.history(k, best).size():
+				best = id
+		files._selected = best
+	if frames == 66:
 		office._on_end_week()
 		office.show_section(&"wire")
-	if frames == 65:
+	if frames == 69:
 		root.get_texture().get_image().save_png("/tmp/shot_wire2.png")
-	if frames == 76:
+	if frames == 75:
+		office._sections[&"files"]._tab = "evidence"
+		office.show_section(&"files")
+	if frames == 78:
+		root.get_texture().get_image().save_png("/tmp/shot_files_evidence.png")
+	if frames == 79:
+		office._sections[&"files"]._tab = "crimes"
+		office._sections[&"files"].queue_redraw()
+	if frames == 82:
+		root.get_texture().get_image().save_png("/tmp/shot_files_crimes.png")
+	if frames == 84:
 		return true
 	return false
 
