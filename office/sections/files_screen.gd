@@ -19,8 +19,8 @@ extends CloseupScreen
 const TABS := ["suspects", "locations", "evidence", "crimes"]
 const LIST_W := 150
 const ROW := 13
-static var LINK := GamePalette.snap(Color("1c4fb0"))       # links to other files
-static var LINK_HOT := GamePalette.snap(Color("3f7fe0"))
+static var LINK := GamePalette.snap(Color("7a1424"))       # links to other files
+static var LINK_HOT := GamePalette.snap(Color("b8404e"))
 const PC_LINES := 4   # evidence lines under the PC score before "+N MORE"
 const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "home", "car", "property"]
 
