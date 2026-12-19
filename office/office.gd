@@ -28,10 +28,15 @@ func _ready() -> void:
 	var hub := OfficeHub.new()
 	hub.section_chosen.connect(show_section)
 	_add_section(&"office", hub)
-	_add_section(&"board", BoardScreen.new())
+	var board := BoardScreen.new()
+	var files := FilesScreen.new()
+	board.file_requested.connect(func(tab: String, id: String) -> void:
+		files.open_file(tab, id)
+		show_section(&"files"))
+	_add_section(&"board", board)
 	_add_section(&"wire", WireScreen.new())
 	_add_section(&"staff", StaffScreen.new())
-	_add_section(&"files", FilesScreen.new())
+	_add_section(&"files", files)
 	_add_section(&"boss", BossScreen.new())
 
 	_strip = ControlStrip.new()

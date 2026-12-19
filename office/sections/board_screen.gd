@@ -9,12 +9,19 @@ extends CloseupScreen
 ## The board is bigger than the screen: drag empty cork to look around, and
 ## zoom out or in with the mouse wheel or the Z and X keys (ZOOM_LEVELS). Everything shown comes from the knowledge section; what the
 ## player did with it lives in the board module (BoardCommands).
+## Clicking a card without dragging it opens it in the case files
+## (file_requested, which the office routes to FilesScreen.open_file).
+
+## A card was clicked: tab is "suspects", "evidence" or "crimes"; id is the
+## person for suspects, "" otherwise.
+signal file_requested(tab: String, id: String)
 
 const PHOTO := 48
 const PHOTO_SRC := Rect2(24, 16, 48, 48)    # face crop of a 96x96 portrait
 const SMALL_PHOTO := 28
 const SMALL_SRC := Rect2(34, 26, 28, 28)
 const PIN_GRAB := 5.0
+const CLICK_SLOP := 3.0           # screen pixels a click may wander and still be a click
 const STRING_GRAB := 3.0
 const BAR_H := 12
 const EDGE := 18.0
@@ -50,6 +57,7 @@ var _string_from := ""
 var _panning := false
 var _mouse := Vector2.ZERO        # in canvas coordinates
 var _mouse_view := Vector2.ZERO   # in view (screen) coordinates
+var _press_view := Vector2.ZERO   # where the left button went down, view coordinates
 
 
 func _ready() -> void:
@@ -370,6 +378,7 @@ func _press() -> void:
 	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB / zoom():
 		_string_from = id
 	else:
+		_press_view = _mouse_view
 		_drag = id
 		_drag_offset = _mouse - card.position
 		if card.size.y < BoardChart.CARD.y and not _items.has(id):
@@ -383,6 +392,13 @@ func _release() -> void:
 		var to := _card_at(_mouse, _string_from)
 		if to != "":
 			BoardCommands.add_link(ctx, _string_from, to)
+	elif _drag != "" and _mouse_view.distance_to(_press_view) <= CLICK_SLOP:
+		var clicked := _drag
+		_drag = ""
+		_update_hover()
+		_canvas.queue_redraw()
+		file_requested.emit.callv(file_for(clicked))
+		return
 	elif _drag != "":
 		var slot_id := _slot_at(_mouse, _drag)
 		var sz := BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD
@@ -394,6 +410,15 @@ func _release() -> void:
 	_drag = ""
 	_panning = false
 	_update_hover()
+
+
+## Where a card's file is: [tab, person id or ""].
+static func file_for(card_id: String) -> Array:
+	if card_id.begins_with("crime/"):
+		return ["crimes", ""]
+	if card_id.begins_with("ev/") or card_id.begins_with("item/") or card_id.begins_with("place/"):
+		return ["evidence", ""]
+	return ["suspects", card_id]
 
 
 func _update_hover() -> void:
@@ -762,7 +787,7 @@ func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
 			for s in _slots:
 				if s.id == slot:
 					parts.append("CHART: " + BoardChart.tier_label(s.tier))
-			msg = "  ".join(parts)
+			msg = "CLICK FOR FILE  " + "  ".join(parts)
 	elif _hover_slot != "":
 		msg = "DROP TO PUT THEM HERE"
 	elif _string_from != "":

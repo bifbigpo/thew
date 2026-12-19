@@ -44,6 +44,21 @@ func refresh() -> void:
 	queue_redraw()
 
 
+## Opens a tab, and for suspects that person's file (used by the cork board).
+func open_file(tab: String, person_id := "") -> void:
+	if not TABS.has(tab):
+		return
+	_tab = tab
+	_page_scroll = 0
+	if tab == "suspects" and person_id != "":
+		_selected = person_id
+		var i := suspect_ids(_k()).find(person_id)
+		var rows := int((content_rect().size.y - 18) / ROW)   # rows the list shows
+		if i < _list_scroll or i >= _list_scroll + rows:
+			_list_scroll = maxi(0, i - rows / 2)
+	queue_redraw()
+
+
 func _k() -> Dictionary:
 	return Game.ctx.state.section(&"knowledge")
 
