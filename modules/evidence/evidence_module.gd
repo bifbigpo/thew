@@ -30,7 +30,7 @@ extends GameModule
 ##   ballistics     on a gun or casing: which other recovered items the same
 ##                  gun fired, and so which crimes it is tied to.
 ## Results reach the player only through events the knowledge module stores:
-##   item_found         {item, kind, where, source, person?, crime?}: crime when recovered at a scene
+##   item_found         {item, kind, where, source, person?, crime?}: crime when recovered at a scene or found searching for its weapon
 ##   item_tag_learned   {item, tag, value, source, crimes?}: ballistics names the crimes it ties the item to
 ##   scene_searched     {crime}
 ##   evidence_found     {kind, person, detail, source}
@@ -198,7 +198,7 @@ func _do_search_weapon(ctx: GameContext, p: Dictionary) -> String:
 		if item.location == "sewer" and item.place == place:
 			if rng(ctx).randf() < float(_rules.search.sewer_find_chance):
 				item.location = "police"
-				ctx.bus.publish(&"item_found", {"item": item_id, "kind": item.kind,
+				ctx.bus.publish(&"item_found", {"item": item_id, "kind": item.kind, "crime": p.target,
 					"where": "Found in a drain near %s" % place_name, "source": "weapon search, %s" % p.officer_name})
 				return "Found a gun in a drain near %s." % place_name
 			break

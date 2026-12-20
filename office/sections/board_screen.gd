@@ -13,7 +13,9 @@ extends CloseupScreen
 ## (file_requested, which the office routes to FilesScreen.open_file).
 ## Tabs in the title bar (or the Tab key) switch to a second board for murders
 ## (Liam, 2026-12-20): one column per murder the police know of, newest on the
-## left, with the evidence recovered at the scene or tied to it by ballistics,
+## left, saying whether the scene was searched and the gun found, with the
+## evidence recovered at the scene, found searching for the weapon, or tied to
+## it by ballistics (scene evidence is shown only here, not on the gang board),
 ## and the suspects the player tied to it with string on the gang board. It
 ## only shows; cards there can't be moved.
 
@@ -33,7 +35,7 @@ const EDGE := 18.0
 const EDGE_SPEED := 4.0
 const MURDER_HINT := "EACH MURDER: EVIDENCE FROM THE SCENE OR BALLISTICS, AND SUSPECTS YOU TIED TO IT ON THE GANG BOARD"
 const MURDER_COL := 84.0
-const MURDER_HEAD := Vector2(76, 86)
+const MURDER_HEAD := Vector2(76, 98)
 const TABS: Array[String] = ["gang", "murders"]
 const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
 ## Zoom levels as shown to the player. The most zoomed-in level draws the board
@@ -279,7 +281,9 @@ func pan_to(p: Vector2) -> void:
 
 ## Evidence, places and crimes the player knows about, as board cards.
 ## Each: {id, kind (evidence, place or crime), title, line, detail}
-static func items(k: Dictionary) -> Array[Dictionary]:
+## Items recovered at a murder scene or found searching for its weapon go on
+## the murders board instead, unless include_scene_items.
+static func items(k: Dictionary, include_scene_items := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var seen := {}
 	var places: Dictionary = k.get("places", {})
@@ -315,6 +319,8 @@ static func items(k: Dictionary) -> Array[Dictionary]:
 	thing_ids.sort()
 	for item_id: String in thing_ids:
 		var t: Dictionary = things[item_id]
+		if not include_scene_items and String(t.get("crime", "")) != "":
+			continue  # found at or near a murder: it lives on the murders board
 		var tags: Array[String] = []
 		for tag: String in t.get("tags", {}):
 			tags.append("%s %s" % [tag.replace("_", " "), t.tags[tag]])
@@ -369,7 +375,8 @@ static func murder_columns(k: Dictionary, links: Array) -> Array[Dictionary]:
 				if link[n] == card and not link[1 - n] in suspects and k.get("people", {}).has(link[1 - n]):
 					suspects.append(link[1 - n])
 		suspects.sort()
-		out.append({"crime": c, "card": card, "evidence": evidence, "suspects": suspects})
+		var weapon := evidence.any(func(ev): return String(things[String(ev).trim_prefix("item/")].get("kind", "")) == "gun")
+		out.append({"crime": c, "card": card, "evidence": evidence, "suspects": suspects, "weapon_found": weapon})
 	out.sort_custom(func(a, b): return [int(a.crime.get("week", 0)), int(a.crime.get("day", 0)), int(a.crime.get("minute", 0))] \
 		> [int(b.crime.get("week", 0)), int(b.crime.get("day", 0)), int(b.crime.get("minute", 0))])
 	return out
@@ -397,7 +404,7 @@ func _murder_layout() -> Dictionary:
 	var out := {}
 	var k := _knowledge()
 	var all_items := {}
-	for item in items(k):
+	for item in items(k, true):
 		all_items[item.id] = item
 	_items.clear()
 	var cols := murder_columns(k, BoardCommands.links(Game.ctx))
@@ -413,9 +420,10 @@ func _murder_layout() -> Dictionary:
 			when += " " + WireScreen.DAYS[clampi(int(c.day) - 1, 0, 6)]
 		var time := WireScreen.clock(int(c.minute)) if int(c.get("minute", -1)) >= 0 else ""
 		_items[head] = {"id": head, "kind": "murder", "title": victim, "line": where, "when": when, "time": time,
-			"searched": c.get("searched", false),
+			"searched": c.get("searched", false), "weapon": col.weapon_found,
 			"detail": "MURDER OF %s, %s, %s %s. %s" % [victim, where, when, time,
-				"SCENE SEARCHED" if c.get("searched", false) else "SCENE NOT SEARCHED YET"]}
+				"SCENE SEARCHED" if c.get("searched", false) else "SCENE NOT SEARCHED YET"]
+				+ (" WEAPON FOUND." if col.weapon_found else " WEAPON NOT FOUND.")}
 		out[head] = Rect2(Vector2(x, BoardChart.TOP), MURDER_HEAD)
 		var y := BoardChart.TOP + MURDER_HEAD.y + MURDER_EV_TOP
 		for ev: String in col.evidence:
@@ -752,6 +760,10 @@ func _draw_murder_card(id: String, r: Rect2) -> void:
 		status = "NO SEARCH"
 	_text_centered(r, y, _fit_w(status, room),
 		GamePalette.snap(Color("2a6a3a")) if searched else UiStyle.RED_DARK)
+	y += step
+	var found: bool = m.weapon
+	var gun := "GUN FOUND" if found else ("NO GUN YET" if _text_w("NO GUN YET") <= room else "NO GUN")
+	_text_centered(r, y, _fit_w(gun, room), GamePalette.snap(Color("2a6a3a")) if found else UiStyle.RED_DARK)
 	if id == _hover:
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
