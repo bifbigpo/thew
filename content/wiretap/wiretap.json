@@ -1,7 +1,11 @@
 {
-	"_note": "Wiretap rules. A tap needs the suspect's phone number and probable cause (Liam: phone tap warrant only, for now). Taps are goal-based (Liam: e.g. find 1 piece of info in the next 4 weeks or lose it): a tap lasts tap_weeks and must catch goal_pertinent pertinent calls in that time. Met, it renews for another tap_weeks with the same goal; missed, it lapses. decoy_options: wrong meanings offered next to the true one for each coded phrase. Numbers are placeholders.",
-	"tap_weeks": 4,
-	"goal_pertinent": 1,
+	"_note": "Wiretap rules. A tap is a warrant on a suspect (Liam, 2026-12-19). An officer writes the affidavit (job tap_warrant), which takes the week. Exhaustion (other methods tried and failed) is checked and, for now, always passes. The DA backs it at da_sure_pc points of probable cause or more, and at da_maybe_pc with da_maybe_chance. A judge, drawn at random from content/wiretap/judges.json, sets the length: base_weeks + PC strength (points over da_sure_pc) + the judge's modifier, at least min_weeks. The tap goes live the next week. The warrant covers every number of the suspect: a new number in its lifetime needs another week of paperwork but no new DA or judge. Each live tap needs an officer on monitor_wire every week, or that week's calls go unheard, and costs weekly_cost from the budget. No limit on taps. weekly_cost is a placeholder; the rest are Liam's numbers. decoy_options: wrong meanings offered next to the true one for each coded phrase.",
+	"base_weeks": 4,
+	"min_weeks": 1,
+	"da_sure_pc": 5,
+	"da_maybe_pc": 4,
+	"da_maybe_chance": 0.5,
+	"weekly_cost": 100,
 	"decoy_options": 3,
 	"duration_seconds": {"pertinent": [20, 90], "chatter": [40, 300]},
 	"replies": ["Bet.", "Say less.", "Aight.", "Yeah, yeah.", "Heard.", "On it.", "Cool."]

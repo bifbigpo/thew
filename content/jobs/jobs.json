@@ -24,6 +24,8 @@
 		{"id": "lab_prints", "name": "Lab: test for prints", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 1, "order": 8},
 		{"id": "print_match", "name": "Match prints", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 1, "order": 9},
 		{"id": "ballistics", "name": "Ballistics", "module": "evidence", "skill": "investigation", "target": "item", "ap_cost": 2, "order": 10},
+		{"id": "tap_warrant", "name": "Write a wiretap affidavit", "module": "wiretap", "skill": "investigation", "target": "person", "ap_cost": 2, "chance": 1.0, "order": 6},
+		{"id": "monitor_wire", "name": "Monitor the wire", "module": "wiretap", "skill": "focus", "target": "person", "ap_cost": 2, "chance": 1.0, "order": 6},
 		{"id": "pole_camera", "name": "Put up a pole camera", "module": "raids", "skill": "focus", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 2, "order": 11},
 		{"id": "trash_pull", "name": "Search the garbage", "module": "raids", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 2, "order": 12},
 		{"id": "search_warrant", "name": "Write a search warrant", "module": "raids", "skill": "investigation", "target": "place", "place_kinds": ["stash_house"], "ap_cost": 2, "order": 13},

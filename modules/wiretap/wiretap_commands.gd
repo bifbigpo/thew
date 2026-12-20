@@ -1,30 +1,7 @@
 class_name WiretapCommands
 extends RefCounted
 ## Player commands on the wire. Each returns "" on success, or why not.
-
-
-## Puts a tap on a suspect's phone. Needs their number and probable cause.
-static func request_tap(ctx: GameContext, person_id: String) -> String:
-	if not ctx.has_module(&"wiretap"):
-		return "No wire room."
-	var knowledge: Dictionary = ctx.state.section(&"knowledge")
-	var wire: Dictionary = ctx.state.section(&"wiretap")
-	if not knowledge.people.has(person_id):
-		return "The unit doesn't know that person."
-	var phone := KnowledgeQueries.fact(knowledge, person_id, "phone")
-	if phone == "":
-		return "A tap needs their phone number."
-	if wire.taps.has(phone) and wire.taps[phone].status == "active":
-		return "That phone is already tapped."
-	if not KnowledgeQueries.has_probable_cause(knowledge, person_id):
-		return "A tap warrant needs probable cause: %d of %d points." % [
-			KnowledgeQueries.probable_cause(knowledge, person_id), int(KnowledgeQueries.pc_rules().threshold)]
-	var rules := WiretapRules.data()
-	wire.taps[phone] = {"person": person_id, "label": KnowledgeQueries.display_name(knowledge, person_id),
-		"started_week": ctx.state.week, "ends_week": ctx.state.week + int(rules.tap_weeks) - 1,
-		"goal": {"needed": int(rules.goal_pertinent), "found": 0}, "status": "active"}
-	ctx.bus.publish(&"tap_started", {"phone": phone, "person": person_id})
-	return ""
+## Getting a tap is an officer job: see WiretapWarrants.
 
 
 ## Picks a meaning for a coded phrase. Right or wrong, nothing says which.
