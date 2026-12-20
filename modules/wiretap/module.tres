@@ -7,6 +7,6 @@
 script = ExtResource("1_def")
 id = &"wiretap"
 display_name = "Wiretap"
-description = "Phone taps on warrant, weekly intercepts in coded street talk, decoding, voice attribution and tap goals."
+description = "Phone taps on warrant (DA and judge), weekly intercepts in coded street talk, decoding, voice attribution, and the officers who monitor the line."
 depends_on = Array[StringName]([&"city_sim", &"knowledge"])
 module_script = ExtResource("2_mod")
