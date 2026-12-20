@@ -23,12 +23,19 @@ extends GameModule
 ##               person: the knowledge person id the warrant named. status: active, ended.
 ##               Active from started_week (the week after the paperwork).
 ##   monitored   person -> last week an officer monitored their taps
-##   intercepts  [{id, week, day, minute, duration_seconds, tap_phone, other_phone,
-##                voices {a, b}, lines [{speaker, text, phrase_ids}], phrases [{id, text, options}],
-##                decoded {phrase_id -> option index}, attributed {a, b}, read}]
-##               Speaker a is always the tapped phone. A line's text marks each coded
+##   intercepts  [{id, week, day, minute, duration_seconds, tap_phone, other_phone, direction,
+##                voices {a, b}, speakers {a, b}, lines [{speaker, text, phrase_ids}], phrases [{id, text, options}],
+##                decoded {phrase_id -> option index}, attributed {a, b}, attributed_by_hand {a, b}, read}]
+##               Speaker a is always the tapped phone. direction: "out" when the
+##               tapped phone made the call, "in" when it received it. speakers
+##               holds the sim's people behind each voice; screens never show it,
+##               it only lets a named voice be recognised on other calls. A line's text marks each coded
 ##               phrase as [text]; phrase_ids lists them in order. options are meaning
 ##               strings, the true one among decoys, shuffled.
+##   voice_ids   sim person -> knowledge person the player last named that voice as
+##               (WiretapCommands.attribute). Once a voice is named on one call it
+##               is named on every other call it is heard on, past and future,
+##               unless the player named that call's voice by hand (Liam, 2026-12-20).
 ##   next_intercept
 ##
 ## Events published: place_heard {place, source} (a place named on a call
@@ -61,6 +68,7 @@ func new_game(ctx: GameContext) -> void:
 	s.warrants = {}
 	s.monitored = {}
 	s.intercepts = []
+	s.voice_ids = {}
 	s.next_intercept = 1
 
 
@@ -151,8 +159,13 @@ func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: St
 		"id": "i%d" % s.next_intercept, "week": c.week, "day": c.day, "minute": c.minute,
 		"duration_seconds": r.randi_range(int(span[0]), int(span[1])),
 		"tap_phone": tap_phone, "other_phone": c.to_phone if tapped_called else c.from_phone,
+		"direction": "out" if tapped_called else "in",
 		"voices": {"a": city.people[a_person].voice, "b": city.people[b_person].voice},
-		"lines": lines, "phrases": phrases, "decoded": {}, "attributed": {"a": "", "b": ""}, "read": false,
+		"speakers": {"a": a_person, "b": b_person},
+		"lines": lines, "phrases": phrases, "decoded": {}, "read": false,
+		"attributed": {"a": String(s.get("voice_ids", {}).get(a_person, "")),
+			"b": String(s.get("voice_ids", {}).get(b_person, ""))},
+		"attributed_by_hand": {"a": false, "b": false},
 	}
 	s.next_intercept += 1
 	return entry

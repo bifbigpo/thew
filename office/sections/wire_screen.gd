@@ -1,7 +1,8 @@
 class_name WireScreen
 extends CloseupScreen
 ## The wire room close-up: a computer screen. Intercepted calls are listed on
-## the left (day, time, other number, length; a dot for unread). The chosen
+## the left (day, time, an arrow for made or taken, other number, length; a
+## dot for unread). Naming a voice names it on every call it's heard on. The chosen
 ## call's transcript is on the right, with each voice's description. Coded
 ## words are highlighted: click one to pick what it means from a list, and the
 ## pick is written over the word like a handwritten note. Click WHO? beside a
@@ -353,9 +354,13 @@ func _draw_list(r: Rect2) -> void:
 			draw_rect(row, UiStyle.PANEL)
 		if not c.get("read", false):
 			draw_rect(Rect2(row.position + Vector2(3, 4), Vector2(3, 3)), UiStyle.AMBER)
-		var text := "%s %s %s %s" % [DAYS[clampi(int(c.day) - 1, 0, 6)], clock(int(c.minute)),
-			String(c.other_phone), length_text(int(c.get("duration_seconds", 0)))]
-		_t(row.position + Vector2(9, 2), text, UiStyle.TEXT if sel else UiStyle.TEXT_DIM, false)
+		var col := UiStyle.TEXT if sel else UiStyle.TEXT_DIM
+		var when := "%s %s " % [DAYS[clampi(int(c.day) - 1, 0, 6)], clock(int(c.minute))]
+		_t(row.position + Vector2(9, 2), when, col, false)
+		var ax := row.position.x + 9 + when.length() * CH
+		_draw_arrow(Vector2(ax, row.position.y + 4), WiretapQueries.direction(c) == "out")
+		_t(Vector2(ax + 2 * CH, row.position.y + 2), "%s %s" % [String(c.other_phone),
+			length_text(int(c.get("duration_seconds", 0)))], col, false)
 		_hits.append({"rect": row, "kind": "call", "id": c.id})
 		y += LIST_ROW
 		rows += 1
@@ -370,15 +375,21 @@ func _draw_transcript(r: Rect2) -> void:
 		return
 	var x := r.position.x + 5
 	var y := r.position.y + 4
+	var outgoing := WiretapQueries.direction(c) == "out"
 	var head := "CALL %s  %s %s  %s" % [String(c.id).to_upper(), DAYS[clampi(int(c.day) - 1, 0, 6)],
 		clock(int(c.minute)), length_text(int(c.get("duration_seconds", 0)))]
 	_t(Vector2(x, y), head, UiStyle.ACCENT, false)
+	var dir_text := "OUTGOING" if outgoing else "INCOMING"
+	var dx := r.end.x - 6 - _tw(dir_text)
+	_t(Vector2(dx, y), dir_text, UiStyle.AMBER, false)
+	_draw_arrow(Vector2(dx - 2 * CH, y + 2), outgoing)
 	y += 14
 	var tap_label := ""
 	var tap: Dictionary = _wire().get("taps", {}).get(c.tap_phone, {})
 	if not tap.is_empty():
 		tap_label = " (TAP ON %s)" % String(tap.get("label", "")).to_upper()
-	_t(Vector2(x, y), "A %s%s  B %s" % [c.tap_phone, tap_label, c.other_phone], UiStyle.TEXT_DIM, false)
+	var who_called := "A %s%s CALLED B %s" if outgoing else "A %s%s WAS CALLED BY B %s"
+	_t(Vector2(x, y), who_called % [c.tap_phone, tap_label, c.other_phone], UiStyle.TEXT_DIM, false)
 	y += 15
 	# voices
 	for side in ["a", "b"]:
@@ -450,6 +461,16 @@ func _draw_note(p: Vector2, s: String) -> void:
 	draw_rect(Rect2(p + Vector2(-2, -1), Vector2(w, 11)), paper)
 	draw_rect(Rect2(p + Vector2(-2, 10), Vector2(w, 1)), paper.darkened(0.3))
 	UiStyle.text(self, p + Vector2(0, 0), s, ink, false, UiStyle.HAND)
+
+
+## A 5x5 pixel arrow: pointing right, amber, for a call the tapped phone made;
+## pointing left, green, for one it took.
+func _draw_arrow(p: Vector2, outgoing: bool) -> void:
+	var col := UiStyle.AMBER if outgoing else UiStyle.GREEN
+	for i in 3:
+		var tip_x := 4 - i if outgoing else i
+		draw_rect(Rect2(p + Vector2(tip_x, 2 - i), Vector2(1, 1 + 2 * i)), col)
+	draw_rect(Rect2(p + Vector2(0 if outgoing else 2, 2), Vector2(3, 1)), col)
 
 
 func _voice_col(side: String) -> Color:

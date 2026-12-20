@@ -18,6 +18,14 @@ static func unread_count(wire: Dictionary) -> int:
 	return wire.intercepts.filter(func(i): return not i.read).size()
 
 
+## "out" when the tapped phone made the call, "in" when it took it.
+static func direction(i: Dictionary) -> String:
+	if i.has("direction"):
+		return i.direction
+	var lines: Array = i.get("lines", [])
+	return "in" if not lines.is_empty() and lines[0].speaker == "b" else "out"
+
+
 static func intercept(wire: Dictionary, intercept_id: String) -> Dictionary:
 	for i: Dictionary in wire.intercepts:
 		if i.id == intercept_id:
