@@ -1,6 +1,6 @@
 class_name FilesScreen
 extends CloseupScreen
-## The case files: a manila folder with three tabs.
+## The case files: a manila folder with tabs.
 ##   SUSPECTS  everyone the unit knows of. Pick one for their file: mugshot (or
 ##             NO PHOTO), each detail and where it came from, probable cause,
 ##             custody, wiretap, where the player put them on the board, then a
@@ -9,6 +9,8 @@ extends CloseupScreen
 ##             type, probable cause, people and crimes tied to it, history.
 ##   EVIDENCE  every piece of evidence, newest first.
 ##   CRIMES    every crime the unit has heard of.
+##   REPORTS   the sergeant's notes on every week so far, newest first
+##             (weekly_report module); the same notes pop up after End Week.
 ## Everything comes from what the player knows (knowledge, and the jobs,
 ## wiretap and board sections), never the sim's truth.
 ## Anything that has a file of its own (a suspect, a place, a crime, a piece of
@@ -16,8 +18,9 @@ extends CloseupScreen
 ## that file (open_file). Text with links is an Array of segments, each
 ## [text, link or null], link = {tab, id}.
 
-const TABS := ["suspects", "locations", "evidence", "crimes"]
+const TABS := ["suspects", "locations", "evidence", "crimes", "reports"]
 const LIST_W := 150
+const REPORT_LIST_W := 70
 const ROW := 13
 static var LINK := GamePalette.snap(Color("7a1424"))       # links to other files
 static var LINK_HOT := GamePalette.snap(Color("b8404e"))
@@ -27,6 +30,7 @@ const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "hom
 var _tab := "suspects"
 var _selected := ""
 var _selected_place := ""
+var _selected_week := 0     # reports tab: 0 = the latest
 var _focus := ""          # evidence or crime row a link pointed at, highlighted
 var _focus_scroll := false  # scroll _focus into view on the next draw
 var _list_scroll := 0
@@ -75,6 +79,11 @@ func open_file(tab: String, id := "") -> void:
 	elif tab == "locations" and id != "":
 		_selected_place = id
 		ids = location_ids(_k())
+	elif tab == "reports":
+		_selected_week = int(id) if id != "" else 0
+		ids = report_weeks()
+		id = str(_selected_week)
+		ids = ids.map(func(w): return str(w))
 	_focus = id if tab == "evidence" or tab == "crimes" else ""
 	_focus_scroll = _focus != ""
 	if not ids.is_empty():
@@ -87,6 +96,23 @@ func open_file(tab: String, id := "") -> void:
 
 func _k() -> Dictionary:
 	return Game.ctx.state.section(&"knowledge")
+
+
+## Weeks with notes, newest first.
+static func report_weeks() -> Array:
+	var out: Array = []
+	for r: Dictionary in Game.ctx.state.section(&"weekly_report").get("reports", []):
+		out.append(int(r.week))
+	out.sort()
+	out.reverse()
+	return out
+
+
+static func report_for(week: int) -> Dictionary:
+	for r: Dictionary in Game.ctx.state.section(&"weekly_report").get("reports", []):
+		if int(r.week) == week:
+			return r
+	return {}
 
 
 ## Known people, sorted by how the files name them.
@@ -265,12 +291,15 @@ func _gui_input(event: InputEvent) -> void:
 							"place":
 								_selected_place = h.id
 								_page_scroll = 0
+							"week":
+								_selected_week = int(h.id)
+								_page_scroll = 0
 							"link":
 								open_file(h.tab, h.id)
 						break
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				var d := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
-				if (_tab == "suspects" or _tab == "locations") and p.x < content_rect().position.x + LIST_W:
+				if (_tab == "suspects" or _tab == "locations" or _tab == "reports") and p.x < content_rect().position.x + _list_w():
 					_list_scroll = maxi(0, _list_scroll + d)
 				else:
 					_page_scroll = maxi(0, _page_scroll + d)
@@ -310,6 +339,8 @@ func _draw() -> void:
 			_draw_evidence(page)
 		"crimes":
 			_draw_crimes(page)
+		"reports":
+			_draw_reports(page)
 
 
 func _paper(r: Rect2) -> void:
@@ -587,6 +618,49 @@ func _draw_crimes(r: Rect2) -> void:
 				[", scene searched" if c.get("searched", false) else "", null]]]})
 	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
 	_table(r, "CRIMES (%d)" % rows.size(), ["WK", "CRIME", "WHERE", "DETAIL"], [24, 60, 150, 0], rows)
+
+
+func _list_w() -> int:
+	return REPORT_LIST_W if _tab == "reports" else LIST_W
+
+
+func _draw_reports(r: Rect2) -> void:
+	var weeks := report_weeks()
+	var list := Rect2(r.position, Vector2(REPORT_LIST_W, r.size.y))
+	_paper(list)
+	UiStyle.text(self, list.position + Vector2(4, 3), "WEEKS (%d)" % weeks.size(), _ink_dim(), false)
+	if not Game.ctx.has_module(&"weekly_report"):
+		UiStyle.text(self, list.position + Vector2(4, 18), "SWITCHED OFF", _ink_dim(), false)
+	if weeks.is_empty():
+		var empty := Rect2(list.end.x + 4, r.position.y, r.size.x - REPORT_LIST_W - 4, r.size.y)
+		_paper(empty)
+		UiStyle.text(self, empty.position + Vector2(6, 6), "NO REPORTS YET. END THE WEEK FOR THE FIRST.", _ink_dim(), false)
+		return
+	if not weeks.has(_selected_week):
+		_selected_week = weeks[0]
+	var y := list.position.y + 16
+	_list_scroll = clampi(_list_scroll, 0, maxi(0, weeks.size() - 1))
+	for i in range(_list_scroll, weeks.size()):
+		if y + ROW > list.end.y - 2:
+			break
+		var w: int = weeks[i]
+		var row := Rect2(list.position.x + 1, y, list.size.x - 2, ROW)
+		if w == _selected_week:
+			draw_rect(row, GamePalette.snap(Color("e0c070")))
+		elif row.has_point(_hover):
+			draw_rect(row, GamePalette.snap(Color("e8e2cc")))
+		UiStyle.text(self, row.position + Vector2(4, 2), "WEEK %d" % w, _ink(), false)
+		_hits.append({"rect": row, "kind": "week", "id": str(w)})
+		y += ROW
+	var pad := Rect2(list.end.x + 4, r.position.y, r.size.x - REPORT_LIST_W - 4, r.size.y)
+	var rows := ReportNotes.rows(report_for(_selected_week), ReportNotes.text_width_for(pad.size.x), _k())
+	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - 1))
+	# names in the notes link to their files, like everywhere else in the files
+	var fit := ReportNotes.draw_pad(self, pad, "SGT'S NOTES - WEEK %d" % _selected_week, rows, _page_scroll, _hits, _hover)
+	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - fit))
+	if rows.size() > fit:
+		var more := "%d-%d OF %d" % [_page_scroll + 1, mini(_page_scroll + fit, rows.size()), rows.size()]
+		UiStyle.text(self, Vector2(pad.end.x - UiStyle.text_width(more) - 6, pad.position.y + 8), more, ReportNotes.INK_DIM, false)
 
 
 ## A simple ruled table. widths of 0 take the rest of the row.

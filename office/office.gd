@@ -8,6 +8,8 @@ const STRIP_H := 72
 
 var _strip: ControlStrip
 var _options: OptionsMenu
+var _report: ReportPopup
+var _files: FilesScreen
 var _view: Control
 var _sections := {}
 var _current: StringName = &""
@@ -30,6 +32,7 @@ func _ready() -> void:
 	_add_section(&"office", hub)
 	var board := BoardScreen.new()
 	var files := FilesScreen.new()
+	_files = files
 	board.file_requested.connect(func(tab: String, id: String) -> void:
 		files.open_file(tab, id)
 		show_section(&"files"))
@@ -52,6 +55,18 @@ func _ready() -> void:
 	_options.position = Vector2.ZERO
 	_options.size = Vector2(640, 360)
 	add_child(_options)
+
+	# The week's notes, over everything after End Week (modal, above the menu).
+	_report = ReportPopup.new()
+	_report.position = Vector2.ZERO
+	_report.size = Vector2(640, 360)
+	_report.open_files.connect(func(week: int) -> void:
+		_files.open_file("reports", str(week))
+		show_section(&"files"))
+	_report.open_link.connect(func(tab: String, id: String) -> void:
+		_files.open_file(tab, id)
+		show_section(&"files"))
+	add_child(_report)
 
 	show_section(resume)
 	_refresh()
@@ -92,8 +107,14 @@ func current_section() -> StringName:
 
 
 func _on_end_week() -> void:
+	var ended: int = Game.ctx.state.week
 	Game.ctx.end_week()
 	_refresh()
+	_report.open(ended)
+
+
+func report_popup() -> ReportPopup:
+	return _report
 
 
 func _refresh() -> void:
