@@ -46,3 +46,22 @@ func test_links_match_board_ids() -> void:
 	check_eq(FilesScreen.crime_place(k, k.incidents[0]), "c1", "a crime logged by place name finds its place")
 	var segs := FilesScreen.crime_segs(k, k.incidents[0])
 	check_eq(segs[2][1], {"tab": "suspects", "id": "p"}, "a known victim links to their file")
+
+
+func test_murders_board_columns() -> void:
+	var k := {"people": {"p1": {"facts": {}, "evidence": []}, "p2": {"facts": {}, "evidence": []}}, "places": {},
+		"items": {"gun_1": {"label": "Gun 1", "kind": "gun", "crime": "", "crimes": ["crime_2"], "tags": {}},
+			"casing_1": {"label": "Casing 1", "kind": "casing", "crime": "crime_1", "crimes": [], "tags": {}}},
+		"incidents": [
+			{"id": "crime_1", "kind": "murder", "week": 1, "day": 2, "minute": 60, "victim_name": "A"},
+			{"id": "crime_9", "kind": "shooting", "week": 2},
+			{"id": "crime_2", "kind": "murder", "week": 3, "day": 1, "minute": 10, "victim_name": "B"}]}
+	var links := [["crime/crime_1", "p2"], ["crime/crime_1", "p1"], ["ev/1", "p1"]]
+	var cols := BoardScreen.murder_columns(k, links)
+	check_eq(cols.size(), 2, "murders only")
+	check_eq(cols[0].card, "crime/crime_2", "newest first")
+	check_eq(cols[0].evidence, ["item/gun_1"], "ballistics ties the gun")
+	check_eq(cols[1].evidence, ["item/casing_1"], "recovered at the scene")
+	check_eq(cols[1].suspects, ["p1", "p2"], "people tied by string")
+	check_eq(BoardScreen.base_id("m1|item/gun_1"), "item/gun_1", "column prefix stripped")
+	check_eq(BoardScreen.base_id("p1"), "p1", "plain id kept")
