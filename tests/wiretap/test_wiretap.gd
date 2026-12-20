@@ -242,6 +242,8 @@ func test_calls_about_real_hits_read_as_their_lingo_line() -> void:
 	var ctx := _game()
 	var city := _city(ctx)
 	var rh: String = CityQueries.people_with_rank(city, "right_hand", "harbour_boys")[0]
+	city.gangs.harbour_boys.aggression = 10.0   # hits are rare; make sure some are ordered
+	city.gangs.harbour_boys.money = 100000
 	_tap(ctx, rh)
 	for n in 6:
 		_monitored_week(ctx, rh)

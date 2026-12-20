@@ -30,8 +30,8 @@ extends GameModule
 ##   ballistics     on a gun or casing: which other recovered items the same
 ##                  gun fired, and so which crimes it is tied to.
 ## Results reach the player only through events the knowledge module stores:
-##   item_found         {item, kind, where, source, person?}
-##   item_tag_learned   {item, tag, value, source}
+##   item_found         {item, kind, where, source, person?, crime?}: crime when recovered at a scene
+##   item_tag_learned   {item, tag, value, source, crimes?}: ballistics names the crimes it ties the item to
 ##   scene_searched     {crime}
 ##   evidence_found     {kind, person, detail, source}
 ##
@@ -180,7 +180,7 @@ func _do_liaise_scene(ctx: GameContext, p: Dictionary) -> String:
 		if item.location == "scene" and item.crime == p.target:
 			item.location = "police"
 			found += 1
-			ctx.bus.publish(&"item_found", {"item": item_id, "kind": item.kind,
+			ctx.bus.publish(&"item_found", {"item": item_id, "kind": item.kind, "crime": p.target,
 				"where": "Recovered at the scene of %s's murder" % city.people[crime.victim].name, "source": source})
 	ctx.bus.publish(&"scene_searched", {"crime": p.target})
 	if found == 0:
