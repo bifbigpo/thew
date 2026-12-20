@@ -59,7 +59,7 @@ func test_player_actions_get_feedback() -> void:
 	ctx.bus.publish(&"suspect_charged", {"person": person})
 	ctx.end_week()
 	var street: Array = _reports(ctx)[1].street
-	check(street.any(func(t): return String(t).begins_with("Charged ")), "charge noted: %s" % [street])
+	check(street.any(func(t): return t is String and t.begins_with("Charged ")), "charge noted: %s" % [street])
 	JobRules._data = {}
 
 
@@ -79,7 +79,7 @@ func test_murders_are_reported() -> void:
 	for i in 20:
 		ctx.end_week()
 		for t in _reports(ctx).back().street:
-			if String(t).begins_with("Murder reported"):
+			if String(t.text if t is Dictionary else t).begins_with("Murder reported"):
 				found = true
 		if found:
 			break
@@ -135,4 +135,40 @@ func test_a_tap_signed_this_week_is_noted_as_live_next_week() -> void:
 	var wire: Array = _reports(ctx)[0].wire
 	check(wire.any(func(t): return String(t).contains("goes live week %d" % (week + 1))), "live next week: %s" % [wire])
 	check(not wire.any(func(t): return String(t).begins_with("Tap up")), "not called up yet")
+	JobRules._data = {}
+
+
+func test_known_names_link_to_their_files() -> void:
+	var k := {"people": {"p1": {"label": "?", "facts": {"name": {"value": "Femi Asante"}, "street_name": {"value": "Fem"}}, "evidence": []}},
+		"places": {"c1": {"name": "Dock Street and Mast Court", "kind": "corner"}, "c2": {"name": "Dock Street", "kind": "corner"}},
+		"items": {}}
+	var t := ReportNotes.link_targets(k)
+	var segs := ReportNotes.segments("Stopped and ID'd Femi Asante at Dock Street and Mast Court. Femur, Fem.", [], t)
+	var links: Array = segs.filter(func(s): return s[1] != null)
+	check_eq(links.size(), 3, "name, longest place, street name: %s" % [segs])
+	check_eq(links[0][1], {"tab": "suspects", "id": "p1"}, "person")
+	check_eq(links[1][0], "Dock Street and Mast Court", "the longer place name wins")
+	check_eq(links[2][0], "Fem", "whole words only, not inside Femur")
+
+
+func test_murders_link_to_the_crime() -> void:
+	var ctx := _game()
+	var found: Dictionary = {}
+	for i in 20:
+		ctx.end_week()
+		for t in _reports(ctx).back().street:
+			if t is Dictionary and String(t.text).begins_with("Murder reported"):
+				found = t
+		if not found.is_empty():
+			break
+	check(not found.is_empty(), "a murder within 20 weeks")
+	if not found.is_empty():
+		check_eq(String(found.links[0][1].tab), "crimes", "links to the crimes tab")
+		var rows := ReportNotes.rows(_reports(ctx).back(), 300, ctx.state.section(&"knowledge"))
+		var linked := false
+		for row: Dictionary in rows:
+			for w: Dictionary in row.words:
+				if w.link is Dictionary and w.link.tab == "crimes":
+					linked = true
+		check(linked, "a word in the laid-out notes carries the crime link")
 	JobRules._data = {}

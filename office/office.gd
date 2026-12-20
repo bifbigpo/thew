@@ -63,6 +63,9 @@ func _ready() -> void:
 	_report.open_files.connect(func(week: int) -> void:
 		_files.open_file("reports", str(week))
 		show_section(&"files"))
+	_report.open_link.connect(func(tab: String, id: String) -> void:
+		_files.open_file(tab, id)
+		show_section(&"files"))
 	add_child(_report)
 
 	show_section(resume)

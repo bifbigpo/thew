@@ -13,7 +13,10 @@ extends GameModule
 ## then published as week_report_ready {week}.
 ##
 ## State section "weekly_report":
-##   reports  [{week, squad [{name, lines [{text, ok}]}], street [], wire [], desk []}], oldest first
+##   reports  [{week, squad [{name, lines [{text, ok}]}], street [], wire [], desk []}], oldest first.
+##            A street/wire/desk note is a String, or {text, links [[words, {tab, id}]]}
+##            where it links words to a case file of its own (a crime). Names of
+##            suspects, places and items are linked when the notes are shown.
 ##   draft    the week being gathered: {week, events [{section, text}], officers {id -> name},
 ##            satisfaction, results [{officer, job, success, summary}]}
 
@@ -96,7 +99,7 @@ func _write_up(ctx: GameContext) -> void:
 	var d := _draft(ctx)
 	var week := ctx.state.week
 	var r := {"week": week, "squad": _squad(ctx, d), "street": [], "wire": [], "desk": []}
-	for m: String in _murders(ctx, week):
+	for m: Dictionary in _murders(ctx, week):
 		r.street.append(m)
 	for e: Dictionary in d.events:
 		r[e.section].append(e.text)
@@ -152,8 +155,12 @@ func _murders(ctx: GameContext, week: int) -> Array:
 			continue
 		var victim := String(i.get("victim_name", ""))
 		var where := String(i.get("place_name", ""))
-		out.append("%s reported%s.%s" % [String(i.get("kind", "crime")).capitalize(),
-			(" at " + where) if where != "" else "", (" Victim: %s." % victim) if victim != "" else ""])
+		var kind := String(i.get("kind", "crime")).capitalize()
+		var id := String(i.get("id", ""))
+		var key := "crime/" + (id if id != "" else str(k.incidents.find(i)))   # as the case files key it
+		out.append({"text": "%s reported%s.%s" % [kind, (" at " + where) if where != "" else "",
+			(" Victim: %s." % victim) if victim != "" else ""],
+			"links": [[kind, {"tab": "crimes", "id": key}]]})
 	return out
 
 

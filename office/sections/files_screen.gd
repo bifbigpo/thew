@@ -653,9 +653,10 @@ func _draw_reports(r: Rect2) -> void:
 		_hits.append({"rect": row, "kind": "week", "id": str(w)})
 		y += ROW
 	var pad := Rect2(list.end.x + 4, r.position.y, r.size.x - REPORT_LIST_W - 4, r.size.y)
-	var rows := ReportNotes.rows(report_for(_selected_week), ReportNotes.text_width_for(pad.size.x))
+	var rows := ReportNotes.rows(report_for(_selected_week), ReportNotes.text_width_for(pad.size.x), _k())
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - 1))
-	var fit := ReportNotes.draw_pad(self, pad, "SGT'S NOTES - WEEK %d" % _selected_week, rows, _page_scroll)
+	# names in the notes link to their files, like everywhere else in the files
+	var fit := ReportNotes.draw_pad(self, pad, "SGT'S NOTES - WEEK %d" % _selected_week, rows, _page_scroll, _hits, _hover)
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - fit))
 	if rows.size() > fit:
 		var more := "%d-%d OF %d" % [_page_scroll + 1, mini(_page_scroll + fit, rows.size()), rows.size()]

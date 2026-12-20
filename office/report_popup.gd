@@ -6,6 +6,7 @@ extends Control
 
 signal closed
 signal open_files(week: int)
+signal open_link(tab: String, id: String)
 
 const PAD_SIZE := Vector2(440, 320)
 
@@ -15,6 +16,7 @@ var _rows: Array = []
 var _scroll := 0
 var _fit := 0
 var _hover := Vector2(-1, -1)
+var _hits: Array = []
 
 
 func _init() -> void:
@@ -32,7 +34,7 @@ func open(for_week: int) -> void:
 	if _report.is_empty():
 		return
 	week = for_week
-	_rows = ReportNotes.rows(_report, ReportNotes.text_width_for(PAD_SIZE.x))
+	_rows = ReportNotes.rows(_report, ReportNotes.text_width_for(PAD_SIZE.x), Game.ctx.state.section(&"knowledge"))
 	_scroll = 0
 	visible = true
 	queue_redraw()
@@ -70,6 +72,12 @@ func _gui_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN:
 				_scroll_by(1)
 			MOUSE_BUTTON_LEFT:
+				for h: Dictionary in _hits:
+					if (h.rect as Rect2).has_point(event.position):
+						close()
+						open_link.emit(h.tab, h.id)
+						accept_event()
+						return
 				if _button(0).has_point(event.position):
 					close()
 				elif _button(1).has_point(event.position):
@@ -102,7 +110,10 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(UiStyle.SHADOW, 0.7))
 	var p := _pad()
 	var body := Rect2(p.position, p.size - Vector2(0, 24))
-	_fit = ReportNotes.draw_pad(self, body, "SGT'S NOTES - WEEK %d" % week, _rows, _scroll)
+	_hits.clear()
+	_fit = ReportNotes.draw_pad(self, body, "SGT'S NOTES - WEEK %d" % week, _rows, _scroll, _hits, _hover)
+	var over_link := _hits.any(func(h): return (h.rect as Rect2).has_point(_hover))
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if over_link else Control.CURSOR_ARROW
 	# the pad's last strip holds the buttons
 	draw_rect(Rect2(p.position.x, body.end.y, p.size.x, 24), ReportNotes.PAD)
 	UiStyle.frame(self, Rect2(p.position.x, body.end.y - 1, p.size.x, 25), ReportNotes.PAD_EDGE)
