@@ -141,6 +141,61 @@ static func targets(ctx: GameContext, job_id: String) -> Array:
 	return out
 
 
+## The short name of an action's target: the place, the person's best-known
+## name, the crime or the item. "" when the job has no target.
+static func target_name(ctx: GameContext, action: Dictionary) -> String:
+	var t := String(action.get("target", ""))
+	if t == "":
+		return ""
+	var k: Dictionary = ctx.state.section(&"knowledge")
+	match String(JobRules.job(action.job).get("target", "none")):
+		"place":
+			return String(k.get("places", {}).get(t, {}).get("name", t))
+		"person":
+			return KnowledgeQueries.display_name(k, t) if k.get("people", {}).has(t) else t
+		"incident":
+			var i := KnowledgeQueries.incident(k, t)
+			return "%s, %s" % [i.get("kind", "crime"), i.get("place_name", "")] if not i.is_empty() else t
+		"item":
+			return String(k.get("items", {}).get(t, {}).get("label", t))
+	return t
+
+
+## Splits text into at most max_lines lines no wider than width pixels; the
+## last line is cut short with a full stop if the text runs on.
+static func wrap_lines(text: String, width: int, max_lines: int) -> Array[String]:
+	var out: Array[String] = []
+	if text == "" or max_lines <= 0:
+		return out
+	var line := ""
+	var words := text.split(" ", false)
+	var i := 0
+	while i < words.size():
+		var next: String = words[i] if line == "" else line + " " + words[i]
+		if UiStyle.text_width(next) <= width:
+			line = next
+			i += 1
+			continue
+		if line == "":   # one word too wide: cut it
+			line = words[i]
+			while line.length() > 1 and UiStyle.text_width(line) > width:
+				line = line.left(line.length() - 1)
+			i += 1
+		out.append(line)
+		line = ""
+		if out.size() == max_lines:
+			break
+	if line != "" and out.size() < max_lines:
+		out.append(line)
+	if i < words.size() and not out.is_empty():
+		# out of lines: fill the last one with as much of the rest as fits
+		var last := out[out.size() - 1] + " " + " ".join(words.slice(i))
+		while last.length() > 1 and UiStyle.text_width(last + ".") > width:
+			last = last.left(last.length() - 1)
+		out[out.size() - 1] = last.strip_edges() + "."
+	return out
+
+
 ## How an action reads in the plan list.
 static func action_label(ctx: GameContext, action: Dictionary) -> String:
 	var j := JobRules.job(action.job)
@@ -556,6 +611,10 @@ func _draw_block(cal: Rect2, o: Dictionary, a: Dictionary, tired: bool, hot: boo
 			UiStyle.text(self, br.position + Vector2(4, 1), _fit(label, int((br.size.x - 6) / 6)), UiStyle.TEXT if not moving else UiStyle.TEXT_DIM, false)
 			if br.size.y >= 22:
 				UiStyle.text(self, br.position + Vector2(4, 11), "%dH%s" % [int(a.get("hours", 1)), " ZZ" if tired else ""], UiStyle.RED if tired else UiStyle.TEXT_DIM, false)
+			# the target underneath, wrapped over whatever lines the block has room for
+			var lines: Array[String] = wrap_lines(target_name(Game.ctx, a).to_upper(), int(br.size.x) - 6, int((br.size.y - 21) / 10))
+			for n in lines.size():
+				UiStyle.text(self, br.position + Vector2(4, 21 + n * 10), lines[n], UiStyle.EDGE_HI if not moving else UiStyle.TEXT_DIM, false)
 
 
 func _draw_ghost(cal: Rect2, a: Dictionary, ok: bool) -> void:

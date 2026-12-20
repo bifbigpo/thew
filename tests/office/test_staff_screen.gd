@@ -51,3 +51,14 @@ func test_diary_cells_and_blocks_line_up() -> void:
 	var rects := StaffScreen.block_rects(cal, night)
 	check_eq(rects.size(), 2, "a job past midnight splits in two")
 	check_eq(StaffScreen.cell_at(cal, (rects[1] as Rect2).position + Vector2(2, 2)), Vector2i(2, 0), "carries on Wednesday")
+
+
+func test_targets_wrap_to_fit_a_job_box() -> void:
+	var lines := StaffScreen.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 4)
+	check(lines.size() >= 2, "wrapped: %s" % [lines])
+	for l in lines:
+		check(UiStyle.text_width(l) <= 54, "%s fits" % l)
+	var cut := StaffScreen.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 1)
+	check_eq(cut.size(), 1, "one line when there's room for one")
+	check(cut[0].ends_with("."), "cut short with a full stop")
+	check(StaffScreen.wrap_lines("", 54, 3).is_empty(), "nothing for no target")
