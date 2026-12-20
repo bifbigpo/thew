@@ -123,3 +123,16 @@ func test_wire_costs_and_ended_taps_are_noted() -> void:
 	check(r.wire.any(func(t): return String(t).contains("555-0100")), "tap ended noted: %s" % [r.wire])
 	check(r.desk.any(func(t): return String(t).contains("Wire lines $50")), "wire line cost: %s" % [r.desk])
 	JobRules._data = {}
+
+
+func test_a_tap_signed_this_week_is_noted_as_live_next_week() -> void:
+	var ctx := _game()
+	var week: int = ctx.state.week
+	ctx.state.section(&"wiretap").taps["555-0101"] = {"person": "", "label": "x", "started_week": week + 1,
+		"ends_week": week + 4, "status": "active"}
+	ctx.bus.publish(&"tap_started", {"phone": "555-0101", "person": ""})
+	ctx.end_week()
+	var wire: Array = _reports(ctx)[0].wire
+	check(wire.any(func(t): return String(t).contains("goes live week %d" % (week + 1))), "live next week: %s" % [wire])
+	check(not wire.any(func(t): return String(t).begins_with("Tap up")), "not called up yet")
+	JobRules._data = {}

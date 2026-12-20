@@ -45,7 +45,14 @@ func register(ctx: GameContext) -> void:
 		_note(ctx, "desk", "Command sent over a candidate: %s. See the staff board." % _candidate_name(ctx, p.candidate)))
 	# The wire
 	b.subscribe(&"tap_started", func(p: Dictionary):
-		_note(ctx, "wire", "Tap up on %s (%s)." % [_who(ctx, p.get("person", "")), p.phone]))
+		# A tap from a warrant signed this week goes live the week after.
+		var tap: Dictionary = ctx.state.section(&"wiretap").get("taps", {}).get(p.phone, {})
+		var start := int(tap.get("started_week", ctx.state.week))
+		var who := "%s (%s)" % [_who(ctx, p.get("person", "")), p.phone]
+		if start > ctx.state.week:
+			_note(ctx, "wire", "Tap on %s goes live week %d." % [who, start])
+		else:
+			_note(ctx, "wire", "Tap up on %s." % who))
 	b.subscribe(&"tap_ended", func(p: Dictionary):
 		_note(ctx, "wire", "Warrant ran out. The tap on %s (%s) is down." % [_who(ctx, p.get("person", "")), p.phone]))
 	b.subscribe(&"intercepts_ready", func(p: Dictionary):
