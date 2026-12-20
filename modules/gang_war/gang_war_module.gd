@@ -1,11 +1,18 @@
 extends GameModule
 ## Wars between gangs. Switch this module off and the gangs live side by side.
 ##
-## Rules (Liam, 2026-12-17; values in content/city/setup.json and the gang files):
+## Rules (Liam, 2026-12-17, hit rules 2026-12-20; values in
+## content/city/setup.json "hits" and the gang files):
 ## - The gangs listed in setup.json "wars" start the game at war.
-## - Each week each side's leader or right hand (if either is free) may
-##   authorise hits: one if a roll beats the leader's aggression, and another
-##   if a roll beats their recklessness.
+## - Each week each side may order one hit, if its leader or right hand is
+##   free, it has an enforcer who isn't lying low, and it can pay hit_cost.
+##   The chance (HitOdds.chance) starts from base_chance, scaled up by the
+##   leader's aggression and recklessness; it rises by retaliation_bonus for a
+##   few weeks after one of its own people is shot, so murders come in
+##   clusters; and it drops while the gang lies low: after its own murders
+##   (police activity), after arrests of its people (heat), and while it is
+##   cautious after a raid. Aim: about 1-3 murders a month across the city.
+## - The enforcer who carried out a hit lies low for enforcer_rest_weeks.
 ## - Enforcers carry out hits on people working the rival corner their gang is
 ##   trying to take over. A hit kills its target at hit_chance.
 ## - A corner with nobody left on it is taken over. The attacker staffs it
@@ -28,7 +35,9 @@ extends GameModule
 ##
 ## State section "gang_war":
 ##   wars    [{sides [a, b], active, start_corners {gang -> n}, targets {gang -> place}, loser, ended_week}]
-##   hits    [{crime, week, day, minute, gang, enforcer, authorised_by, victim, place, killed}]
+##   hits    [{crime, week, day, minute, gang, victim_gang, enforcer, authorised_by, victim, place, killed}]
+##   arrests [{week, gang}]: the gang's people arrested (heat)
+##   resting enforcer -> last week they lie low
 
 const SETUP_PATH := "res://content/city/setup.json"
 const MAX_CORNERS_PER_LIEUTENANT := 3
@@ -40,6 +49,7 @@ func register(ctx: GameContext) -> void:
 	_setup = Content.load_json(SETUP_PATH)
 	# After city_sim has made the week's calls.
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts, 10)
+	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _on_arrested(ctx, p))
 
 
 func new_game(ctx: GameContext) -> void:
@@ -47,6 +57,8 @@ func new_game(ctx: GameContext) -> void:
 	var city := _city(ctx)
 	s.wars = []
 	s.hits = []
+	s.arrests = []
+	s.resting = {}
 	for pair: Array in _setup.get("wars", []):
 		var start := {}
 		for g: String in pair:
@@ -64,41 +76,83 @@ func _on_city_acts(ctx: GameContext) -> void:
 		_check_give_up(ctx, war)
 
 
+func _on_arrested(ctx: GameContext, p: Dictionary) -> void:
+	var person: Dictionary = _city(ctx).people.get(p.person, {})
+	if not person.is_empty():
+		state(ctx).get_or_add("arrests", []).append({"week": ctx.state.week, "gang": person.gang})
+
+
+func _rules() -> Dictionary:
+	return _setup.get("hits", {})
+
+
 func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) -> void:
 	var city := _city(ctx)
 	var gang: Dictionary = city.gangs[gang_id]
 	var r := rng(ctx)
+	var rules := _rules()
 	var boss := _authoriser(city, gang_id)
-	if boss == "":
-		return
-	var hits := (1 if r.randf() < gang.aggression else 0) + (1 if r.randf() < gang.recklessness else 0)
 	var target := _target_corner(city, war, gang_id, rival)
-	if target == "":
-		return
-	for i in hits:
-		var enforcers := _active(city, CityQueries.people_with_rank(city, "enforcer", gang_id))
-		var victims := _people_on(city, target)
-		if enforcers.is_empty() or victims.is_empty():
-			break
+	var enforcers := _free_enforcers(ctx, gang_id)
+	var cost := int(rules.get("hit_cost", 0))
+	var victims := _people_on(city, target) if target != "" else []
+	var able: bool = boss != "" and not enforcers.is_empty() and not victims.is_empty() and gang.money >= cost
+	if able and r.randf() < HitOdds.chance(rules, gang, _pressure(ctx, gang_id)):
 		var enforcer: String = enforcers[r.randi_range(0, enforcers.size() - 1)]
 		var victim: String = victims[r.randi_range(0, victims.size() - 1)]
-		var killed := r.randf() < float(_setup.get("hit_chance", 0.5))
-		var crime := "crime_%d" % (state(ctx).hits.size() + 1)
-		var when := {"week": ctx.state.week, "day": r.randi_range(1, 7), "minute": r.randi_range(0, 1439)}
-		state(ctx).hits.append({"crime": crime, "gang": gang_id, "enforcer": enforcer, "authorised_by": boss,
-			"victim": victim, "place": target, "killed": killed}.merged(when))
-		var action := {"gang": gang_id, "place": target, "crime": crime}.merged(when)
-		ctx.bus.publish(&"gang_action", {"kind": "hit_ordered", "from": boss, "to": enforcer}.merged(action))
-		ctx.bus.publish(&"shooting", {"crime": crime, "gang": gang_id, "shooter": enforcer, "authorised_by": boss,
-			"victim": victim, "place": target, "killed": killed}.merged(when))
-		if killed:
-			ctx.bus.publish(&"person_killed", {"person": victim})
-			ctx.bus.publish(&"murder", {"crime": crime, "gang": gang_id, "victim": victim, "place": target}.merged(when))
-			ctx.bus.publish(&"gang_action", {"kind": "hit_done", "from": enforcer, "to": boss}.merged(action))
-	if _people_on(city, target).is_empty() and _nobody_can_fill(city, target):
+		_hit(ctx, gang_id, rival, boss, enforcer, victim, target, r)
+		if cost > 0:
+			ctx.bus.publish(&"gang_paid", {"gang": gang_id, "kind": "hit", "amount": cost})
+		state(ctx).get_or_add("resting", {})[enforcer] = ctx.state.week + int(rules.get("enforcer_rest_weeks", 0))
+	if target != "" and _people_on(city, target).is_empty() and _nobody_can_fill(city, target):
 		_take_corner(ctx, gang_id, target)
 		war.targets.erase(gang_id)
 	_hire_muscle(ctx, gang_id)
+
+
+func _hit(ctx: GameContext, gang_id: String, rival: String, boss: String, enforcer: String, victim: String,
+		target: String, r: RandomNumberGenerator) -> void:
+	var killed := r.randf() < float(_setup.get("hit_chance", 0.5))
+	var crime := "crime_%d" % (state(ctx).hits.size() + 1)
+	var when := {"week": ctx.state.week, "day": r.randi_range(1, 7), "minute": r.randi_range(0, 1439)}
+	state(ctx).hits.append({"crime": crime, "gang": gang_id, "victim_gang": rival, "enforcer": enforcer,
+		"authorised_by": boss, "victim": victim, "place": target, "killed": killed}.merged(when))
+	var action := {"gang": gang_id, "place": target, "crime": crime}.merged(when)
+	ctx.bus.publish(&"gang_action", {"kind": "hit_ordered", "from": boss, "to": enforcer}.merged(action))
+	ctx.bus.publish(&"shooting", {"crime": crime, "gang": gang_id, "shooter": enforcer, "authorised_by": boss,
+		"victim": victim, "place": target, "killed": killed}.merged(when))
+	if killed:
+		ctx.bus.publish(&"person_killed", {"person": victim})
+		ctx.bus.publish(&"murder", {"crime": crime, "gang": gang_id, "victim": victim, "place": target}.merged(when))
+		ctx.bus.publish(&"gang_action", {"kind": "hit_done", "from": enforcer, "to": boss}.merged(action))
+
+
+## What a gang weighs this week before ordering a hit (see HitOdds.chance).
+func _pressure(ctx: GameContext, gang_id: String) -> Dictionary:
+	var s := state(ctx)
+	var rules := _rules()
+	var week: int = ctx.state.week
+	var shot := false
+	var own_murders := 0
+	for h: Dictionary in s.hits:
+		var ago := week - int(h.week)
+		if h.get("victim_gang", "") == gang_id and ago < int(rules.get("retaliation_weeks", 0)):
+			shot = true
+		if h.gang == gang_id and h.killed and ago < int(rules.get("murder_lay_low_weeks", 0)):
+			own_murders += 1
+	var arrests := 0
+	for a: Dictionary in s.get("arrests", []):
+		if a.gang == gang_id and week - int(a.week) < int(rules.get("arrest_heat_weeks", 0)):
+			arrests += 1
+	var cautious := week <= int(_city(ctx).gangs[gang_id].get("cautious_until", 0))
+	return {"shot_at": shot, "own_murders": own_murders, "arrests": arrests, "cautious": cautious}
+
+
+## Active enforcers not lying low after a hit.
+func _free_enforcers(ctx: GameContext, gang_id: String) -> Array:
+	var resting: Dictionary = state(ctx).get("resting", {})
+	return _active(_city(ctx), CityQueries.people_with_rank(_city(ctx), "enforcer", gang_id)).filter(
+		func(e): return int(resting.get(e, 0)) < ctx.state.week)
 
 
 ## Who authorises hits: the right hand if free, otherwise the leader, or "".

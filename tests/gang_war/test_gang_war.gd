@@ -159,3 +159,39 @@ func test_a_dumb_gang_says_where_the_gun_went() -> void:
 	check(not calls.is_empty(), "no disposal calls")
 	for c: Dictionary in calls:
 		check(c.line.contains(city.places[c.mentions[0]].name), "names the corner: " + c.line)
+
+
+func test_hit_odds_rise_after_being_shot_and_fall_while_lying_low() -> void:
+	var rules := {"base_chance": 0.1, "retaliation_bonus": 0.3, "murder_lay_low": 0.5, "arrest_lay_low": 0.8, "raid_lay_low": 0.4}
+	var gang := {"aggression": 0.6, "recklessness": 0.4}
+	var calm := HitOdds.chance(rules, gang, {})
+	check(absf(calm - 0.18) < 0.001, "base x (1 + 0.6 + 0.2): %s" % calm)
+	check(HitOdds.chance(rules, gang, {"shot_at": true}) > calm, "retaliation")
+	check(HitOdds.chance(rules, gang, {"own_murders": 1}) < calm, "lies low after murders")
+	check(HitOdds.chance(rules, gang, {"arrests": 2}) < calm, "lies low with heat")
+	check(HitOdds.chance(rules, gang, {"cautious": true}) < calm, "lies low after a raid")
+
+
+func test_no_hits_without_cash_or_a_free_enforcer() -> void:
+	var ctx := _game(5, 0)
+	var city := _city(ctx)
+	for g: String in city.gangs:
+		city.gangs[g].money = -100000
+		city.gangs[g].aggression = 10.0
+	for i in 4:
+		ctx.end_week()
+	check_eq(ctx.state.section(&"gang_war").hits.size(), 0, "broke gangs order no hits")
+	var ctx2 := _game(5, 0)
+	city = _city(ctx2)
+	for g: String in city.gangs:
+		city.gangs[g].money = 100000
+		city.gangs[g].aggression = 10.0
+	for i in 6:
+		ctx2.end_week()
+	var hits: Array = ctx2.state.section(&"gang_war").hits
+	check(not hits.is_empty(), "rich, aggressive gangs hit")
+	var last := {}
+	for h: Dictionary in hits:
+		if last.has(h.enforcer):
+			check(int(h.week) - int(last[h.enforcer]) > 2, "%s lay low after a hit" % h.enforcer)
+		last[h.enforcer] = h.week

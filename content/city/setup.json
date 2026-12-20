@@ -4,5 +4,18 @@
 	"other_gangs": ["kiln_street_crew"],
 	"wars": [["harbour_boys", "kiln_street_crew"]],
 	"give_up_corner_loss": 0.4,
-	"hit_chance": 0.6
+	"hit_chance": 0.6,
+	"_hits_note": "When a gang at war orders a hit (Liam 2026-12-20: 1-3 murders a month, in clusters). Weekly chance = base_chance x (1 + aggression + recklessness/2); + retaliation_bonus for retaliation_weeks after one of its people is shot; x murder_lay_low per own murder in the last murder_lay_low_weeks; x arrest_lay_low per arrest of its people in the last arrest_heat_weeks; x raid_lay_low while cautious after a raid. Needs hit_cost in cash and an enforcer not lying low (enforcer_rest_weeks after a hit). Placeholder numbers.",
+	"hits": {
+		"base_chance": 0.15,
+		"retaliation_bonus": 0.35,
+		"retaliation_weeks": 3,
+		"murder_lay_low": 0.5,
+		"murder_lay_low_weeks": 3,
+		"arrest_lay_low": 0.8,
+		"arrest_heat_weeks": 3,
+		"raid_lay_low": 0.4,
+		"hit_cost": 500,
+		"enforcer_rest_weeks": 2
+	}
 }

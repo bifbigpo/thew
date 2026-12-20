@@ -11,6 +11,13 @@ extends CloseupScreen
 ## player did with it lives in the board module (BoardCommands).
 ## Clicking a card without dragging it opens it in the case files
 ## (file_requested, which the office routes to FilesScreen.open_file).
+## Tabs in the title bar (or the Tab key) switch to a second board for murders
+## (Liam, 2026-12-20): one column per murder the police know of, newest on the
+## left, saying whether the scene was searched and the gun found, with the
+## evidence recovered at the scene, found searching for the weapon, or tied to
+## it by ballistics (scene evidence is shown only here, not on the gang board),
+## and the suspects the player tied to it with string on the gang board. It
+## only shows; cards there can't be moved.
 
 ## A card was clicked: tab is "suspects", "locations", "evidence" or "crimes";
 ## id is the person or place to open, or the evidence or crime row to show.
@@ -26,6 +33,10 @@ const STRING_GRAB := 3.0
 const BAR_H := 12
 const EDGE := 18.0
 const EDGE_SPEED := 4.0
+const MURDER_HINT := "EACH MURDER: EVIDENCE FROM THE SCENE OR BALLISTICS, AND SUSPECTS YOU TIED TO IT ON THE GANG BOARD"
+const MURDER_COL := 84.0
+const MURDER_HEAD := Vector2(76, 98)
+const TABS: Array[String] = ["gang", "murders"]
 const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
 ## Zoom levels as shown to the player. The most zoomed-in level draws the board
 ## at its natural size (one board pixel per screen pixel); the others shrink it
@@ -58,6 +69,8 @@ var _panning := false
 var _mouse := Vector2.ZERO        # in canvas coordinates
 var _mouse_view := Vector2.ZERO   # in view (screen) coordinates
 var _press_view := Vector2.ZERO   # where the left button went down, view coordinates
+var _mode := "gang"               # which board: "gang" or "murders"
+var _press_card := ""             # murders board: card pressed, opened if released in place
 
 
 func _ready() -> void:
@@ -118,6 +131,57 @@ func refresh() -> void:
 	queue_redraw()
 
 
+## The GANG and MURDERS tabs in the title bar, after the title.
+func tab_rects() -> Dictionary:
+	var x := 8 + 6 + UiStyle.text_width(title) + 12
+	var out := {}
+	for t in TABS:
+		var w := UiStyle.text_width(_tab_label(t)) + 10
+		out[t] = Rect2(x, 10, w, 15)
+		x += w + 3
+	return out
+
+
+func _tab_label(t: String) -> String:
+	if t == "gang":
+		return "GANG"
+	var n := 0
+	if _available():
+		for c in _knowledge().get("incidents", []):
+			if c is Dictionary and String(c.get("kind", "")) == "murder":
+				n += 1
+	return "MURDERS (%d)" % n
+
+
+func _draw() -> void:
+	super()
+	if not _available():
+		return
+	var rects := tab_rects()
+	for t: String in rects:
+		var r: Rect2 = rects[t]
+		var on := t == _mode
+		draw_rect(r, UiStyle.PANEL if on else UiStyle.BG)
+		UiStyle.frame(self, r, UiStyle.ACCENT if on else UiStyle.EDGE)
+		if on:
+			draw_rect(Rect2(r.position.x + 1, r.end.y - 1, r.size.x - 2, 1), UiStyle.PANEL)
+		UiStyle.text(self, r.position + Vector2(5, 3), _tab_label(t), UiStyle.TEXT if on else UiStyle.TEXT_DIM)
+	var hint := "TAB"
+	var last: Rect2 = rects[TABS[-1]]
+	UiStyle.text(self, Vector2(last.end.x + 5, last.position.y + 3), hint, UiStyle.TEXT_DIM)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not _available() or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var rects := tab_rects()
+	for t: String in rects:
+		if (rects[t] as Rect2).has_point(event.position):
+			set_mode(t)
+			accept_event()
+			return
+
+
 func _available() -> bool:
 	return Game.ctx.has_module(&"board") and Game.ctx.has_module(&"knowledge")
 
@@ -162,14 +226,48 @@ func zoom_by(step: int, anchor: Vector2) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not _available() or not event.pressed or event.echo:
 		return
+	if event.keycode == KEY_TAB:
+		set_mode("murders" if _mode == "gang" else "gang")
+		get_viewport().set_input_as_handled()
+		return
 	if event.keycode == KEY_Z or event.keycode == KEY_X:
 		var view := board_rect().size - Vector2(0, BAR_H)
 		zoom_by(-1 if event.keycode == KEY_Z else 1, (view / 2.0).round())
 		get_viewport().set_input_as_handled()
 
 
+## Switches between the gang board and the murders board.
+func set_mode(mode: String) -> void:
+	if mode == _mode or not mode in TABS:
+		return
+	_mode = mode
+	_drag = ""
+	_string_from = ""
+	_press_card = ""
+	_panning = false
+	_pan = Vector2.ZERO
+	_update_hover()
+	_canvas.queue_redraw()
+	queue_redraw()
+
+
+func mode() -> String:
+	return _mode
+
+
+## The whole board in canvas pixels: the org chart, or the murders board.
+func canvas_size() -> Vector2:
+	if _mode == "gang":
+		return BoardChart.canvas_size()
+	var cols := murder_columns(_knowledge(), BoardCommands.links(Game.ctx))
+	var tall := 0.0
+	for col: Dictionary in cols:
+		tall = maxf(tall, _murder_column_bottom(col))
+	return Vector2(maxf(_view_size().x, 12 + cols.size() * MURDER_COL), maxf(_view_size().y, tall + 10))
+
+
 func _clamp_pan(p: Vector2) -> Vector2:
-	var limit := (BoardChart.canvas_size() - _view_size()).max(Vector2.ZERO)
+	var limit := (canvas_size() - _view_size()).max(Vector2.ZERO)
 	return (p.clamp(Vector2.ZERO, limit) * zoom()).round() / zoom()
 
 
@@ -183,7 +281,9 @@ func pan_to(p: Vector2) -> void:
 
 ## Evidence, places and crimes the player knows about, as board cards.
 ## Each: {id, kind (evidence, place or crime), title, line, detail}
-static func items(k: Dictionary) -> Array[Dictionary]:
+## Items recovered at a murder scene or found searching for its weapon go on
+## the murders board instead, unless include_scene_items.
+static func items(k: Dictionary, include_scene_items := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var seen := {}
 	var places: Dictionary = k.get("places", {})
@@ -219,6 +319,8 @@ static func items(k: Dictionary) -> Array[Dictionary]:
 	thing_ids.sort()
 	for item_id: String in thing_ids:
 		var t: Dictionary = things[item_id]
+		if not include_scene_items and String(t.get("crime", "")) != "":
+			continue  # found at or near a murder: it lives on the murders board
 		var tags: Array[String] = []
 		for tag: String in t.get("tags", {}):
 			tags.append("%s %s" % [tag.replace("_", " "), t.tags[tag]])
@@ -246,10 +348,102 @@ static func evidence_title(kind: String) -> String:
 	return names.get(kind, kind.replace("_", " "))
 
 
+## The murders the police know of, newest first, each with what's tied to it:
+## [{crime (incident), card (crime card id), evidence [item card ids], suspects [person ids]}].
+## Evidence: items recovered at the scene, or that ballistics tied to it.
+## Suspects: people the player tied to the crime card with string.
+static func murder_columns(k: Dictionary, links: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var incidents: Array = k.get("incidents", [])
+	for i in incidents.size():
+		var c: Dictionary = incidents[i] if incidents[i] is Dictionary else {}
+		if String(c.get("kind", "")) != "murder":
+			continue
+		var crime_id := String(c.get("id", ""))
+		var card := "crime/" + (crime_id if crime_id != "" else str(i))
+		var evidence: Array = []
+		var things: Dictionary = k.get("items", {})
+		var thing_ids := things.keys()
+		thing_ids.sort()
+		for item_id: String in thing_ids:
+			var t: Dictionary = things[item_id]
+			if crime_id != "" and (String(t.get("crime", "")) == crime_id or crime_id in t.get("crimes", [])):
+				evidence.append("item/" + item_id)
+		var suspects: Array = []
+		for link: Array in links:
+			for n in 2:
+				if link[n] == card and not link[1 - n] in suspects and k.get("people", {}).has(link[1 - n]):
+					suspects.append(link[1 - n])
+		suspects.sort()
+		var weapon := evidence.any(func(ev): return String(things[String(ev).trim_prefix("item/")].get("kind", "")) == "gun")
+		out.append({"crime": c, "card": card, "evidence": evidence, "suspects": suspects, "weapon_found": weapon})
+	out.sort_custom(func(a, b): return [int(a.crime.get("week", 0)), int(a.crime.get("day", 0)), int(a.crime.get("minute", 0))] \
+		> [int(b.crime.get("week", 0)), int(b.crime.get("day", 0)), int(b.crime.get("minute", 0))])
+	return out
+
+
+## A card id on the murders board carries its column ("m2|item/x"), since the
+## same gun or suspect can sit under more than one murder. This strips it.
+static func base_id(card_id: String) -> String:
+	return card_id.get_slice("|", 1) if card_id.contains("|") else card_id
+
+
+const MURDER_EV_TOP := 14.0    # gap above the evidence cards, for their label
+const MURDER_SUS_TOP := 14.0
+
+
+func _murder_column_bottom(col: Dictionary) -> float:
+	var y := BoardChart.TOP + MURDER_HEAD.y + MURDER_EV_TOP
+	y += col.evidence.size() * (BoardChart.ITEM.y + 6)
+	y += MURDER_SUS_TOP + ceili(col.suspects.size() / 2.0) * (BoardChart.SMALL.y + 4)
+	return y
+
+
+## Card rects for the murders board, and its cards in _items.
+func _murder_layout() -> Dictionary:
+	var out := {}
+	var k := _knowledge()
+	var all_items := {}
+	for item in items(k, true):
+		all_items[item.id] = item
+	_items.clear()
+	var cols := murder_columns(k, BoardCommands.links(Game.ctx))
+	for n in cols.size():
+		var col: Dictionary = cols[n]
+		var c: Dictionary = col.crime
+		var x := 8.0 + n * MURDER_COL
+		var head := "m%d|%s" % [n, col.card]
+		var victim := String(c.get("victim_name", "unknown"))
+		var where := String(c.get("place_name", ""))
+		var when := "WK %d" % int(c.get("week", 0))
+		if int(c.get("day", 0)) > 0:
+			when += " " + WireScreen.DAYS[clampi(int(c.day) - 1, 0, 6)]
+		var time := WireScreen.clock(int(c.minute)) if int(c.get("minute", -1)) >= 0 else ""
+		_items[head] = {"id": head, "kind": "murder", "title": victim, "line": where, "when": when, "time": time,
+			"searched": c.get("searched", false), "weapon": col.weapon_found,
+			"detail": "MURDER OF %s, %s, %s %s. %s" % [victim, where, when, time,
+				"SCENE SEARCHED" if c.get("searched", false) else "SCENE NOT SEARCHED YET"]
+				+ (" WEAPON FOUND." if col.weapon_found else " WEAPON NOT FOUND.")}
+		out[head] = Rect2(Vector2(x, BoardChart.TOP), MURDER_HEAD)
+		var y := BoardChart.TOP + MURDER_HEAD.y + MURDER_EV_TOP
+		for ev: String in col.evidence:
+			var id := "m%d|%s" % [n, ev]
+			_items[id] = all_items.get(ev, {"id": id, "kind": "evidence", "title": "evidence", "line": "", "detail": ""})
+			out[id] = Rect2(Vector2(x + (MURDER_HEAD.x - BoardChart.ITEM.x) / 2.0, y).round(), BoardChart.ITEM)
+			y += BoardChart.ITEM.y + 6
+		y += MURDER_SUS_TOP
+		for i in col.suspects.size():
+			var id := "m%d|%s" % [n, col.suspects[i]]
+			out[id] = Rect2(Vector2(x + 4 + (i % 2) * (BoardChart.SMALL.x + 4), y + (i / 2) * (BoardChart.SMALL.y + 4)), BoardChart.SMALL)
+	return out
+
+
 # ---------------------------------------------------------------- layout
 
 ## Card rects on the canvas for every suspect and item.
 func layout() -> Dictionary:
+	if _mode == "murders":
+		return _murder_layout()
 	var out := {}
 	var k := _knowledge()
 	var slot_rects := {}
@@ -360,6 +554,8 @@ func _card_at(p: Vector2, skip := "") -> String:
 
 ## The slot under p that can take the card being dragged, or "".
 func _slot_at(p: Vector2, card_id: String) -> String:
+	if _mode == "murders":
+		return ""
 	var is_place := card_id.begins_with("place/")
 	if _items.has(card_id) and not is_place:
 		return ""  # evidence and crimes stay loose
@@ -373,6 +569,10 @@ func _press() -> void:
 	var id := _card_at(_mouse)
 	if id == "":
 		_panning = true
+		return
+	if _mode == "murders":
+		_press_card = id
+		_press_view = _mouse_view
 		return
 	var card: Rect2 = _cards[id]
 	if _mouse.distance_to(pin_point(card)) <= PIN_GRAB / zoom():
@@ -388,6 +588,14 @@ func _press() -> void:
 
 func _release() -> void:
 	var ctx := Game.ctx
+	if _press_card != "":
+		var clicked := base_id(_press_card)
+		var in_place := _mouse_view.distance_to(_press_view) <= CLICK_SLOP
+		_press_card = ""
+		_panning = false
+		if in_place:
+			file_requested.emit.callv(file_for(clicked))
+		return
 	if _string_from != "":
 		var to := _card_at(_mouse, _string_from)
 		if to != "":
@@ -427,7 +635,7 @@ func _update_hover() -> void:
 	_hover = _card_at(_mouse, _drag)
 	_hover_slot = _slot_at(_mouse, _drag) if _drag != "" else ""
 	_hover_link = []
-	if _hover != "" or _drag != "" or _string_from != "":
+	if _hover != "" or _drag != "" or _string_from != "" or _mode == "murders":
 		return
 	for link: Array in BoardCommands.links(Game.ctx):
 		if _cards.has(link[0]) and _cards.has(link[1]):
@@ -445,9 +653,15 @@ func _draw_canvas() -> void:
 	var k := _knowledge()
 	var view := Rect2(Vector2.ZERO, _canvas.size)
 	c.draw_set_transform(-_pan * zoom(), 0.0, Vector2(zoom(), zoom()))
-	c.draw_texture_rect(_cork_tile(), Rect2(Vector2.ZERO, BoardChart.canvas_size()), true)
+	c.draw_texture_rect(_cork_tile(), Rect2(Vector2.ZERO, canvas_size()), true)
 	_draw_frame_edges(c)
 	_cards = layout()
+	if _mode == "murders":
+		_draw_murders(c, k)
+		c.draw_set_transform(Vector2.ZERO)
+		_draw_zoom_tag(view)
+		_draw_info_bar(view, k)
+		return
 	_draw_sections(c)
 	_draw_chart(c)
 	var order: Array = _cards.keys()
@@ -483,8 +697,79 @@ func _draw_zoom_tag(view: Rect2) -> void:
 	UiStyle.text(_canvas, r.position + Vector2(3, 2), s, UiStyle.TEXT_DIM, false)
 
 
+func _draw_murders(c: Control, k: Dictionary) -> void:
+	var label_bg := GamePalette.snap(Color("2a1608"))
+	if _cards.is_empty():
+		_tag(c, Vector2(10, 8), "NO MURDERS REPORTED YET", label_bg)
+		return
+	_tag(c, Vector2(10, 8), "MURDERS, NEWEST FIRST", label_bg)
+	var heads: Array = _cards.keys().filter(func(id): return _items.has(id) and _items[id].kind == "murder")
+	for head: String in heads:
+		var col := head.get_slice("|", 0) + "|"
+		var r: Rect2 = _cards[head]
+		var under: Array = _cards.keys().filter(func(id): return id != head and id.begins_with(col))
+		var has_ev := under.any(func(id): return _items.has(id))
+		var has_sus := under.any(func(id): return not _items.has(id))
+		var y := r.end.y + 3
+		if has_ev:
+			_tag(c, Vector2(r.position.x + 2, y), "EVIDENCE", label_bg)
+		var first_sus := INF
+		for id: String in under:
+			if not _items.has(id):
+				first_sus = minf(first_sus, (_cards[id] as Rect2).position.y)
+		if has_sus:
+			_tag(c, Vector2(r.position.x + 2, first_sus - MURDER_SUS_TOP + 3), "SUSPECTS", label_bg)
+		# Strings run behind the cards, from the murder's pin to each one.
+		for id: String in under:
+			_draw_string(pin_point(r), pin_point(_cards[id]), _hover == id)
+		for id: String in under:
+			if _items.has(id):
+				_draw_item(id, _cards[id])
+			else:
+				_draw_person(id, _cards[id], k)
+		_draw_murder_card(head, r)
+		_draw_pin(pin_point(r), _hover == head)
+		for id: String in under:
+			_draw_pin(pin_point(_cards[id]), false)
+
+
+## A murder's header card: victim, place, when, and whether the scene was searched.
+func _draw_murder_card(id: String, r: Rect2) -> void:
+	var c := _canvas
+	var m: Dictionary = _items[id]
+	var paper := GamePalette.snap(Color("f0ecdc"))
+	var ink := GamePalette.snap(Color("1a1a2a"))
+	_paper(r, paper, paper.darkened(0.25))
+	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 12)), UiStyle.RED_DARK)
+	var room := r.size.x - 2.0 / zoom()
+	_text_centered(r, r.position.y + 13.5 - _half_h(), "MURDER", UiStyle.LIGHT)
+	var y := r.position.y + 22
+	var step := maxf(10.0, _line())
+	_text_centered(r, y, _fit_w(String(m.title).to_upper(), room), ink)
+	y += step
+	_text_centered(r, y, _fit_w(String(m.line).to_upper(), room), GamePalette.snap(Color("6a2a2a")))
+	y += step
+	_text_centered(r, y, _fit_w(String(m.when), room), ink)
+	y += step
+	if String(m.time) != "":
+		_text_centered(r, y, _fit_w(String(m.time), room), ink)
+	y += step
+	var searched: bool = m.searched
+	var status := "SEARCHED" if searched else ("NOT SEARCHED" if _text_w("NOT SEARCHED") <= room else "UNSEARCHED")
+	if _text_w(status) > room:
+		status = "NO SEARCH"
+	_text_centered(r, y, _fit_w(status, room),
+		GamePalette.snap(Color("2a6a3a")) if searched else UiStyle.RED_DARK)
+	y += step
+	var found: bool = m.weapon
+	var gun := "GUN FOUND" if found else ("NO GUN YET" if _text_w("NO GUN YET") <= room else "NO GUN")
+	_text_centered(r, y, _fit_w(gun, room), GamePalette.snap(Color("2a6a3a")) if found else UiStyle.RED_DARK)
+	if id == _hover:
+		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
+
+
 func _draw_frame_edges(c: Control) -> void:
-	var sz := BoardChart.canvas_size()
+	var sz := canvas_size()
 	var wood := GamePalette.snap(Color("3a2414"))
 	var wood_hi := GamePalette.snap(Color("5e3c22"))
 	c.draw_rect(Rect2(0, 0, sz.x, 3), wood)
@@ -610,13 +895,14 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 	var small := r.size.y < BoardChart.CARD.y
 	var size := SMALL_PHOTO if small else PHOTO
 	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 5), Vector2(size, size))
-	if KnowledgeQueries.is_identified(k, id):
-		c.draw_texture_rect_region(PortraitGenerator.texture(photo_seed(id), "suspect"), photo, SMALL_SRC if small else PHOTO_SRC)
+	var pid := base_id(id)
+	if KnowledgeQueries.is_identified(k, pid):
+		c.draw_texture_rect_region(PortraitGenerator.texture(photo_seed(pid), "suspect"), photo, SMALL_SRC if small else PHOTO_SRC)
 	else:
 		_draw_no_photo(photo, small)
 	if not small:
 		UiStyle.frame(c, photo.grow(1), paper_dark)
-		var lines := card_lines(k, id, 99)
+		var lines := card_lines(k, pid, 99)
 		if _line() * (lines.size() - 1) + LEVEL_HEIGHT[_zoom_index] / zoom() > r.end.y - photo.end.y - 1.0 / zoom():
 			lines = [lines[-1]] as Array[String]  # no room for two: the street name, or the real name
 		var y := photo.end.y + (2.0 if zoom() == 1.0 else 1.0 / zoom())
@@ -775,17 +1061,17 @@ func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
 	var bar := Rect2(0, view.end.y - BAR_H, view.size.x, BAR_H)
 	c.draw_rect(bar, UiStyle.BG)
 	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), UiStyle.EDGE)
-	var msg := HINT
+	var msg := HINT if _mode == "gang" else MURDER_HINT
 	if _hover != "" and _string_from == "" and _drag == "":
 		if _items.has(_hover):
 			msg = String(_items[_hover].detail).to_upper()
 		else:
 			var parts: Array[String] = []
 			for info_class in ["name", "street_name", "role", "phone", "home", "car"]:
-				var v := KnowledgeQueries.fact(k, _hover, info_class)
+				var v := KnowledgeQueries.fact(k, base_id(_hover), info_class)
 				if v != "":
 					parts.append("%s %s" % [info_class.replace("_", " ").to_upper(), v.to_upper()])
-			var slot := BoardCommands.slot_of(Game.ctx, _hover)
+			var slot := BoardCommands.slot_of(Game.ctx, base_id(_hover))
 			for s in _slots:
 				if s.id == slot:
 					parts.append("CHART: " + BoardChart.tier_label(s.tier))

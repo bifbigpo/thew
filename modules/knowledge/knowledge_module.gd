@@ -5,8 +5,8 @@ extends GameModule
 ##   evidence_found   {kind, person?, place?, detail, source}
 ##   numbers_learned  {phone, contacts {phone -> call count}, source}
 ##   murder           {crime, victim, place, week, day, minute}: murders across the city are reported to police
-##   item_found       {item, kind, where, source, person?}: a physical item the unit now holds
-##   item_tag_learned {item, tag, value, source}: something a test showed about an item
+##   item_found       {item, kind, where, source, person?, crime?}: a physical item the unit now holds
+##   item_tag_learned {item, tag, value, source, crimes?}: something a test showed about an item
 ##   scene_searched   {crime}: the unit has what was recovered at that murder scene
 ##   place_heard      {place, source}: a place named on the wire is now known
 ## Facts pass through the "intel_fact" pipeline first, so a later module (for
@@ -18,8 +18,9 @@ extends GameModule
 ##   people      city person id -> {label, facts {class -> {value, source, week}}, evidence []}
 ##   places      city place id -> {name, kind, evidence []}
 ##   incidents   [{id, week, day, minute, kind, place_name, victim_name, searched}]: what the police hear about
-##   items       sim item id -> {label, kind, where, source, week, person, tags {tag -> value}}:
+##   items       sim item id -> {label, kind, where, source, week, person, crime, crimes, tags {tag -> value}}:
 ##               physical evidence the unit holds. Tags are filled in one test at a time.
+##               crime: the murder scene it was recovered at; crimes: murders ballistics tied it to.
 ##   numbers     phone -> {contacts {phone -> call count}, source, week}: the
 ##               network of numbers from phone records. A number is not tied to
 ##               a person until the player learns that person's phone.
@@ -112,7 +113,8 @@ func _on_item_found(ctx: GameContext, p: Dictionary) -> void:
 	var n: int = s.next_item_label.get(p.kind, 0) + 1
 	s.next_item_label[p.kind] = n
 	s.items[p.item] = {"label": "%s %d" % [p.kind.capitalize(), n], "kind": p.kind, "where": p.where,
-		"source": p.source, "week": ctx.state.week, "person": p.get("person", ""), "tags": {}}
+		"source": p.source, "week": ctx.state.week, "person": p.get("person", ""), "tags": {},
+		"crime": p.get("crime", ""), "crimes": []}
 	ctx.bus.publish(&"knowledge_changed", {"item": p.item})
 
 
@@ -121,6 +123,10 @@ func _on_item_tag(ctx: GameContext, p: Dictionary) -> void:
 	if not s.items.has(p.item):
 		return
 	s.items[p.item].tags[p.tag] = p.value
+	for crime_id: String in p.get("crimes", []):
+		var tied: Array = s.items[p.item].get_or_add("crimes", [])
+		if not crime_id in tied:
+			tied.append(crime_id)
 	ctx.bus.publish(&"knowledge_changed", {"item": p.item})
 
 

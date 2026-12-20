@@ -201,10 +201,49 @@ func test_decode_and_attribute_are_stored_without_feedback() -> void:
 	check_eq(WiretapCommands.mark_read(ctx, i.id), "", "read")
 
 
+func test_calls_show_whether_the_tapped_phone_made_or_took_them() -> void:
+	var ctx := _game()
+	_tap(ctx, LT)
+	for n in 3:
+		_monitored_week(ctx, LT)
+	var dirs := {}
+	for i: Dictionary in _w(ctx).intercepts:
+		var made := WiretapQueries.direction(i) == "out"
+		dirs[i.direction] = true
+		check_eq(i.lines[0].speaker, "a" if made else "b", "the caller speaks first")
+	check(dirs.has("out") and dirs.has("in"), "both made and taken calls heard: %s" % [dirs.keys()])
+
+
+func test_a_named_voice_is_named_on_its_other_calls() -> void:
+	var ctx := _game()
+	_tap(ctx, LT)
+	for n in 2:
+		_monitored_week(ctx, LT)
+	var calls: Array = _w(ctx).intercepts
+	check(calls.size() >= 3, "enough calls")
+	var other: String = CityQueries.people_with_rank(_city(ctx), "leader", "harbour_boys")[0]
+	ctx.bus.publish(&"fact_learned", {"person": other, "class": "street_name", "value": "X", "source": "test"})
+	# A wrong name on the tapped voice of one call...
+	check_eq(WiretapCommands.attribute(ctx, calls[0].id, "a", other), "", "named")
+	for i: Dictionary in calls:
+		check_eq(i.attributed.a, other, "same voice named on %s" % i.id)
+	# ...is overruled by hand on another call, which then spreads instead.
+	check_eq(WiretapCommands.attribute(ctx, calls[1].id, "a", LT), "", "renamed")
+	check_eq(calls[0].attributed.a, other, "a hand-named call keeps its name")
+	check_eq(calls[2].attributed.a, LT, "the rest follow the latest name")
+	# New calls arrive already named.
+	_monitored_week(ctx, LT)
+	var last: Dictionary = _w(ctx).intercepts[-1]
+	check_eq(last.attributed.a, LT, "a later call is named")
+	check(not last.attributed_by_hand.a, "but not by hand")
+
+
 func test_calls_about_real_hits_read_as_their_lingo_line() -> void:
 	var ctx := _game()
 	var city := _city(ctx)
 	var rh: String = CityQueries.people_with_rank(city, "right_hand", "harbour_boys")[0]
+	city.gangs.harbour_boys.aggression = 10.0   # hits are rare; make sure some are ordered
+	city.gangs.harbour_boys.money = 100000
 	_tap(ctx, rh)
 	for n in 6:
 		_monitored_week(ctx, rh)

@@ -28,6 +28,8 @@ extends GameModule
 ##   gang_action {kind, gang, from, to, week, day, minute, place?, crime?}
 ## and the gang decides how to talk about it: a call worded from
 ## content/city/lingo.json in the gang's comms_style, or no call at all.
+## gang_paid {gang, kind, amount} takes money from a gang (e.g. a hit's cost)
+## and logs it in spending.
 
 const SETUP_PATH := "res://content/city/setup.json"
 const TOPICS_PATH := "res://content/city/call_topics.json"
@@ -52,6 +54,7 @@ func register(ctx: GameContext) -> void:
 	# Changes other modules (such as gang_war) ask the sim to make.
 	ctx.bus.subscribe(&"person_killed", func(p: Dictionary): _set_status(ctx, p.person, "dead"))
 	ctx.bus.subscribe(&"corner_taken", func(p: Dictionary): _on_corner_taken(ctx, p))
+	ctx.bus.subscribe(&"gang_paid", func(p: Dictionary): _pay(ctx, state(ctx), p.gang, p.kind, int(p.amount)))
 	ctx.bus.subscribe(&"recruit_enforcer", func(p: Dictionary): _recruit(ctx, p.gang, "enforcer", _leader_of(ctx, p.gang), ""))
 	ctx.bus.subscribe(&"recruit_corner_crew", func(p: Dictionary): _recruit_crew(ctx, p.gang, p.place, p.lieutenant))
 
