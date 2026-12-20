@@ -86,8 +86,11 @@ static func file(ctx: GameContext, person_id: String, r: RandomNumberGenerator) 
 		"pc": pc, "weeks": weeks, "written_week": week, "started_week": start, "ends_week": ends}
 	_add_tap(ctx, phone, person_id, name, start, ends)
 	ctx.bus.publish(&"tap_granted", {"person": person_id, "weeks": weeks, "judge": judge.id})
-	return {"granted": true, "summary": "%s The DA backed it. %s (%s) signed %d weeks on %s: %s. Live next week." % [
-		exhaustion, judge.name, judge.trait, weeks, name, length_sum(int(rules.base_weeks), strength, int(judge.weeks))]}
+	# Only explain the length when PC or the judge changed it.
+	var sum := length_sum(int(rules.base_weeks), strength, int(judge.weeks))
+	var explained := (" (%s)" % sum) if sum != str(weeks) else ""
+	return {"granted": true, "summary": "%s The DA backed it. %s (%s) signed %d weeks%s on %s. Live next week." % [
+		exhaustion, judge.name, judge.trait, weeks, explained, name]}
 
 
 ## How the length adds up, e.g. "4 + 2 PC + 2 judge".
