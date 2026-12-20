@@ -1,0 +1,14 @@
+{
+	"_note": "The weekly schedule (Liam, 2026-12-20). Each officer works a shift on the work days (0 = Monday) and jobs are placed on a midnight-to-midnight weekly diary. Hours outside the shift are overtime, paid at overtime_rate times the officer's hourly rate (weekly wage / shift hours a week). The night shift adds night_premium to the weekly wage. An officer needs sleep_hours off in every 24 hours: a job that ends after more than 24 - sleep_hours hours of work in the 24 hours before is done tired, at tired_effect of the usual chance (tired_effect_coffee once the office has a coffee machine). How long tiredness lasts is not decided yet (Claude's placeholder: only that one job). Placeholder numbers.",
+	"work_days": [0, 1, 2, 3, 4],
+	"shifts": {
+		"day": {"name": "Day shift", "start": 8, "end": 18, "premium": 0.0},
+		"night": {"name": "Night shift", "start": 20, "end": 6, "premium": 0.1}
+	},
+	"default_shift": "day",
+	"overtime_rate": 1.5,
+	"sleep_hours": 8,
+	"tired_effect": 0.7,
+	"tired_effect_coffee": 0.85,
+	"coffee_machine_cost": 150
+}

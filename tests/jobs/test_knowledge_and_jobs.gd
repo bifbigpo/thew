@@ -138,25 +138,38 @@ func test_subpoena_gives_the_network_of_numbers() -> void:
 	_done()
 
 
-func test_action_points_limit_the_week() -> void:
+func test_jobs_fill_the_week_in_hours() -> void:
 	var ctx := _game()
-	var officer: Dictionary = ctx.state.section(&"staff").officers.ruiz
-	var price := JobRules.cost(officer, JobRules.job("photos"))
-	var ap := StaffRules.action_points(officer)
-	for i in ap / price:
-		_plan(ctx, "ruiz", "photos", CORNER)
-	check(JobCommands.plan(ctx, "ruiz", "photos", CORNER).begins_with("Not enough action points"), "over budget refused")
-	check_eq(JobRules.ap_left(ctx, "ruiz"), ap % price, "ap left")
+	var hours := JobRules.hours(JobRules.job("photos"))
+	var n := 0
+	while JobCommands.plan(ctx, "ruiz", "photos", CORNER) == "":
+		n += 1
+		if n > 50:
+			break
+	check(n * hours <= StaffSchedule.WEEK_HOURS, "no more than the week holds")
+	check(n * hours > StaffSchedule.WEEK_HOURS - 2 * hours, "the week is nearly full")
+	check_eq(JobCommands.plan(ctx, "ruiz", "photos", CORNER), "No time left this week for that.", "then refused")
 	_done()
 
 
-func test_skill_lowers_ap_cost() -> void:
+func test_jobs_go_on_shift_first() -> void:
+	var ctx := _game()
+	_plan(ctx, "ruiz", "photos", CORNER)
+	var a: Dictionary = ctx.state.section(&"staff").assignments.ruiz[0]
+	check_eq(Vector2i(a.day, a.start), Vector2i(0, 8), "Monday at the start of the day shift")
+	check_eq(StaffSchedule.overtime_hours(ctx.state.section(&"staff").officers.ruiz, [a]), 0, "no overtime")
+	check(JobCommands.plan(ctx, "ruiz", "photos", CORNER, 0, 10) != "", "overlapping refused")
+	_done()
+
+
+func test_skill_and_experience_raise_odds_not_hours() -> void:
 	var j := JobRules.job("hand_to_hand")
-	var clumsy := {"skills": {"street": 1}}
-	var expert := {"skills": {"street": 5}}
-	check_eq(JobRules.cost(clumsy, j), int(j.ap_cost), "no discount at skill 1")
-	check(JobRules.cost(expert, j) < JobRules.cost(clumsy, j), "skill 5 is cheaper")
-	check(JobRules.cost({"skills": {"street": 99}}, j) >= 1, "never below 1")
+	var clumsy := {"skills": {"street": 1}, "experience": 0}
+	var expert := {"skills": {"street": 5}, "experience": 0}
+	var veteran := {"skills": {"street": 1}, "experience": 2}
+	check(JobRules.chance(expert, j) > JobRules.chance(clumsy, j), "skill raises odds")
+	check(absf(JobRules.chance(veteran, j) - JobRules.chance(clumsy, j) - 2 * float(JobRules.data().success_per_experience)) < 0.001, "experience adds its bonus")
+	check_eq(JobRules.hours(j), int(j.hours), "hours are the job's")
 
 
 func test_rules_refuse_bad_targets() -> void:

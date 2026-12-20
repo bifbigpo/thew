@@ -3,7 +3,8 @@ extends GameModule
 ##
 ## State section "staff":
 ##   officers     id -> {name, skills {focus, investigation, street}, personality, flaw, experience, wage}
-##   assignments  officer id -> [{job, target}], cleared after jobs resolve
+##   assignments  officer id -> [{job, target, hours, day, start}], cleared after jobs resolve
+##   coffee_machine  whether the office has one
 ##   candidates   [{id, name, skills, personality, flaw, experience, wage, expires_week}]:
 ##                officers command has offered (officer_offered events). Everything
 ##                about them is shown for now (Liam, 2026-12-19). Hire with
@@ -15,9 +16,11 @@ extends GameModule
 ## money_spent (the budget module records it, if on). Rules and name pools
 ## in content/staff/hiring.json.
 ##
-## Each officer has action points per week (StaffRules.action_points): base 5
-## plus experience, changed by personality and flaw. The jobs module prices
-## each action and checks it fits.
+## Time: each officer works a day or night shift (officer.shift) and the
+## week is a diary (StaffSchedule, content/staff/schedule.json). Jobs take
+## hours; hours off shift are overtime, paid with the wages at the end of the
+## week, and the night shift is paid a little extra. coffee_machine (bought
+## with StaffCommands.buy_coffee_machine) makes tired officers lose less.
 
 const OFFICERS_PATH := "res://content/staff/officers.json"
 
@@ -36,6 +39,8 @@ func new_game(ctx: GameContext) -> void:
 		var entry := officer.duplicate(true)
 		entry.erase("id")
 		entry.experience = int(entry.get("experience", 0))
+		if not entry.has("shift"):
+			entry.shift = String(StaffSchedule.data().default_shift)
 		if not entry.has("wage"):
 			entry.wage = StaffRules.wage(entry)
 		s.officers[officer.id] = entry
@@ -43,17 +48,22 @@ func new_game(ctx: GameContext) -> void:
 	s.candidates = []
 	s.max_officers = int(StaffRules.hiring().max_officers)
 	s.next_officer = 1
+	s.coffee_machine = false
 
 
 func _end_of_week(ctx: GameContext) -> void:
 	var s := state(ctx)
-	s.assignments = {}
 	var ids: Array = s.officers.keys()
 	ids.sort()
 	for officer_id: String in ids:
-		var wage := int(s.officers[officer_id].get("wage", 0))
+		var o: Dictionary = s.officers[officer_id]
+		var wage := int(o.get("wage", 0)) + StaffSchedule.shift_premium(o)
 		if wage > 0:
-			ctx.bus.publish(&"money_spent", {"amount": wage, "reason": "wage, %s" % s.officers[officer_id].name})
+			ctx.bus.publish(&"money_spent", {"amount": wage, "reason": "wage, %s" % o.name})
+		var overtime := StaffSchedule.overtime_pay(o, s.assignments.get(officer_id, []))
+		if overtime > 0:
+			ctx.bus.publish(&"money_spent", {"amount": overtime, "reason": "overtime, %s" % o.name})
+	s.assignments = {}
 	s.candidates = s.candidates.filter(func(c): return c.expires_week > ctx.state.week)
 
 
@@ -80,6 +90,7 @@ func _on_offer(ctx: GameContext, quality: float) -> void:
 		"flaw": h.flaws[r.randi_range(0, h.flaws.size() - 1)] if r.randf() < float(h.flaw_chance) * (1.0 - quality) else "",
 		"experience": int(round(quality * float(h.max_experience) * r.randf())),
 		"expires_week": ctx.state.week + int(h.offer_weeks),
+		"shift": String(StaffSchedule.data().default_shift),
 	}
 	c.wage = StaffRules.wage(c)
 	s.next_officer += 1

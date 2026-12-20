@@ -1,11 +1,10 @@
 {
-	"_note": "Placeholder values. Action points per week = base_ap + experience + the ap of the officer's personality and flaw. blocked_jobs lists jobs an officer with that trait cannot take.",
-	"base_ap": 5,
+	"_note": "Placeholder values. free_overtime_per_day: overtime hours a day the officer works unpaid (Liam, 2026-12-20: driven gives one). blocked_jobs lists jobs an officer with that trait cannot take. Lazy, uninterested and alcoholic do nothing yet since action points went.",
 	"traits": {
-		"driven": {"ap": 1, "blocked_jobs": []},
-		"normal": {"ap": 0, "blocked_jobs": []},
-		"uninterested": {"ap": -1, "blocked_jobs": []},
-		"alcoholic": {"ap": -1, "blocked_jobs": []},
-		"lazy": {"ap": -1, "blocked_jobs": []}
+		"driven": {"free_overtime_per_day": 1, "blocked_jobs": []},
+		"normal": {"blocked_jobs": []},
+		"uninterested": {"blocked_jobs": []},
+		"alcoholic": {"blocked_jobs": []},
+		"lazy": {"blocked_jobs": []}
 	}
 }

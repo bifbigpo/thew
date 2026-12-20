@@ -190,6 +190,9 @@ func _demo_staff() -> void:
 	var place: String = k.places.keys()[0] if not k.places.is_empty() else ""
 	JobCommands.plan(ctx, "ruiz", "hand_to_hand", place)
 	JobCommands.plan(ctx, "ruiz", "stop_and_id", place)
+	JobCommands.plan(ctx, "ruiz", "photos", place, 1, 14)    # Tuesday into the evening: overtime
+	JobCommands.plan(ctx, "ruiz", "stop_and_id", place, 1, 22)  # late after a long day: tired
+	JobCommands.plan(ctx, "ruiz", "hand_to_hand", place, 5, 19)  # Saturday night
 	JobCommands.plan(ctx, "doherty", "ask_narcotics", "")
 	staff._selected = "ruiz"
 	# two offers from command (demo only), and hire the first

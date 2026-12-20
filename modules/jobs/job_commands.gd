@@ -3,8 +3,11 @@ extends RefCounted
 ## Player commands for planning the week.
 
 
-## Adds an action to an officer's week. Returns "" on success, or why not.
-static func plan(ctx: GameContext, officer_id: String, job_id: String, target: String) -> String:
+## Adds an action to an officer's week at {day, start} (day 0 = Monday), or
+## at the first free time on their shift when day is -1. Returns "" on
+## success, or why not.
+static func plan(ctx: GameContext, officer_id: String, job_id: String, target: String,
+		day: int = -1, start: int = -1) -> String:
 	var staff: Dictionary = ctx.state.section(&"staff")
 	if not staff.officers.has(officer_id):
 		return "No such officer."
@@ -14,14 +17,41 @@ static func plan(ctx: GameContext, officer_id: String, job_id: String, target: S
 		return problem
 	if not StaffRules.can_take(officer, job_id):
 		return "%s won't do that job." % officer.name
-	var price := JobRules.cost(officer, JobRules.job(job_id))
-	if price > JobRules.ap_left(ctx, officer_id):
-		return "Not enough action points: needs %d, %d left." % [price, JobRules.ap_left(ctx, officer_id)]
-	var money := int(JobRules.job(job_id).get("money_cost", 0))
 	var free := JobRules.money_free(ctx)
+	var actions: Array = staff.assignments.get(officer_id, [])
+	var overtime_before := StaffSchedule.overtime_pay(officer, actions)
+	var why := StaffCommands.add_action(ctx, officer_id, job_id, target, JobRules.hours(JobRules.job(job_id)), day, start)
+	if why != "":
+		return why
+	# Refuse it again if the buy money and extra overtime can't be paid.
+	actions = staff.assignments[officer_id]
+	var money := int(JobRules.job(job_id).get("money_cost", 0)) + StaffSchedule.overtime_pay(officer, actions) - overtime_before
 	if money > 0 and free >= 0 and money > free:
+		StaffCommands.remove_action(ctx, officer_id, actions.size() - 1)
 		return "Not enough money: needs %d, %d free." % [money, free]
-	StaffCommands.add_action(ctx, officer_id, job_id, target)
+	return ""
+
+
+## Moves a planned action to another time, if it fits and any extra overtime
+## can be paid. Returns "" or why not.
+static func move(ctx: GameContext, officer_id: String, index: int, day: int, start: int) -> String:
+	var staff: Dictionary = ctx.state.section(&"staff")
+	if not staff.officers.has(officer_id):
+		return "No such officer."
+	var actions: Array = staff.assignments.get(officer_id, [])
+	if index < 0 or index >= actions.size():
+		return "No such action."
+	var officer: Dictionary = staff.officers[officer_id]
+	var free := JobRules.money_free(ctx)
+	var before := StaffSchedule.overtime_pay(officer, actions)
+	var was := Vector2i(int(actions[index].get("day", 0)), int(actions[index].get("start", 0)))
+	var why := StaffCommands.move_action(ctx, officer_id, index, day, start)
+	if why != "":
+		return why
+	var extra := StaffSchedule.overtime_pay(officer, actions) - before
+	if extra > 0 and free >= 0 and extra > free:
+		StaffCommands.move_action(ctx, officer_id, index, was.x, was.y)
+		return "Not enough money for the overtime: needs %d, %d free." % [extra, free]
 	return ""
 
 

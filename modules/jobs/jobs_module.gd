@@ -37,12 +37,14 @@ extends GameModule
 ## module fills in summary. It can add checks on the "job_check" pipeline
 ## (value: the reason it can't be done, "" if it can; context {job, target}).
 ##
-## Each officer can take several actions a week, paid in action points.
+## Each officer's actions sit on the weekly schedule (StaffSchedule) and are
+## resolved in time order, so an earlier job's findings count for a later one.
+## An officer short of sleep works at the schedule's tired effect.
 ## Jobs with a money_cost publish money_spent when they succeed; the budget
 ## module, if on, records it, and JobCommands.plan checks there is money.
 ##
 ## State section "jobs":
-##   last_results  [{officer, job, target, success, summary}] from the last resolve
+##   last_results  [{officer, job, target, success, summary, tired}] from the last resolve
 ##   custody       person id -> {week}: people arrested and not yet charged or released
 
 const RECORD_ORDER: Array[String] = ["home", "car", "property"]
@@ -76,23 +78,37 @@ func _resolve(ctx: GameContext) -> void:
 	var staff: Dictionary = ctx.state.section(&"staff")
 	var work := []
 	for officer_id: String in staff.assignments:
-		for a: Dictionary in staff.assignments[officer_id]:
+		var actions: Array = staff.assignments[officer_id]
+		for a: Dictionary in actions:
 			var j := JobRules.job(a.job)
 			if not j.is_empty():
-				work.append({"officer": officer_id, "job": j, "target": a.target, "seq": work.size()})
-	# Fixed order: hand-to-hands before photos, so photos can catch them.
-	work.sort_custom(func(x, y): return x.job.order < y.job.order or (x.job.order == y.job.order and x.seq < y.seq))
+				work.append({"officer": officer_id, "job": j, "target": a.target, "seq": work.size(),
+					"start": StaffSchedule.start_of(a), "end": StaffSchedule.end_of(a),
+					"effect": StaffSchedule.effectiveness(staff.officers[officer_id], actions, a, bool(staff.get("coffee_machine", false)))})
+	# The week plays out in time order. Photos taken while a hand-to-hand is
+	# going on at the same place wait for it, so they can catch the sale.
+	for w: Dictionary in work:
+		w.key = w.start
+		if w.job.id == "photos":
+			for b: Dictionary in work:
+				if b.job.id == "hand_to_hand" and b.target == w.target and b.start < w.end and w.start < b.end:
+					w.key = maxi(w.key, b.start)
+	work.sort_custom(func(x, y):
+		if x.key != y.key:
+			return x.key < y.key
+		return x.job.order < y.job.order or (x.job.order == y.job.order and x.seq < y.seq))
 
 	var results := []
-	var buys := {}  # place id -> dealer id, for successful hand-to-hands this week
+	var buys := {}  # place id -> dealer ids, for successful hand-to-hands this week (and when)
 	for w: Dictionary in work:
 		var officer: Dictionary = staff.officers[w.officer]
 		var problem := JobRules.check(ctx, w.job.id, w.target)
-		var result := {"officer": w.officer, "job": w.job.id, "target": w.target, "success": false, "summary": ""}
+		var result := {"officer": w.officer, "job": w.job.id, "target": w.target, "success": false, "summary": "",
+			"tired": w.effect < 1.0}
 		if problem != "":
 			result.summary = problem
-		elif rng(ctx).randf() >= JobRules.chance(officer, w.job):
-			result.summary = "Came back with nothing."
+		elif rng(ctx).randf() >= JobRules.chance(officer, w.job) * w.effect:
+			result.summary = "Came back with nothing, too tired to see straight." if w.effect < 1.0 else "Came back with nothing."
 		else:
 			result.success = true
 			if w.job.has("module"):
@@ -119,6 +135,9 @@ func _do_hand_to_hand(ctx: GameContext, w: Dictionary, buys: Dictionary) -> Stri
 	ctx.bus.publish(&"evidence_found", {"kind": "buy", "place": w.target,
 		"detail": "Bought product on the corner", "source": source})
 	buys[w.target] = sellers
+	if not buys.has(w.target + ":spans"):
+		buys[w.target + ":spans"] = []
+	buys[w.target + ":spans"].append(Vector2i(w.get("start", 0), w.get("end", 0)))
 	if rng(ctx).randf() < float(JobRules.data().phone_from_buy_chance):
 		var dealer: String = sellers[0]
 		ctx.bus.publish(&"fact_learned", {"person": dealer, "class": "phone",
@@ -139,8 +158,12 @@ func _do_photos(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 		if person.works == w.target or person.runs == w.target:
 			ctx.bus.publish(&"fact_learned", {"person": person_id, "class": "role",
 				"value": "%s at %s" % [ROLE_NAMES.get(person.rank, person.rank), place_name], "source": source})
-	# One photographed-buy record per seller per corner per week, however many photo runs.
-	if buys.has(w.target) and not buys.has(w.target + ":photographed"):
+	# A buy is caught on camera when the photos were being taken while it
+	# happened. One photographed-buy record per seller per corner per week.
+	var caught := false
+	for span: Vector2i in buys.get(w.target + ":spans", []):
+		caught = caught or (span.x < int(w.get("end", 0)) and int(w.get("start", 0)) < span.y)
+	if caught and not buys.has(w.target + ":photographed"):
 		buys[w.target + ":photographed"] = true
 		for seller: String in buys[w.target]:
 			var what := "taking the money" if city.people[seller].rank == "money_taker" else "handing over product"

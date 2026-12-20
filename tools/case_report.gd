@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --script res://tools/case_report.gd -- [weeks] [seed]
 ## Each week: Ruiz arrests the starting corner's money taker once there is probable cause (and the
 ## arrest is charged), stops and IDs at the corner, then does hand-to-hands and Baptiste takes photos at the
-## starting corner until their action points run out; Doherty pulls records
+## starting corner, three buys and five photo runs (each placed on shift first); Doherty
 ## asks narcotics, and subpoenas phones and pulls records wherever allowed.
 
 const SMOKE_TARGET := "mt_1_1_1"
@@ -22,11 +22,11 @@ func _initialize() -> void:
 			print("  charging %s: %s" % [p, JobCommands.charge(ctx, p)])
 		JobCommands.plan(ctx, "ruiz", "arrest", SMOKE_TARGET if k.people.has(SMOKE_TARGET) else "")
 		JobCommands.plan(ctx, "ruiz", "stop_and_id", corner)
-		while JobCommands.plan(ctx, "ruiz", "hand_to_hand", corner) == "":
-			pass
+		for n in 3:
+			JobCommands.plan(ctx, "ruiz", "hand_to_hand", corner)
 		JobCommands.plan(ctx, "doherty", "ask_narcotics", "")
-		while JobCommands.plan(ctx, "baptiste", "photos", corner) == "":
-			pass
+		for n in 5:
+			JobCommands.plan(ctx, "baptiste", "photos", corner)
 		for p: String in k.people:
 			JobCommands.plan(ctx, "doherty", "phone_records", p)
 			JobCommands.plan(ctx, "doherty", "pull_records", p)
