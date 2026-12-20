@@ -46,8 +46,8 @@ func register(ctx: GameContext) -> void:
 	# The wire
 	b.subscribe(&"tap_started", func(p: Dictionary):
 		_note(ctx, "wire", "Tap up on %s (%s)." % [_who(ctx, p.get("person", "")), p.phone]))
-	b.subscribe(&"tap_lapsed", func(p: Dictionary):
-		_note(ctx, "wire", "Lost the tap on %s (%s). Nothing pertinent in time." % [_who(ctx, p.get("person", "")), p.phone]))
+	b.subscribe(&"tap_ended", func(p: Dictionary):
+		_note(ctx, "wire", "Warrant ran out. The tap on %s (%s) is down." % [_who(ctx, p.get("person", "")), p.phone]))
 	b.subscribe(&"intercepts_ready", func(p: Dictionary):
 		var n := int(p.get("count", 0))
 		if n > 0:
@@ -182,6 +182,7 @@ func _money(ctx: GameContext, week: int) -> Array:
 		return []
 	var b: Dictionary = ctx.state.section(&"budget")
 	var wages := 0
+	var lines := 0
 	var spent := 0
 	var funds := 0
 	for e: Dictionary in b.get("ledger", []):
@@ -192,10 +193,15 @@ func _money(ctx: GameContext, week: int) -> Array:
 			funds += amount
 		elif String(e.get("reason", "")).begins_with("wage"):
 			wages -= amount
+		elif String(e.get("reason", "")).begins_with("Wiretap line"):
+			lines -= amount
 		else:
 			spent -= amount
 	var out: Array = []
-	out.append("Wages $%d. Buys and other costs $%d. Funds in $%d." % [wages, spent, funds])
+	var costs := "Wages $%d." % wages
+	if lines > 0:
+		costs += " Wire lines $%d." % lines
+	out.append("%s Buys and other costs $%d. Funds in $%d." % [costs, spent, funds])
 	out.append("Balance: $%d." % int(b.get("balance", 0)))
 	return out
 

@@ -112,3 +112,14 @@ func test_notes_lay_out_within_the_pad() -> void:
 		check(int(row.x) + UiStyle.text_width(row.text, UiStyle.HAND) <= 200 or not String(row.text).contains(" "),
 			"row fits: %s" % row.text)
 	JobRules._data = {}
+
+
+func test_wire_costs_and_ended_taps_are_noted() -> void:
+	var ctx := _game()
+	ctx.bus.publish(&"money_spent", {"amount": 50, "reason": "Wiretap line: test"})
+	ctx.bus.publish(&"tap_ended", {"phone": "555-0100", "person": ""})
+	ctx.end_week()
+	var r: Dictionary = _reports(ctx)[0]
+	check(r.wire.any(func(t): return String(t).contains("555-0100")), "tap ended noted: %s" % [r.wire])
+	check(r.desk.any(func(t): return String(t).contains("Wire lines $50")), "wire line cost: %s" % [r.desk])
+	JobRules._data = {}
