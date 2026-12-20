@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/weekly_report/weekly_report_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"weekly_report"
+display_name = "Weekly report"
+description = "The sergeant's notes at the end of each week: what each officer did, what was reported, the wire and the desk."
+module_script = ExtResource("2_mod")

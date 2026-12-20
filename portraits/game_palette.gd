@@ -53,6 +53,7 @@ static func set_variant(v: String) -> void:
 	_textures.clear()
 	PortraitGenerator._cache.clear()
 	UiStyle.refresh()
+	ReportNotes.refresh_colours()
 
 
 ## Snaps a colour to the nearest base colour (by perceived difference, in Lab)
