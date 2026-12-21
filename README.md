@@ -63,9 +63,9 @@ skipped with a warning.
 | --- | --- |
 | `city_sim` | The gangs in the city (the target and its rivals, listed in `content/city/setup.json`), each generated from the structure and name pools in `content/gangs/` (leader, right hand, enforcers, captains, lieutenants, stash runners, and five-person corner crews), with phones. Jailed corner bosses and lieutenants are replaced from below from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json`. Things a gang really does (`gang_action` events) become calls worded from `content/city/lingo.json` in the gang's `comms_style` (smart, lazy or dumb), or no call |
 | `gang_war` | Wars between gangs (`wars` in `content/city/setup.json`): leaders authorise hits by enforcers on a rival corner, emptied corners change hands and are restaffed, aggressive leaders hire muscle, and a side that loses 40% of its corners gives up. Off means no war |
-| `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. Action points per week = 5 + experience, changed by traits (`content/staff/traits.json`). Hiring (`content/staff/hiring.json`): candidates offered by command, limited team slots, `StaffCommands.hire` / `dismiss`, and every officer's weekly wage paid from the budget |
+| `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. A weekly schedule (`content/staff/schedule.json`, `StaffSchedule`): a day shift (08-18) or night shift (20-06, +10% pay) on weekdays, jobs placed on a midnight-to-midnight diary, hours off shift paid as overtime at 1.5x, and jobs done short of sleep (under 8 hours off in the 24 before) at 70% effect, 85% with an office coffee machine. Traits in `content/staff/traits.json` (driven: one free overtime hour a day). Hiring (`content/staff/hiring.json`): candidates offered by command, limited team slots, `StaffCommands.hire` / `dismiss`, and every officer's weekly wage paid from the budget |
 | `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
-| `jobs` | Prices actions in AP and resolves hand-to-hands, photos, stop and ID, following suspects, arrests (then charge or release), asking narcotics, record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
+| `jobs` | Gives each job its hours and resolves the week's jobs in time order:  hand-to-hands, photos, stop and ID, following suspects, arrests (then charge or release), asking narcotics, record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
 | `budget` | The unit's money (`content/budget/budget.json`): weekly funds, and spending recorded from `money_spent` events. Off means nothing costs money |
 | `evidence` | Physical evidence with hidden tags (`content/evidence/evidence.json`): enforcers' guns carry their prints and crimes, murders can leave casings or the gun at the scene, and shooters dump guns by smarts (ocean, drain, or keep). Adds the jobs liaise with scene officers, search for the weapon, lab prints, print match and ballistics. Off means no evidence and those jobs are refused |
 | `wiretap` | Phone taps (`content/wiretap/`). Getting one is an officer job: "Write a wiretap affidavit" on a suspect with a known number takes the week; exhaustion is checked (always passes for now), the DA backs it at 5 probable cause points (50% at 4) and a random judge (`judges.json`) sets the length: 4 weeks + points over 5 + the judge. Live from the next week. Each live tap needs "Monitor the wire" each week or its calls go unheard, and costs a weekly fee. Every monitored call becomes an intercept with lines, coded phrases to decode from a list and voices to attribute. Wrong decodes are never flagged. Off means no wire |
@@ -119,8 +119,12 @@ around. The `board` module keeps slots, card positions and strings
 (`BoardCommands`); placements are the player's guess and never checked.
 
 The squad screen (`office/sections/staff_screen.gd`) plans the week: pick an
-officer, ADD ACTION to choose a job (AP cost and odds shown, greyed with the
-reason when it can't be done) and then its target; X takes an action off.
+officer to see their week as a diary (Monday to Sunday, midnight to
+midnight, their shift shaded). + ADD JOB chooses a job (hours and odds shown,
+greyed with the reason when it can't be done) and its target, then click the
+diary to put it in. Drag a job to move it, right-click to take it off. Amber
+marks overtime hours, a red frame a job done tired. The shift button swaps
+day and night.
 + HIRE lists the officers command offers (traits, wage, when the offer ends)
 with free slots and the wage bill; DISMISS lets an officer go.
 

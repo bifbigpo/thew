@@ -1,6 +1,6 @@
 class_name JobRules
 extends RefCounted
-## Which jobs exist, what they cost in action points, and whether a job can be
+## Which jobs exist, how many hours they take, and whether a job can be
 ## given to a target.
 
 const JOBS_PATH := "res://content/jobs/jobs.json"
@@ -66,42 +66,31 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 
 
 ## A job with a fixed "chance" ignores skill (the module may roll its own odds).
+## Otherwise skill and experience raise it, up to the cap.
 static func chance(officer: Dictionary, j: Dictionary) -> float:
 	if j.has("chance"):
 		return float(j.chance)
 	var d := data()
-	return minf(d.base_chance + d.per_skill_point * officer.skills.get(j.skill, 0), d.max_chance)
+	var c: float = d.base_chance + d.per_skill_point * officer.skills.get(j.skill, 0)
+	c += float(d.get("success_per_experience", 0.0)) * int(officer.get("experience", 0))
+	return minf(c, d.max_chance)
 
 
-## AP cost for this officer: skill in the job's skill takes points off.
-static func cost(officer: Dictionary, j: Dictionary) -> int:
-	var skill := int(officer.skills.get(j.skill, 0))
-	var off := maxi(skill - 1, 0) / int(data().skill_points_per_ap_off)
-	return maxi(int(j.ap_cost) - off, 1)
+## How many hours the job takes on the schedule. Skill doesn't change it.
+static func hours(j: Dictionary) -> int:
+	return maxi(int(j.get("hours", 1)), 1)
 
 
-static func ap_used(ctx: GameContext, officer_id: String) -> int:
-	var staff: Dictionary = ctx.state.section(&"staff")
-	var officer: Dictionary = staff.officers[officer_id]
-	var used := 0
-	for a: Dictionary in staff.assignments.get(officer_id, []):
-		var j := job(a.job)
-		if not j.is_empty():
-			used += cost(officer, j)
-	return used
-
-
-static func ap_left(ctx: GameContext, officer_id: String) -> int:
-	var officer: Dictionary = ctx.state.section(&"staff").officers[officer_id]
-	return StaffRules.action_points(officer) - ap_used(ctx, officer_id)
-
-
-## Money this week's planned actions will spend if they succeed.
+## Money this week's planned actions will spend if they succeed, plus the
+## overtime they need.
 static func money_planned(ctx: GameContext) -> int:
+	var staff: Dictionary = ctx.state.section(&"staff")
 	var total := 0
-	for officer_id: String in ctx.state.section(&"staff").assignments:
-		for a: Dictionary in ctx.state.section(&"staff").assignments[officer_id]:
+	for officer_id: String in staff.assignments:
+		for a: Dictionary in staff.assignments[officer_id]:
 			total += int(job(a.job).get("money_cost", 0))
+		if staff.officers.has(officer_id):
+			total += StaffSchedule.overtime_pay(staff.officers[officer_id], staff.assignments[officer_id])
 	return total
 
 
