@@ -24,10 +24,11 @@ func _initialize() -> void:
 		JobCommands.plan(ctx, "ruiz", "stop_and_id", corner)
 		for n in 3:
 			JobCommands.plan(ctx, "ruiz", "hand_to_hand", corner)
-		JobCommands.plan(ctx, "doherty", "ask_narcotics", "")
+		JobCommands.plan(ctx, "doherty", "ask_narcotics", JobRules.GANG_TARGET)
 		for n in 5:
 			JobCommands.plan(ctx, "baptiste", "photos", corner)
 		for p: String in k.people:
+			JobCommands.plan(ctx, "doherty", "ask_narcotics", p)
 			JobCommands.plan(ctx, "doherty", "phone_records", p)
 			JobCommands.plan(ctx, "doherty", "pull_records", p)
 		ctx.end_week()

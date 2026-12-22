@@ -216,22 +216,56 @@ func test_stop_and_id_gets_a_legal_name() -> void:
 	_done()
 
 
-func test_ask_narcotics_names_a_known_lieutenant_then_finds_new_ones() -> void:
+func test_narcotics_must_be_asked_about_something() -> void:
 	var ctx := _game()
-	_plan(ctx, "doherty", "ask_narcotics", "")
-	_plan(ctx, "doherty", "ask_narcotics", "")
+	check(JobCommands.plan(ctx, "doherty", "ask_narcotics", "") != "", "no target refused")
+	check(JobCommands.plan(ctx, "doherty", "ask_narcotics", CB) != "", "someone unknown refused")
+	_done()
+
+
+func test_narcotics_on_the_gang_finds_a_new_lieutenant() -> void:
+	var ctx := _game()
+	_plan(ctx, "doherty", "ask_narcotics", JobRules.GANG_TARGET)
+	ctx.end_week()
+	var k := _k(ctx)
+	check(not KnowledgeQueries.knows(k, LT, "name"), "nothing on the known lieutenant")
+	check_eq(k.people.size(), 2, "a second lieutenant learned")
+	check_eq(k.places.size(), 2, "a corner their crew works learned")
+	_done()
+
+
+func test_narcotics_on_a_target_names_them() -> void:
+	var ctx := _game()
+	_learn(ctx, CB, "photo", "seen")
+	_plan(ctx, "doherty", "ask_narcotics", LT)
+	_plan(ctx, "doherty", "ask_narcotics", CB)
+	_plan(ctx, "doherty", "ask_narcotics", CB)
 	ctx.end_week()
 	var k := _k(ctx)
 	check_eq(KnowledgeQueries.fact(k, LT, "name"), _city(ctx).people[LT].name, "lieutenant named")
-	check_eq(k.people.size(), 2, "a second lieutenant learned")
-	check_eq(k.places.size(), 2, "a corner their crew works learned")
+	check_eq(KnowledgeQueries.fact(k, CB, "name"), _city(ctx).people[CB].name, "corner boss named")
+	check_eq(KnowledgeQueries.fact(k, CB, "street_name"), _city(ctx).people[CB].alias, "then their street name")
+	check_eq(k.people.size(), 2, "nobody new")
+	check(JobRules.check(ctx, "ask_narcotics", LT) != "", "nothing left to ask about them")
+	_done()
+
+
+func test_narcotics_only_knows_a_leaders_street_name() -> void:
+	var ctx := _game()
+	var leader: String = CityQueries.people_with_rank(_city(ctx), "leader", _city(ctx).gang.id)[0]
+	_learn(ctx, leader, "photo", "seen")
+	_plan(ctx, "doherty", "ask_narcotics", leader)
+	_plan(ctx, "doherty", "ask_narcotics", leader)
+	ctx.end_week()
+	check_eq(KnowledgeQueries.fact(_k(ctx), leader, "street_name"), _city(ctx).people[leader].alias, "street name")
+	check(not KnowledgeQueries.knows(_k(ctx), leader, "name"), "no legal name")
 	_done()
 
 
 func test_narcotics_has_nothing_on_a_disciplined_gang() -> void:
 	var ctx := _game()
 	_city(ctx).gang.discipline = 0.9
-	_plan(ctx, "doherty", "ask_narcotics", "")
+	_plan(ctx, "doherty", "ask_narcotics", JobRules.GANG_TARGET)
 	ctx.end_week()
 	check_eq(_k(ctx).people.size(), 1, "nothing new")
 	_done()

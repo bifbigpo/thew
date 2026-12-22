@@ -83,7 +83,7 @@ func test_overtime_and_night_premium_are_paid_with_wages() -> void:
 	var ctx := _game()
 	var staff: Dictionary = ctx.state.section(&"staff")
 	StaffCommands.set_shift(ctx, "doherty", "night")
-	JobCommands.plan(ctx, "ruiz", "ask_narcotics", "", 5, 10)   # Saturday
+	JobCommands.plan(ctx, "ruiz", "ask_narcotics", JobRules.GANG_TARGET, 5, 10)   # Saturday
 	var ruiz_ot := StaffSchedule.overtime_pay(staff.officers.ruiz, staff.assignments.ruiz)
 	check(ruiz_ot > 0, "Saturday is overtime")
 	ctx.end_week()
@@ -125,7 +125,7 @@ func test_photos_catch_a_buy_only_when_taken_at_the_same_time() -> void:
 func test_the_week_plays_out_in_time_order() -> void:
 	var ctx := _game()
 	JobCommands.plan(ctx, "ruiz", "stop_and_id", CORNER, 3, 8)
-	JobCommands.plan(ctx, "doherty", "ask_narcotics", "", 0, 8)
+	JobCommands.plan(ctx, "doherty", "ask_narcotics", JobRules.GANG_TARGET, 0, 8)
 	ctx.end_week()
 	var results: Array = ctx.state.section(&"jobs").last_results
 	check_eq(results.map(func(r): return r.job), ["ask_narcotics", "stop_and_id"], "Monday before Thursday")
