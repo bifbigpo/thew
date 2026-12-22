@@ -17,7 +17,7 @@ extends RefCounted
 ##   outfit (shirt_tie, shirt, jacket, hoodie, tee, tracktop, vest),
 ##   hat (none, beanie, cap), glasses, scar, chain, earring, hoops (bools),
 ##   initial (a letter A-Z that hangs from the chain, if they wear one),
-##   lipstick (none, soft, red), mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]),
+##   mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]),
 ##   palette (bool, default true: snap to the shared 128-colour palette).
 ## The same seed and traits always give the same picture.
 
@@ -54,12 +54,14 @@ const HAIR_POOLS := {
 const BEARDS := {"stubble": "stubble", "beard": "full", "goatee": "goatee", "moustache": "tache"}
 ## Hair that hangs behind the neck, and the row it reaches.
 const HANGS_TO := {"bob": 28, "long": 36, "braids": 36}
+## Hair that covers an ear or both, so hoops and studs are left off.
+const COVERS_EARS := ["bob", "long", "braids", "ponytail"]
 ## Nose and cheek pixels reddened by drink.
 const FLUSH: Array[Vector2i] = [Vector2i(23, 24), Vector2i(24, 24), Vector2i(22, 25), Vector2i(23, 25), Vector2i(24, 25),
 	Vector2i(25, 25), Vector2i(16, 23), Vector2i(17, 23), Vector2i(18, 23), Vector2i(17, 24), Vector2i(18, 24),
 	Vector2i(29, 23), Vector2i(30, 23), Vector2i(29, 24)]
 
-## How often a suspect wears a chain, and a woman suspect hoops. Shirts hide
+## How often a suspect wears a chain, and a woman suspect whose ears show, hoops. Shirts hide
 ## chains, so the chain roll is a little over the 20% that ends up wearing one.
 const CHAIN_CHANCE := 0.23
 const HOOPS_CHANCE := 0.2
@@ -194,8 +196,6 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	var chain: bool = _trait("chain", _rng.randf() < CHAIN_CHANCE and not staff and outfit != "shirt")
 	var earring: bool = _trait("earring", _rng.randf() < (0.4 if woman else 0.1))
 	var hoops: bool = _trait("hoops", _rng.randf() < HOOPS_CHANCE and woman and not staff)
-	var lipstick: String = _pick(["none", "none", "soft", "red"])
-	lipstick = _trait("lipstick", lipstick if woman else "none")
 
 	# ---------------- the face
 	var head: String = _pick(HEADS[sex])
@@ -221,8 +221,8 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	_use("r", [Color("a76151") if light_skin else Color("6b312c")])
 	_use("B", [hair_cols[1] if hair_name in ["grey", "white"] else hair_cols[0]])
 	_use("M", [skin[0] if dark_skin else (skin[0] as Color).darkened(0.28)])
-	_use("L", [(skin[1] as Color).lerp(red, 0.5 if lipstick == "soft" else 0.15)])
-	_use("l", [(skin[2] as Color).lerp(red, 0.45 if lipstick == "soft" else 0.15)])
+	_use("L", [(skin[1] as Color).lerp(red, 0.15)])
+	_use("l", [(skin[2] as Color).lerp(red, 0.15)])
 
 	# ---------------- back to front
 	_backdrop(role)
@@ -244,8 +244,6 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	if facial == "stubble":
 		_stubble(skin, hair_cols[1])
 	_use("h", [(skin[4] as Color).lerp(red, 0.4)])
-	if lipstick == "red":
-		_use("LlhM", [Color("9e1430"), Color("bc4438"), Color("cb7f66"), Color("3f1614")])
 	_put("mouth", mouth)
 	_use("kmh", hair_cols)
 	if BEARDS.has(facial) and facial != "stubble":
@@ -258,20 +256,23 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 			_img.set_pixelv(p, _img.get_pixelv(p).lerp(Color("c83c3c"), 0.45))
 	if scar:
 		_put("acc", "scar")
-	if style != "" and (hat == "none" or HANGS_TO.has(style)):
-		_put("hair", style)
+	# earrings go on before the hair, so hair in front of an ear covers them
+	var shown_hair := style if hat == "none" or HANGS_TO.has(style) else ""
+	if hoops and not shown_hair in COVERS_EARS:
+		_use("gh", [Color("c48a1a"), Color("ffcf4a")])
+		_put("acc", "hoops")
+	elif earring and not shown_hair in COVERS_EARS:
+		_use("h", [Color("ffcf4a")])
+		_put("acc", "earring")
+	_use("kmh", hair_cols)
+	if shown_hair != "":
+		_put("hair", shown_hair)
 	if hat != "none":
 		_use("cde", _ramp("cloth", hat_name))
 		_put("hat", hat)
 	if glasses:
 		_use("g", [Color(frame)])
 		_put("acc", "glasses")
-	if hoops:
-		_use("gh", [Color("c48a1a"), Color("ffcf4a")])
-		_put("acc", "hoops")
-	elif earring and not HANGS_TO.has(style):
-		_use("h", [Color("ffcf4a")])
-		_put("acc", "earring")
 
 	if _trait("palette", true):
 		GamePalette.snap_image(_img)

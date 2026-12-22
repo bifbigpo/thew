@@ -92,10 +92,13 @@ func test_initial_without_a_chain_changes_nothing() -> void:
 	check(a.get_data() == PortraitGenerator.generate(3, "suspect", off).get_data(), "no chain, no letter")
 
 
-func test_red_lipstick_shows() -> void:
-	var bare := PortraitGenerator.generate(3, "staff", {"sex": "f", "lipstick": "none"})
-	var red := PortraitGenerator.generate(3, "staff", {"sex": "f", "lipstick": "red"})
-	check(bare.get_data() != red.get_data(), "red lipstick changes the lips")
+func test_hoops_need_both_ears_showing() -> void:
+	for hair in ["bun", "afro", "bob", "long", "braids", "ponytail"]:
+		var worn := {"sex": "f", "hair": hair, "hat": "none", "earring": false, "hoops": true}
+		var off := worn.duplicate()
+		off["hoops"] = false
+		var shows := PortraitGenerator.generate(3, "suspect", worn).get_data() != PortraitGenerator.generate(3, "suspect", off).get_data()
+		check_eq(shows, hair in ["bun", "afro"], "hoops with %s" % hair)
 
 
 func test_every_part_fits_its_box() -> void:
