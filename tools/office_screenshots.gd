@@ -10,6 +10,8 @@ func _initialize() -> void:
 	root.add_child(office)
 func _process(_d: float) -> bool:
 	frames += 1
+	if frames != 69:
+		office.report_popup().visible = false  # the end-of-week notes would cover every screen
 	var steps := {5: [&"office", "office"], 15: [&"staff", "staff"], 28: [&"wire", "wire"], 35: [&"board", "board"], 70: [&"boss", "boss"], 60: [&"files", "files"]}
 	for f in steps:
 		if frames == f:

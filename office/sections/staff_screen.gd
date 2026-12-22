@@ -13,13 +13,12 @@ extends CloseupScreen
 ## + HIRE shows the officers command is offering (all their traits, wage and
 ## when the offer runs out), with the free slots and the wage bill; DISMISS
 ## lets an officer go. Portrait looks come from content/portraits/officers.json
-## (hired officers get a face from their id); mood and flaws follow the
+## (hired officers get a face from their id that fits their name); mood and flaws follow the
 ## officer's personality and flaw.
 
 const LOOKS_PATH := "res://content/portraits/officers.json"
 const ROSTER_W := 150
 const ROSTER_ROW := 58
-const FACE_SRC := Rect2(24, 16, 48, 48)
 const POPUP_ROW := 13
 const HOUR_H := 8           # diary pixels per hour
 const GUTTER := 16          # hour labels left of the diary
@@ -69,7 +68,8 @@ func _officer_ids() -> Array:
 
 static func portrait_traits(officer_id: String, officer: Dictionary, looks: Dictionary) -> Dictionary:
 	var entry: Dictionary = looks.get("officers", {}).get(officer_id, {})
-	var traits: Dictionary = entry.get("traits", {}).duplicate()
+	var traits := PortraitGenerator.traits_for_name(String(officer.get("name", "")))
+	traits.merge(entry.get("traits", {}), true)
 	var moods: Dictionary = looks.get("mood_by_trait", {})
 	for key in [officer.get("personality", ""), officer.get("flaw", "")]:
 		if moods.has(key):
@@ -421,8 +421,7 @@ func _draw_roster(r: Rect2) -> void:
 		if sel:
 			UiStyle.frame(self, row, UiStyle.ACCENT)
 		var face := Rect2(row.position + Vector2(3, 3), Vector2(face_size, face_size))
-		var src := FACE_SRC if face_size >= 48 else Rect2(48 - face_size / 2.0, 40 - face_size / 2.0 - 2, face_size, face_size)
-		draw_texture_rect_region(_portrait(id), face, src)
+		draw_texture_rect_region(_portrait(id), face, PortraitGenerator.crop(face_size))
 		UiStyle.frame(self, face.grow(1), UiStyle.EDGE_HI if sel else UiStyle.EDGE)
 		var parts := String(o.get("name", id)).to_upper().split(" ")
 		var name_line := " ".join(parts.slice(1)) if parts.size() > 1 else parts[0]
@@ -700,7 +699,7 @@ func _draw_hiring(r: Rect2) -> void:
 		draw_rect(card, UiStyle.PANEL if card.has_point(_hover) else UiStyle.BG)
 		UiStyle.frame(self, card, UiStyle.EDGE)
 		var face := Rect2(card.position + Vector2(3, 3), Vector2(42, 42))
-		draw_texture_rect_region(_portrait(c.id, c), face, Rect2(27, 19, 42, 42))
+		draw_texture_rect_region(_portrait(c.id, c), face, PortraitGenerator.crop(42))
 		UiStyle.frame(self, face.grow(1), UiStyle.EDGE)
 		var tx := face.end.x + 6
 		UiStyle.text(self, Vector2(tx, card.position.y + 3), String(c.get("name", c.id)).to_upper(), UiStyle.TEXT, false)

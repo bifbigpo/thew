@@ -393,7 +393,7 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	# mugshot paper-clipped to the corner
 	var photo := Rect2(r.position + Vector2(6, 6), Vector2(96, 96))
 	if KnowledgeQueries.is_identified(k, id):
-		draw_texture(PortraitGenerator.texture(BoardScreen.photo_seed(id), "suspect"), photo.position)
+		draw_texture_rect(BoardScreen.suspect_photo(id), photo, false)
 	else:
 		draw_rect(photo, GamePalette.snap(Color("2a2f45")))
 		UiStyle.text_centered(self, photo, photo.get_center().y - 4, "NO PHOTO", UiStyle.TEXT_DIM, false)

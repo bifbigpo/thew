@@ -24,9 +24,7 @@ extends CloseupScreen
 signal file_requested(tab: String, id: String)
 
 const PHOTO := 48
-const PHOTO_SRC := Rect2(24, 16, 48, 48)    # face crop of a 96x96 portrait
 const SMALL_PHOTO := 28
-const SMALL_SRC := Rect2(34, 26, 28, 28)
 const PIN_GRAB := 5.0
 const CLICK_SLOP := 3.0           # screen pixels a click may wander and still be a click
 const STRING_GRAB := 3.0
@@ -897,7 +895,7 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 	var photo := Rect2(r.position + Vector2(floorf((r.size.x - size) / 2.0), 3 if small else 5), Vector2(size, size))
 	var pid := base_id(id)
 	if KnowledgeQueries.is_identified(k, pid):
-		c.draw_texture_rect_region(PortraitGenerator.texture(photo_seed(pid), "suspect"), photo, SMALL_SRC if small else PHOTO_SRC)
+		c.draw_texture_rect_region(suspect_photo(pid), photo, PortraitGenerator.crop(size))
 	else:
 		_draw_no_photo(photo, small)
 	if not small:
@@ -979,6 +977,16 @@ static func _wrap(s: String, chars: int, max_lines: int) -> Array[String]:
 ## Portrait seed for a person: stable for the same id.
 static func photo_seed(person_id: String) -> int:
 	return abs(hash(person_id)) % 1000000
+
+
+## A person's photo. The camera shows who they really are, so the face fits
+## their true name even before the unit has learned it, and never changes.
+static func suspect_photo(person_id: String) -> ImageTexture:
+	var person: Dictionary = Game.ctx.state.section(&"city_sim").get("people", {}).get(person_id, {})
+	var name := String(person.get("name", ""))
+	var traits := PortraitGenerator.traits_for_name(name)
+	traits["initial"] = name.left(1).to_upper()   # for those who wear it on a chain
+	return PortraitGenerator.texture(photo_seed(person_id), "suspect", traits)
 
 
 ## The two lines under the photo: real name (or UNKNOWN), then street name.

@@ -18,7 +18,7 @@ plus **feature modules** that plug into it.
 | `modules/<id>/` | One feature each, with a `module.tres` manifest |
 | `config/modules.cfg` | Which modules are switched on |
 | `office/` | The main menu, the office hub (the room and its section close-ups on top, the control strip along the bottom) and the Esc options menu |
-| `portraits/` | The portrait generator (96x96 faces from a seed) |
+| `portraits/` | The portrait generator (48x48 faces from a seed) |
 | `assets/` | Art: office background, pixel font, strip icons |
 | `content/` | Gangs, officers, intercept templates, code words (data, not code) |
 | `tests/` | Headless tests |
@@ -145,10 +145,12 @@ highlighted coded word to pick its meaning (shown as a note over the word),
 and click WHO? beside a voice to pick the suspect. It reads the `wiretap`
 section and acts through `WiretapCommands`.
 
-Portraits come from `PortraitGenerator.generate(seed, role, traits)`: a lit
-height-field face (sockets, cheekbones, nose, lips) with hair, clothes and
-accessories, plus mood (tired, angry, smug) and flaws (alcoholic). Officers'
-looks are in `content/portraits/officers.json`. To see a sheet of faces:
+Portraits come from `PortraitGenerator.generate(seed, role, traits)`: 48x48
+pixel art mixed from hand-placed parts, with mood (tired, angry, smug) and
+flaws (alcoholic). The parts are letter pictures in
+`content/portraits/parts.json`, their colours are in `colours.json`, and
+`names.json` says which first names are women's so faces match names.
+Officers' looks are in `content/portraits/officers.json`. To see a sheet of faces:
 
 ```
 godot --headless --script res://tools/portrait_sheet.gd -- /tmp/faces.png 1
