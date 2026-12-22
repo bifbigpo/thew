@@ -24,7 +24,50 @@ func test_targets_follow_the_job() -> void:
 	var ctx := _game()
 	var places := StaffScreen.targets(ctx, "photos")
 	check(not places.is_empty(), "the starting corner can be photographed")
-	check_eq(StaffScreen.targets(ctx, "ask_narcotics")[0].id, "", "no-target jobs have one empty target")
+	var asks := StaffScreen.targets(ctx, "ask_narcotics")
+	check_eq(asks[0].id, JobRules.GANG_TARGET, "narcotics can be asked about the gang")
+	check_eq(asks[0].label, ctx.state.section(&"knowledge").gang_name, "shown by its name")
+	check_eq(asks.size(), 1 + ctx.state.section(&"knowledge").people.size(), "and about everyone the unit knows")
+
+
+func test_clicking_an_hour_only_offers_jobs_that_fit_there() -> void:
+	var ctx := _game()
+	var by_id := func(at: Vector2i) -> Dictionary:
+		var out := {}
+		for j: Dictionary in StaffScreen.job_choices(ctx, "ruiz", at):
+			out[j.id] = j
+		return out
+	check(by_id.call(Vector2i(1, 13)).hand_to_hand.enabled, "Tuesday 1pm is free")
+	check(not by_id.call(Vector2i(6, 20)).hand_to_hand.enabled, "8 hours don't fit on Sunday night")
+	check(by_id.call(Vector2i(6, 20)).stop_and_id.enabled, "4 hours do")
+	JobCommands.plan(ctx, "ruiz", "photos", StaffScreen.targets(ctx, "photos")[0].id, 1, 16)
+	check(not by_id.call(Vector2i(1, 13)).hand_to_hand.enabled, "no longer fits before the photos")
+
+
+func test_clicking_an_hour_plans_the_job_then() -> void:
+	var screen := StaffScreen.new()
+	var old := Game.ctx
+	var ctx := _game()
+	Game.ctx = ctx
+	screen.size = Vector2(640, 288)
+	screen._selected = "ruiz"
+	screen._cal = Rect2(192, 66, 420, 24 * StaffScreen.HOUR_H)
+	screen._click(StaffScreen.cell_rect(screen._cal, Vector2i(1, 13)).get_center())
+	check(screen._popup.get("title", "").contains("TUE 13:00"), "job list opens for that hour")
+	var pick := func(id: String):
+		for o: Dictionary in screen._popup.options:
+			if o.id == id:
+				screen._popup.pick.call(o)
+				return
+	pick.call("ask_narcotics")
+	check(screen._popup.title.contains("ASK ABOUT"), "then asks what about")
+	pick.call(JobRules.GANG_TARGET)
+	var a: Array = ctx.state.section(&"staff").assignments.get("ruiz", [])
+	check_eq(a.size(), 1, "planned")
+	if a.size() == 1:
+		check_eq([a[0].job, a[0].target, int(a[0].day), int(a[0].start)], ["ask_narcotics", "gang", 1, 13], "Tuesday 1pm, about the gang")
+	Game.ctx = old
+	screen.free()
 
 
 func test_planned_action_reads_as_job_and_target() -> void:

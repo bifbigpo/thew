@@ -5,7 +5,8 @@ extends CloseupScreen
 ## see their week as a diary: Monday to Sunday, midnight to midnight, with
 ## their shift shaded. + ADD JOB opens the jobs they can do (hours and odds
 ## for them), then the targets; the job then follows the mouse until it is
-## dropped on the diary. Drag a job to move it, right-click it to take it off.
+## dropped on the diary. Clicking an empty hour on the diary opens the same
+## lists for a job starting then. Drag a job to move it, right-click it to take it off.
 ## Hours off shift are overtime (amber), and a job done short of sleep is
 ## marked tired (red). The shift button swaps day and night shift. Plans go
 ## through JobCommands.plan and JobCommands.move, which check the job, the
@@ -89,8 +90,10 @@ func _portrait(id: String, o: Dictionary = {}) -> Texture2D:
 # ---------------------------------------------------------------- choices
 
 ## Jobs this officer could be given, with why not where they can't.
+## With at (day, hour), also rules out jobs that don't fit starting then.
 ## Each: {id, label, enabled, reason}
-static func job_choices(ctx: GameContext, officer_id: String) -> Array:
+static func job_choices(ctx: GameContext, officer_id: String, at := Vector2i(-1, -1)) -> Array:
+	var actions: Array = ctx.state.section(&"staff").assignments.get(officer_id, [])
 	var officer: Dictionary = ctx.state.section(&"staff").officers[officer_id]
 	var jobs: Array = JobRules.data().jobs.duplicate()
 	jobs.sort_custom(func(a, b): return int(a.get("order", 0)) < int(b.get("order", 0)))
@@ -107,6 +110,8 @@ static func job_choices(ctx: GameContext, officer_id: String) -> Array:
 				reason = "no known targets"
 			elif ts.filter(func(t): return t.enabled).is_empty():
 				reason = String(ts[0].reason)
+			elif at.x >= 0:
+				reason = StaffSchedule.fits(actions, at.x, at.y, JobRules.hours(j))
 		var odds := "" if j.has("chance") else " %d%%" % roundi(JobRules.chance(officer, j) * 100)
 		out.append({"id": j.id, "label": "%s  %dH%s" % [j.name, JobRules.hours(j), odds], "enabled": reason == "", "reason": reason})
 	return out
@@ -133,12 +138,22 @@ static func targets(ctx: GameContext, job_id: String) -> Array:
 		"item":
 			for id: String in k.get("items", {}):
 				raw.append([id, "%s (%s)" % [k.items[id].get("label", id), k.items[id].get("where", "")]])
+		"gang_or_person":
+			for id: String in k.get("people", {}):
+				raw.append([id, KnowledgeQueries.display_name(k, id)])
 	raw.sort_custom(func(a, b): return String(a[1]) < String(b[1]))
+	if j.get("target", "") == "gang_or_person":
+		raw.push_front([JobRules.GANG_TARGET, _gang_name(k)])
 	var out: Array = []
 	for r in raw:
 		var why := JobRules.check(ctx, job_id, r[0])
 		out.append({"id": r[0], "label": r[1], "enabled": why == "", "reason": why})
 	return out
+
+
+static func _gang_name(k: Dictionary) -> String:
+	var n := String(k.get("gang_name", ""))
+	return n if n != "" else "The gang"
 
 
 ## The short name of an action's target: the place, the person's best-known
@@ -153,6 +168,8 @@ static func target_name(ctx: GameContext, action: Dictionary) -> String:
 			return String(k.get("places", {}).get(t, {}).get("name", t))
 		"person":
 			return KnowledgeQueries.display_name(k, t) if k.get("people", {}).has(t) else t
+		"gang_or_person":
+			return _gang_name(k) if t == JobRules.GANG_TARGET else KnowledgeQueries.display_name(k, t)
 		"incident":
 			var i := KnowledgeQueries.incident(k, t)
 			return "%s, %s" % [i.get("kind", "crime"), i.get("place_name", "")] if not i.is_empty() else t
@@ -254,6 +271,7 @@ func _click(p: Vector2) -> void:
 				if o.enabled:
 					var pick: Callable = _popup.pick
 					_popup = {}
+					_status = ""
 					pick.call(o)
 					return
 				_status = String(o.reason)
@@ -284,6 +302,11 @@ func _click(p: Vector2) -> void:
 		if (h.rect as Rect2).has_point(p):
 			_act(h)
 			return
+	# an empty hour on the diary: pick a job to start then
+	var cell := cell_at(_cal, p) if _mode == "plan" else Vector2i(-1, -1)
+	if cell.x >= 0:
+		_status = ""
+		_open_jobs(cell_rect(_cal, cell), cell)
 
 
 ## Where the drop lands: the hour under the mouse, less how far into the job it was grabbed.
@@ -312,13 +335,7 @@ func _act(h: Dictionary) -> void:
 			_confirm_dismiss = false
 			_carry = {}
 		"add":
-			var officer_id := _selected
-			_open_popup(h.rect, "PICK A JOB", job_choices(ctx, officer_id), func(job: Dictionary):
-				var ts := targets(ctx, job.id)
-				if ts.size() == 1 and ts[0].id == "":
-					_pick_up(job.id, "")
-				else:
-					_open_popup(h.rect, "WHERE OR WHO?", ts, func(t: Dictionary): _pick_up(job.id, t.id)))
+			_open_jobs(h.rect)
 		"shift":
 			var o: Dictionary = _staff().officers[_selected]
 			StaffCommands.set_shift(ctx, _selected, "night" if StaffSchedule.shift_id(o) == "day" else "day")
@@ -346,6 +363,26 @@ func _act(h: Dictionary) -> void:
 				refresh()
 
 
+## Opens the job list, then the target list. The chosen job is planned at the
+## given day and hour, or picked up by the mouse when there is none.
+func _open_jobs(anchor: Rect2, at := Vector2i(-1, -1)) -> void:
+	var ctx := Game.ctx
+	var officer_id := _selected
+	var done := func(job_id: String, target: String):
+		if at.x >= 0:
+			_status = JobCommands.plan(ctx, officer_id, job_id, target, at.x, at.y)
+		else:
+			_pick_up(job_id, target)
+	var when := "%s %02d:00: " % [StaffSchedule.DAY_NAMES[at.x], at.y] if at.x >= 0 else ""
+	_open_popup(anchor, when + "PICK A JOB", job_choices(ctx, officer_id, at), func(job: Dictionary):
+		var ts := targets(ctx, job.id)
+		if ts.size() == 1 and ts[0].id == "":
+			done.call(job.id, "")
+			return
+		var ask := "ASK ABOUT WHAT?" if JobRules.job(job.id).get("target", "") == "gang_or_person" else "WHERE OR WHO?"
+		_open_popup(anchor, when + ask, ts, func(t: Dictionary): done.call(job.id, t.id), at), at)
+
+
 ## A picked job follows the mouse until it is dropped on the diary.
 func _pick_up(job_id: String, target: String) -> void:
 	_carry = {"job": job_id, "target": target, "hours": JobRules.hours(JobRules.job(job_id))}
@@ -356,7 +393,7 @@ func _actions() -> Array:
 	return _staff().assignments.get(_selected, [])
 
 
-func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable) -> void:
+func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable, cell := Vector2i(-1, -1)) -> void:
 	var w := UiStyle.text_width(heading) + 12
 	for o in options:
 		w = maxi(w, UiStyle.text_width(String(o.label).to_upper()) + 16)
@@ -368,11 +405,16 @@ func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable)
 	w = mini(w, int(r.size.x) / cols)
 	var h := 18 + rows * POPUP_ROW
 	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
+	if cell.x >= 0:   # beside the clicked hour, so it stays in view if there is room
+		pos = Vector2(anchor.end.x + 2, anchor.position.y)
+		if pos.x + w * cols > r.end.x:
+			pos.x = anchor.position.x - w * cols - 2
+		pos.y = minf(pos.y, r.end.y - h)
 	pos.x = clampf(pos.x, r.position.x, r.end.x - w * cols)
 	if pos.y + h > r.end.y:
 		pos.y = maxf(r.position.y, anchor.position.y - h - 2)
 	_popup = {"rect": Rect2(pos.round(), Vector2(w * cols, h)), "title": heading, "options": options, "pick": pick,
-		"rows": rows, "col_w": w}
+		"rows": rows, "col_w": w, "cell": cell}
 
 
 ## The option under a point of an open popup, or -1.
@@ -544,7 +586,7 @@ func _draw_detail(r: Rect2) -> void:
 func _draw_diary(cal: Rect2, o: Dictionary, actions: Array) -> void:
 	var col := cal.size.x / 7
 	var on := StaffSchedule.shift_hours(o)
-	var hover := cell_at(cal, _hover)
+	var hover: Vector2i = cell_at(cal, _hover) if _popup.is_empty() else _popup.get("cell", Vector2i(-1, -1))
 	for d in 7:
 		var cx := cal.position.x + d * col
 		var head := Rect2(cx, cal.position.y - 10, col, 9)
@@ -573,6 +615,8 @@ func _draw_diary(cal: Rect2, o: Dictionary, actions: Array) -> void:
 		_draw_block(cal, o, a, tired, i == hover_block, moving)
 		if i == hover_block:
 			_hint = _block_info(o, actions, a, coffee)
+	if hover.x >= 0 and hover_block < 0 and _popup.is_empty() and _drag.is_empty() and _carry.is_empty():
+		_hint = "%s %02d:00. CLICK TO ADD A JOB HERE." % [StaffSchedule.DAY_NAMES[hover.x], hover.y]
 	# a job being placed or moved, where it would land
 	var ghost := {}
 	if not _carry.is_empty():
@@ -609,7 +653,10 @@ func _draw_block(cal: Rect2, o: Dictionary, a: Dictionary, tired: bool, hot: boo
 			var label := String(j.get("short", a.job))
 			UiStyle.text(self, br.position + Vector2(4, 1), _fit(label, int((br.size.x - 6) / 6)), UiStyle.TEXT if not moving else UiStyle.TEXT_DIM, false)
 			if br.size.y >= 22:
-				UiStyle.text(self, br.position + Vector2(4, 11), "%dH%s" % [int(a.get("hours", 1)), " ZZ" if tired else ""], UiStyle.RED if tired else UiStyle.TEXT_DIM, false)
+				var second := "%dH%s" % [int(a.get("hours", 1)), " ZZ" if tired else ""]
+				if br.size.y < 31:   # too short for a target line: put it after the hours
+					second = _fit(second + " " + target_name(Game.ctx, a).to_upper(), int((br.size.x - 6) / 6))
+				UiStyle.text(self, br.position + Vector2(4, 11), second, UiStyle.RED if tired else UiStyle.TEXT_DIM, false)
 			# the target underneath, wrapped over whatever lines the block has room for
 			var lines: Array[String] = wrap_lines(target_name(Game.ctx, a).to_upper(), int(br.size.x) - 6, int((br.size.y - 21) / 10))
 			for n in lines.size():
@@ -657,6 +704,12 @@ static func cell_at(cal: Rect2, p: Vector2) -> Vector2i:
 		return Vector2i(-1, -1)
 	var col := cal.size.x / 7
 	return Vector2i(clampi(int((p.x - cal.position.x) / col), 0, 6), clampi(int((p.y - cal.position.y) / HOUR_H), 0, 23))
+
+
+## The box for one hour on the diary.
+static func cell_rect(cal: Rect2, cell: Vector2i) -> Rect2:
+	var col := cal.size.x / 7
+	return Rect2(cal.position.x + cell.x * col, cal.position.y + cell.y * HOUR_H, col - 1, HOUR_H)
 
 
 ## Which of the selected officer's actions is under a point, or -1.
@@ -737,7 +790,7 @@ func _draw_status(r: Rect2) -> void:
 		msg = _hint.to_upper()
 	if msg == "":
 		var free := JobRules.money_free(Game.ctx)
-		msg = "+ ADD JOB, THEN CLICK THE DIARY. DRAG TO MOVE, RIGHT-CLICK TO REMOVE."
+		msg = "CLICK AN HOUR TO ADD A JOB. DRAG TO MOVE, RIGHT-CLICK TO REMOVE."
 		if free >= 0:
 			msg += "  MONEY PLANNED $%d, FREE $%d" % [JobRules.money_planned(Game.ctx), free]
 	UiStyle.text(self, r.position + Vector2(2, 2), msg.left(int(r.size.x / 6)), UiStyle.AMBER if _status != "" and _hint == "" else UiStyle.TEXT_DIM, false)

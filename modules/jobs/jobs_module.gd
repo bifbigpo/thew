@@ -23,9 +23,10 @@ extends GameModule
 ##                 They are held until the player charges or releases them
 ##                 (JobCommands.charge / release); anyone still held at the end
 ##                 of the following week is released.
-##   ask_narcotics asks narcotics what they know: a lieutenant's legal name,
-##                 or a new lieutenant's street name and a corner their crew works. Disciplined gangs leave
-##                 them nothing.
+##   ask_narcotics asks narcotics about the gang (a new lieutenant's street name
+##                 and a corner their crew works) or about one known person
+##                 (their legal name, or for higher ranks only a street name).
+##                 Disciplined gangs leave them nothing.
 ##   pull_records  on a person whose legal name is known. Finds the next
 ##                 missing record: home, then car, then property.
 ##   phone_records on a person with a known phone number and probable cause
@@ -284,27 +285,47 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 	return "Arrested %s and seized their phone. Charge or release?" % person.name
 
 
-func _do_ask_narcotics(ctx: GameContext, _w: Dictionary, _buys: Dictionary) -> String:
+func _do_ask_narcotics(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
+	if w.target == JobRules.GANG_TARGET:
+		return _narcotics_on_gang(ctx)
+	return _narcotics_on_person(ctx, w.target)
+
+
+## Asked about the gang: a lieutenant the unit hasn't heard of, and a corner
+## their crew works.
+func _narcotics_on_gang(ctx: GameContext) -> String:
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var knowledge: Dictionary = ctx.state.section(&"knowledge")
 	if float(city.gang.discipline) > float(JobRules.data().narcotics_max_discipline):
 		return "Narcotics has nothing on this crew."
-	var source := "narcotics"
-	var lieutenants := CityQueries.people_with_rank(city, "lieutenant", city.gang.id).filter(func(p): return city.people[p].status == "active")
-	for p: String in lieutenants:
-		if KnowledgeQueries.knows(knowledge, p, "street_name") and not KnowledgeQueries.knows(knowledge, p, "name"):
-			ctx.bus.publish(&"fact_learned", {"person": p, "class": "name", "value": city.people[p].name, "source": source})
-			return "Narcotics knows %s as %s." % [city.people[p].alias, city.people[p].name]
-	for p: String in lieutenants:
-		if not knowledge.people.has(p):
-			ctx.bus.publish(&"fact_learned", {"person": p, "class": "street_name", "value": city.people[p].alias, "source": source})
-			var corners := CityQueries.corners_of(city, p)
-			if corners.is_empty():
-				return "Narcotics has heard of a lieutenant called %s." % city.people[p].alias
-			ctx.bus.publish(&"evidence_found", {"kind": "tip", "place": corners[0],
-				"detail": "Narcotics says %s's crew sells here" % city.people[p].alias, "source": source})
-			return "Narcotics says %s's crew works %s." % [city.people[p].alias, city.places[corners[0]].name]
-	return "Narcotics has nothing new."
+	for p: String in CityQueries.people_with_rank(city, "lieutenant", city.gang.id):
+		if city.people[p].status != "active" or knowledge.people.has(p):
+			continue
+		ctx.bus.publish(&"fact_learned", {"person": p, "class": "street_name", "value": city.people[p].alias, "source": "narcotics"})
+		var corners := CityQueries.corners_of(city, p)
+		if corners.is_empty():
+			return "Narcotics has heard of a lieutenant called %s." % city.people[p].alias
+		ctx.bus.publish(&"evidence_found", {"kind": "tip", "place": corners[0],
+			"detail": "Narcotics says %s's crew sells here" % city.people[p].alias, "source": "narcotics"})
+		return "Narcotics says %s's crew works %s." % [city.people[p].alias, city.places[corners[0]].name]
+	return "Narcotics has nothing new on the gang."
+
+
+## Asked about a person: their legal name, if they are low enough down for
+## narcotics to have dealt with them, otherwise their street name.
+func _narcotics_on_person(ctx: GameContext, person_id: String) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	var person: Dictionary = city.people[person_id]
+	var who := KnowledgeQueries.display_name(knowledge, person_id)
+	if float(city.gangs[person.gang].discipline) <= float(JobRules.data().narcotics_max_discipline):
+		if not KnowledgeQueries.knows(knowledge, person_id, "name") and person.rank in JobRules.data().narcotics_named_ranks:
+			ctx.bus.publish(&"fact_learned", {"person": person_id, "class": "name", "value": person.name, "source": "narcotics"})
+			return "Narcotics knows %s as %s." % [who, person.name]
+		if not KnowledgeQueries.knows(knowledge, person_id, "street_name") and person.alias != "":
+			ctx.bus.publish(&"fact_learned", {"person": person_id, "class": "street_name", "value": person.alias, "source": "narcotics"})
+			return "Narcotics says %s goes by %s." % [who, person.alias]
+	return "Narcotics has nothing new on %s." % who
 
 
 func _do_pull_records(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:

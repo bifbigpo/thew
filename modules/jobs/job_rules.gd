@@ -4,6 +4,7 @@ extends RefCounted
 ## given to a target.
 
 const JOBS_PATH := "res://content/jobs/jobs.json"
+const GANG_TARGET := "gang"   # the target gang, for jobs aimed at the gang or a person
 
 static var _data: Dictionary = {}
 
@@ -38,6 +39,11 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"person":
 			if not knowledge.people.has(target):
 				return "The unit doesn't know that person."
+		"gang_or_person":
+			if target == "":
+				return "Pick the gang or a target to ask about."
+			if target != GANG_TARGET and not knowledge.people.has(target):
+				return "The unit doesn't know that person."
 		"incident":
 			if KnowledgeQueries.incident(knowledge, target).is_empty():
 				return "The unit doesn't know of that incident."
@@ -53,6 +59,9 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"follow":
 			if not KnowledgeQueries.is_identified(knowledge, target):
 				return "Following someone needs a photo of them."
+		"ask_narcotics":
+			if KnowledgeQueries.knows(knowledge, target, "name") and KnowledgeQueries.knows(knowledge, target, "street_name"):
+				return "The unit already has their name and street name."
 		"pull_records":
 			if not KnowledgeQueries.knows(knowledge, target, "name"):
 				return "Records need a legal name."
