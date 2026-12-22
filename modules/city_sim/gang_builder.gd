@@ -6,11 +6,16 @@ extends RefCounted
 ## Roles: leader, right_hand, enforcer, captain, lieutenant, stash_runner,
 ## corner_boss, money_taker (takes money and signals), runner (fetches caps
 ## from the street stash), lookout (runs off with cash or drugs if cops come).
+## Outside the chain, as placeholders for now: lawyer, money_man, supplier. They
+## only talk on the phone to the top of the gang.
 ##
 ## Ids follow the chain of command, so tests and tools can find people
 ## (a rival gang's ids carry its id_prefix, such as ksc_lt_1_1):
 ##   captain_1, lt_1_2, corner_1_2_1 (place), cb_1_2_1, mt_1_2_1, rn_1_2_1,
 ##   lo_1_2_1_1, stash_house_1 (place), stash_1, enforcer_3.
+
+const OUTSIDERS: Array[String] = ["lawyer", "money_man", "supplier"]
+
 
 ## Returns {people, places, starting_intel}. People have every field the
 ## sim uses; status is left for the caller. A gang's id_prefix goes in front
@@ -53,6 +58,9 @@ static func build(gang: Dictionary, rng: RandomNumberGenerator, used: Dictionary
 							pid = "lo_%s_%d" % [tag, lookouts]
 					var worker := b.person(pid, role, "cb_" + tag, rng.randf_range(0.2, 0.6), false)
 					worker.works = corner
+
+	for role: String in st.get("outsiders", []):
+		b.person(role, role, "leader", rng.randf_range(0.5, 0.8), true)
 
 	var intel: Dictionary = gang.get("starting_intel", {})
 	var lts := []

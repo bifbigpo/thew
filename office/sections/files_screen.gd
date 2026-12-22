@@ -294,6 +294,8 @@ func _gui_input(event: InputEvent) -> void:
 							"week":
 								_selected_week = int(h.id)
 								_page_scroll = 0
+							"unmatch":
+								RolesCommands.unmatch_name(Game.ctx, h.id)
 							"link":
 								open_file(h.tab, h.id)
 						break
@@ -447,9 +449,14 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	y += 3
 	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
 	y += 4
+	if Game.ctx.has_module(&"roles"):
+		y = _draw_roles(id, x, y, r.end.x - 6, ink, dim)
 	UiStyle.text(self, Vector2(x, y), "HISTORY", dim, false)
 	y += 13
 	var hist := history(k, id)
+	if Game.ctx.has_module(&"roles"):
+		hist.append_array(role_history(Game.ctx, id))
+		hist.sort_custom(func(a, b): return a.week < b.week)
 	hist.reverse()  # newest at the top
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, hist.size() - 1))
 	for i in range(_page_scroll, hist.size()):
@@ -459,6 +466,48 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 		UiStyle.text(self, Vector2(x, y), "WK %d" % h.week, dim, false)
 		_rich(Vector2(x + 36, y), h.get("segs", [[h.text, null]]), r.end.x - 6 - (x + 36), ink)
 		y += 12
+
+
+## The name the player matched to them (click to undo) and what their role
+## clues point to. Returns where the next row goes.
+func _draw_roles(id: String, x: float, y: float, end: float, ink: Color, dim: Color) -> float:
+	var name := RolesQueries.matched_name(Game.ctx, id)
+	if name != "" and KnowledgeQueries.fact(_k(), id, "street_name") == "":
+		UiStyle.text(self, Vector2(x, y), "HEARD AS", dim, false)
+		var said := "\"%s\"? " % name.to_upper()
+		UiStyle.text(self, Vector2(x + 72, y), said, ink, false)
+		var undo := Rect2(x + 72 + UiStyle.text_width(said) + 4, y - 1, UiStyle.text_width("NOT THEM"), 12)
+		var col := LINK_HOT if undo.has_point(_hover) else LINK
+		UiStyle.text(self, undo.position + Vector2(0, 1), "NOT THEM", col, false)
+		draw_rect(Rect2(undo.position.x, y + UiStyle.CAP + 1, undo.size.x, 1), col)
+		_hits.append({"rect": undo, "kind": "unmatch", "id": name})
+		y += 12
+	var line := role_line(Game.ctx, id)
+	if line != "":
+		UiStyle.text(self, Vector2(x, y), "ROLE CLUES", dim, false)
+		UiStyle.text(self, Vector2(x + 72, y), _fit(line, int((end - x - 72) / 6)), ink, false)
+		y += 12
+	return y
+
+
+## What a person's role clues point to, most first: "ENFORCER 2, CAPTAIN 1. READY TO CONFIRM".
+static func role_line(ctx: GameContext, id: String) -> String:
+	var counts := RolesQueries.tally(ctx, id)
+	var roles: Array = counts.keys()
+	roles.sort_custom(func(a, b): return counts[a] > counts[b] or (counts[a] == counts[b] and a < b))
+	var parts: Array = roles.map(func(role): return "%s %d" % [RolesRules.role_name(role).to_upper(), counts[role]])
+	if parts.is_empty():
+		return ""
+	return ", ".join(parts) + (". READY TO CONFIRM" if RolesQueries.check_confirm(ctx, id) == "" else "")
+
+
+## A person's role clues as history rows (see history).
+static func role_history(ctx: GameContext, id: String) -> Array:
+	var out: Array = []
+	for c: Dictionary in RolesQueries.clues_on(ctx, id):
+		var line := "role clue, %s: \"%s\" (%s)" % [RolesRules.role_name(c.role).to_lower(), c.detail, c.source]
+		out.append({"week": int(c.week), "text": line, "segs": [[line, null]]})
+	return out
 
 
 ## Short stamps for the file: custody, tap, place on the board.
@@ -477,7 +526,7 @@ func _stamps(id: String, k: Dictionary) -> Array[String]:
 		if slot != "":
 			for s in BoardChart.slots():
 				if s.id == slot:
-					out.append(_fit(BoardChart.tier_label(s.tier), 15))
+					out.append(_fit(String(s.get("label", BoardChart.tier_label(s.tier))), 15))
 	return out
 
 

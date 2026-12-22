@@ -1,0 +1,49 @@
+{
+	"_note": "Finding out what someone does in the gang (Liam, 2026-12-22). The player tags wire lines to a person as role clues; with clues_needed or more pointing to the same role an officer can be given the confirm role job. Two tagged lines from the same call count once. roles: what a clue can point to, in the order the wire's list shows them (lawyer, money man and supplier are Liam's placeholders for people outside the chain). hint_chance: how often a routine business call lets something about a role slip. role_weights: which roles slip most (the leader least). Every number and line here is a placeholder except clues_needed.",
+	"clues_needed": 2,
+	"hint_chance": 0.6,
+	"roles": [
+		{"id": "leader", "name": "Leader"},
+		{"id": "right_hand", "name": "Right hand"},
+		{"id": "enforcer", "name": "Enforcer"},
+		{"id": "captain", "name": "Captain"},
+		{"id": "lieutenant", "name": "Lieutenant"},
+		{"id": "lawyer", "name": "Lawyer"},
+		{"id": "money_man", "name": "Money man"},
+		{"id": "supplier", "name": "Supplier"}
+	],
+	"role_weights": {"leader": 1, "right_hand": 2, "enforcer": 3, "captain": 3, "lieutenant": 2, "lawyer": 1, "money_man": 1, "supplier": 1},
+	"_lines_note": "roles: who the line could truthfully be about, so one line can fit two roles. about: said about someone, {person} is their street name. self: the speaker gives away their own role. Each entry is the line and the reply.",
+	"about": [
+		{"roles": ["captain", "leader"], "lines": ["I need to speak to {person} first.", "Then speak to them. I'll wait."]},
+		{"roles": ["leader"], "lines": ["Nobody moves until {person} says so.", "Never said different."]},
+		{"roles": ["leader"], "lines": ["Don't say {person} on the phone. Ever.", "My bad. Won't happen again."]},
+		{"roles": ["leader", "right_hand"], "lines": ["This came from {person}, so it ain't up for debate.", "Then it's done."]},
+		{"roles": ["right_hand"], "lines": ["{person} speaks for the top. You know that.", "I know who they speak for."]},
+		{"roles": ["right_hand"], "lines": ["Can't get to the top without going through {person}.", "Always been that way."]},
+		{"roles": ["enforcer"], "lines": ["Send {person} to deal with it.", "That'll quiet them down."]},
+		{"roles": ["enforcer"], "lines": ["If he won't listen, {person} can go see him.", "He'll listen after that."]},
+		{"roles": ["enforcer"], "lines": ["People get nervous when {person} walks in.", "That's what we pay for."]},
+		{"roles": ["captain"], "lines": ["{person} runs that whole side. Ask before you step on it.", "I'll clear it first."]},
+		{"roles": ["captain", "lieutenant"], "lines": ["{person}'s people came up short this week.", "Then {person} makes it right."]},
+		{"roles": ["lieutenant"], "lines": ["{person} does the rounds of them corners every night.", "Good. Keep it that way."]},
+		{"roles": ["lieutenant"], "lines": ["Tell {person} to put someone new out on the corner.", "I'll pass it down."]},
+		{"roles": ["lawyer"], "lines": ["Anyone gets picked up, say nothing and ring {person}.", "Got the number by heart."]},
+		{"roles": ["lawyer"], "lines": ["{person} says the case is thin.", "For what we pay, it better be."]},
+		{"roles": ["money_man"], "lines": ["Take it to {person}. It comes back clean.", "How long this time?"]},
+		{"roles": ["money_man"], "lines": ["{person} says the books don't add up.", "Then count it again."]},
+		{"roles": ["supplier"], "lines": ["{person} put the price up again.", "We got nobody else that size."]},
+		{"roles": ["supplier"], "lines": ["Nothing comes in till {person} gets paid.", "I'll sort it."]}
+	],
+	"self": [
+		{"roles": ["leader"], "lines": ["I don't answer to nobody. You bring it to me.", "Yes boss."]},
+		{"roles": ["right_hand"], "lines": ["I'll take it upstairs. You'll hear it from me.", "I'll wait on you."]},
+		{"roles": ["right_hand", "captain"], "lines": ["I had to answer for that upstairs.", "Won't happen twice."]},
+		{"roles": ["enforcer"], "lines": ["Just give me the name. I'll do the rest.", "You'll get it in person."]},
+		{"roles": ["captain"], "lines": ["Both my crews are out and I still got to do it myself?", "I hear you."]},
+		{"roles": ["lieutenant"], "lines": ["I got three corners to look after, make it quick.", "Won't take long."]},
+		{"roles": ["lawyer"], "lines": ["Don't tell me what you did. Tell me what they have.", "They got nothing."]},
+		{"roles": ["money_man"], "lines": ["I can move ten a week through the shop. No more.", "It'll have to do."]},
+		{"roles": ["supplier"], "lines": ["I got other customers, you know. Pay on time.", "You'll have it."]}
+	]
+}

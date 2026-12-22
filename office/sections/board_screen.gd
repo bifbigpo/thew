@@ -9,6 +9,8 @@ extends CloseupScreen
 ## The board is bigger than the screen: drag empty cork to look around, and
 ## zoom out or in with the mouse wheel or the Z and X keys (ZOOM_LEVELS). Everything shown comes from the knowledge section; what the
 ## player did with it lives in the board module (BoardCommands).
+## Names heard on the wire with no face yet are yellow cards under the loose
+## suspects: drop one on a suspect (or tie their pins) to match them.
 ## Clicking a card without dragging it opens it in the case files
 ## (file_requested, which the office routes to FilesScreen.open_file).
 ## Tabs in the title bar (or the Tab key) switch to a second board for murders
@@ -68,6 +70,7 @@ var _mouse := Vector2.ZERO        # in canvas coordinates
 var _mouse_view := Vector2.ZERO   # in view (screen) coordinates
 var _press_view := Vector2.ZERO   # where the left button went down, view coordinates
 var _mode := "gang"               # which board: "gang" or "murders"
+var _note := ""                   # why the last name couldn't be matched
 var _press_card := ""             # murders board: card pressed, opened if released in place
 
 
@@ -473,9 +476,41 @@ func layout() -> Dictionary:
 			p = Vector2(BoardChart.item_pool_left() + 4 + (n % 2) * (BoardChart.ITEM.x + 8), BoardChart.TOP + 14 + (n / 2) * (BoardChart.ITEM.y + 8))
 			n += 1
 		out[item.id] = Rect2(_clamp_card(p, BoardChart.ITEM), BoardChart.ITEM)
+	_layout_names(out, ceili(loose / 2.0))
 	if _drag != "" and out.has(_drag):
 		out[_drag] = Rect2(_drag_pos, BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD)
 	return out
+
+
+## Cards for names heard on the wire that have no face yet, under the loose
+## suspects. Drop one on a suspect to say whose name it is.
+func _layout_names(out: Dictionary, rows_above: int) -> void:
+	if not Game.ctx.has_module(&"roles"):
+		return
+	var names: Dictionary = RolesQueries.section(Game.ctx).names
+	var top := BoardChart.TOP + 14 + rows_above * (BoardChart.CARD.y + 10)
+	var n := 0
+	for name: String in RolesQueries.open_names(Game.ctx):
+		var id := RolesQueries.NAME_PREFIX + name
+		var clues := RolesQueries.clues_on(Game.ctx, id).size()
+		_items[id] = {"id": id, "kind": "name", "title": "name heard", "line": name,
+			"detail": "\"%s\", HEARD ON THE WIRE SINCE WEEK %d%s. DROP IT ON A SUSPECT TO SAY IT'S THEM" % [name, int(names[name].week),
+				(", %d ROLE CLUE%s" % [clues, "" if clues == 1 else "S"]) if clues > 0 else ""]}
+		var p: Variant = BoardCommands.position(Game.ctx, id)
+		if p == null:
+			p = Vector2(10 + (n % 2) * (BoardChart.ITEM.x + 8), top + (n / 2) * (BoardChart.ITEM.y + 8))
+			n += 1
+		out[id] = Rect2(_clamp_card(p, BoardChart.ITEM), BoardChart.ITEM)
+
+
+## A name card was dropped on, or tied to, a suspect: match them. True if so.
+func _match_name(a: String, b: String) -> bool:
+	if b.begins_with(RolesQueries.NAME_PREFIX):
+		return _match_name(b, a)
+	if not a.begins_with(RolesQueries.NAME_PREFIX) or not BoardCommands.is_person(Game.ctx, b):
+		return false
+	_note = RolesCommands.match_name(Game.ctx, a.trim_prefix(RolesQueries.NAME_PREFIX), b).to_upper()
+	return true
 
 
 func _clamp_card(p: Vector2, sz: Vector2) -> Vector2:
@@ -564,6 +599,7 @@ func _slot_at(p: Vector2, card_id: String) -> String:
 
 
 func _press() -> void:
+	_note = ""
 	var id := _card_at(_mouse)
 	if id == "":
 		_panning = true
@@ -596,15 +632,18 @@ func _release() -> void:
 		return
 	if _string_from != "":
 		var to := _card_at(_mouse, _string_from)
-		if to != "":
+		if to != "" and not _match_name(_string_from, to):
 			BoardCommands.add_link(ctx, _string_from, to)
 	elif _drag != "" and _mouse_view.distance_to(_press_view) <= CLICK_SLOP:
 		var clicked := _drag
 		_drag = ""
 		_update_hover()
 		_canvas.queue_redraw()
-		file_requested.emit.callv(file_for(clicked))
+		if not clicked.begins_with(RolesQueries.NAME_PREFIX):   # a bare name has no file
+			file_requested.emit.callv(file_for(clicked))
 		return
+	elif _drag != "" and _match_name(_drag, _card_at(_mouse, _drag)):
+		pass
 	elif _drag != "":
 		var slot_id := _slot_at(_mouse, _drag)
 		var sz := BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD
@@ -784,6 +823,9 @@ func _draw_sections(c: Control) -> void:
 	_tag(c, Vector2(BoardChart.item_pool_left() + 4, 8), "EVIDENCE + PLACES + CRIMES", label_bg)
 	for t: Dictionary in BoardChart.config().tiers:
 		_tag(c, Vector2(BoardChart.chart_left() + 2, BoardChart.tier_y(t.id) - 12), t.label, label_bg)
+	for s in _slots:
+		if s.tier == "outside":
+			_tag(c, s.rect.position + Vector2(2, -12), s.label, label_bg)
 	var sep := GamePalette.snap(Color("5a3418"))
 	c.draw_rect(Rect2(BoardChart.chart_left() - 5, 6, 1, BoardChart.canvas_size().y - 12), sep)
 	c.draw_rect(Rect2(BoardChart.item_pool_left() - 6, 6, 1, BoardChart.canvas_size().y - 12), sep)
@@ -901,6 +943,10 @@ func _draw_person(id: String, r: Rect2, k: Dictionary) -> void:
 	if not small:
 		UiStyle.frame(c, photo.grow(1), paper_dark)
 		var lines := card_lines(k, pid, 99)
+		if Game.ctx.has_module(&"roles") and not KnowledgeQueries.knows(k, pid, "street_name"):
+			var guess := RolesQueries.matched_name(Game.ctx, pid)
+			if guess != "":
+				lines.append("\"%s?\"" % guess.to_upper())   # the player's match, not a fact
 		if _line() * (lines.size() - 1) + LEVEL_HEIGHT[_zoom_index] / zoom() > r.end.y - photo.end.y - 1.0 / zoom():
 			lines = [lines[-1]] as Array[String]  # no room for two: the street name, or the real name
 		var y := photo.end.y + (2.0 if zoom() == 1.0 else 1.0 / zoom())
@@ -942,6 +988,9 @@ func _draw_item(id: String, r: Rect2) -> void:
 			band = GamePalette.snap(Color("6e4424"))
 		"crime":
 			band = UiStyle.RED_DARK
+		"name":
+			paper = GamePalette.snap(Color("e8d870"))
+			band = GamePalette.snap(Color("2a2f45"))
 	_paper(r, paper, paper.darkened(0.25))
 	c.draw_rect(Rect2(r.position + Vector2(0, 7), Vector2(r.size.x - 1, 12)), band)
 	var ink := GamePalette.snap(Color("1a1a2a"))
@@ -1070,7 +1119,9 @@ func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
 	c.draw_rect(bar, UiStyle.BG)
 	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x, 1)), UiStyle.EDGE)
 	var msg := HINT if _mode == "gang" else MURDER_HINT
-	if _hover != "" and _string_from == "" and _drag == "":
+	if _note != "":
+		msg = _note
+	elif _hover != "" and _string_from == "" and _drag == "":
 		if _items.has(_hover):
 			msg = String(_items[_hover].detail).to_upper()
 		else:
@@ -1082,10 +1133,12 @@ func _draw_info_bar(view: Rect2, k: Dictionary) -> void:
 			var slot := BoardCommands.slot_of(Game.ctx, base_id(_hover))
 			for s in _slots:
 				if s.id == slot:
-					parts.append("CHART: " + BoardChart.tier_label(s.tier))
+					parts.append("CHART: " + String(s.get("label", BoardChart.tier_label(s.tier))))
 			msg = "CLICK FOR FILE  " + "  ".join(parts)
 	elif _hover_slot != "":
 		msg = "DROP TO PUT THEM HERE"
+	elif _drag.begins_with(RolesQueries.NAME_PREFIX):
+		msg = "DROP ON A SUSPECT TO SAY THIS IS THEIR NAME"
 	elif _string_from != "":
 		msg = "DROP ON EVIDENCE, A PLACE OR A CRIME TO TIE IT"
 	elif not _hover_link.is_empty():

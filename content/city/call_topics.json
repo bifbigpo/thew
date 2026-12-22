@@ -1,6 +1,8 @@
 {
 	"_note": "Placeholder balance. Calls each person makes per week, and what calls can be about. pairs = which roles talk about this topic; mentions = what else the call names, which links a new person or place: corner, stash_house, place or person in the caller's gang, or rival (someone in another gang).",
-	"calls_per_week": {"leader": 1, "right_hand": 2, "enforcer": 2, "captain": 3, "lieutenant": 3, "stash_runner": 2, "corner_boss": 2, "money_taker": 1, "runner": 1, "lookout": 1},
+	"_leader_note": "The leader almost never touches a phone (Liam, 2026-12-22): makes no calls, and partner_weights makes others ring them rarely.",
+	"partner_weights": {"leader": 0.15},
+	"calls_per_week": {"leader": 0, "right_hand": 2, "enforcer": 2, "captain": 3, "lieutenant": 3, "stash_runner": 2, "corner_boss": 2, "money_taker": 1, "runner": 1, "lookout": 1, "lawyer": 1, "money_man": 1, "supplier": 1},
 	"topics": [
 		{"id": "re_up", "pertinent": true, "weight": 3, "pairs": [["lieutenant", "stash_runner"], ["captain", "stash_runner"], ["corner_boss", "lieutenant"], ["runner", "corner_boss"]], "mentions": "corner"},
 		{"id": "stash_move", "pertinent": true, "weight": 2, "pairs": [["captain", "stash_runner"], ["right_hand", "captain"]], "mentions": "stash_house"},
@@ -9,6 +11,9 @@
 		{"id": "other_gangs", "pertinent": true, "weight": 1, "pairs": [["leader", "right_hand"], ["captain", "enforcer"], ["captain", "lieutenant"], ["lieutenant", "corner_boss"]], "mentions": "rival"},
 		{"id": "violence", "pertinent": true, "weight": 1, "pairs": [["leader", "enforcer"], ["right_hand", "enforcer"], ["captain", "enforcer"]], "mentions": "person"},
 		{"id": "beef", "pertinent": true, "weight": 1, "pairs": [["captain", "lieutenant"], ["lieutenant", "lieutenant"], ["lieutenant", "enforcer"], ["corner_boss", "corner_boss"]], "mentions": "person"},
+		{"id": "legal", "pertinent": true, "weight": 1, "pairs": [["lawyer", "right_hand"], ["lawyer", "captain"]], "mentions": ""},
+		{"id": "money", "pertinent": true, "weight": 1, "pairs": [["money_man", "right_hand"], ["money_man", "captain"]], "mentions": ""},
+		{"id": "supply", "pertinent": true, "weight": 1, "pairs": [["supplier", "right_hand"]], "mentions": ""},
 		{"id": "chatter", "pertinent": false, "weight": 4, "pairs": "linked", "mentions": ""}
 	]
 }

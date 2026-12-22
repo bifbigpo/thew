@@ -48,7 +48,7 @@ static func _make_call(city: Dictionary, topics: Dictionary, caller_id: String, 
 	if options.is_empty():
 		return {}
 	var pick: Dictionary = options[_weighted_index(weights, rng)]
-	var partner_id := _pick_partner(city, caller_id, pick.partners, rng)
+	var partner_id := _pick_partner(city, caller_id, pick.partners, topics.get("partner_weights", {}), rng)
 	var topic: Dictionary = pick.topic
 	return {
 		"from": caller_id,
@@ -104,11 +104,12 @@ static func crew_of(city: Dictionary, person_id: String) -> String:
 	return "top"
 
 
-static func _pick_partner(city: Dictionary, caller_id: String, partners: Array, rng: RandomNumberGenerator) -> String:
+static func _pick_partner(city: Dictionary, caller_id: String, partners: Array, by_rank: Dictionary, rng: RandomNumberGenerator) -> String:
 	var crew := crew_of(city, caller_id)
 	var weights := []
 	for partner: String in partners:
-		weights.append(SAME_CREW_WEIGHT if crew_of(city, partner) == crew else 1.0)
+		var weight := SAME_CREW_WEIGHT if crew_of(city, partner) == crew else 1.0
+		weights.append(weight * float(by_rank.get(city.people[partner].rank, 1.0)))
 	return partners[_weighted_index(weights, rng)]
 
 

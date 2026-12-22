@@ -30,6 +30,18 @@
 			["{person} been short on [tickets] again.", "I'll talk to him."],
 			["Me and {person} gonna have a problem.", "Not over the phone, man."]
 		],
+		"legal": [
+			["Any news on that thing downtown?", "It's moving slow. Slow is good."],
+			["One of ours is in [school]. Get him out.", "I'll make a call in the morning."]
+		],
+		"money": [
+			["Got more [tickets] than I can carry.", "Bring half. Half next week."],
+			["Is it ready yet?", "Friday. Don't rush me."]
+		],
+		"supply": [
+			["When's [the cake] coming?", "When the last one's paid for."],
+			["Need double next month.", "Double costs. You know that."]
+		],
 		"chatter": [
 			["You watch the game?", "Nah, missed it.", "Man, you missed out."],
 			["Where you at?", "At my mum's.", "Call me later."],

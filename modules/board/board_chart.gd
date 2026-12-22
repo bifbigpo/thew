@@ -5,8 +5,9 @@ extends RefCounted
 ## Pure layout, in board-canvas pixels; no game state.
 ##
 ## A slot: {id, tier, parent, small, rect}
-##   tier    leader, command, captain, lieutenant, corner_boss, corner or crew
+##   tier    leader, outside, command, captain, lieutenant, corner_boss, corner or crew
 ##   parent  the slot above it in the bracket ("" for the leader)
+##   label   outside slots only: the role the slot is for
 ##   small   crew slots are small photo tokens
 ## Corner slots take a place card (the corner itself); every other slot takes
 ## a person. Each corner hangs under its boss, and its slingers under it.
@@ -79,6 +80,12 @@ static func slots() -> Array[Dictionary]:
 	var x0 := chart_left()
 	var mid := x0 + chart_width() / 2.0
 	out.append(_slot("leader", "leader", "", mid, false))
+	# People outside the chain, on the leader's row to the right, tied to nobody.
+	var outside: Array = c.get("outside", [])
+	for i in outside.size():
+		var slot := _slot(outside[i].id, "outside", "", x0 + chart_width() - (outside.size() - i - 0.5) * COL_W, false)
+		slot.label = outside[i].label
+		out.append(slot)
 	var command := ["right_hand"]
 	for e in int(c.enforcers):
 		command.append("enforcer_%d" % (e + 1))
