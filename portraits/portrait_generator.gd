@@ -17,7 +17,7 @@ extends RefCounted
 ##   outfit (shirt_tie, shirt, jacket, hoodie, tee, tracktop, vest),
 ##   hat (none, beanie, cap), glasses, scar, chain, earring, hoops (bools),
 ##   initial (a letter A-Z that hangs from the chain, if they wear one),
-##   mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]),
+##   lipstick (none, soft, red), mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]),
 ##   palette (bool, default true: snap to the shared 128-colour palette).
 ## The same seed and traits always give the same picture.
 
@@ -36,7 +36,7 @@ const EYES := {
 }
 const MOUTHS := {
 	"m": {"normal": ["flat", "thin", "full", "flat"], "tired": ["down", "flat"], "angry": ["down"], "smug": ["smirk"]},
-	"f": {"normal": ["lips", "full"], "tired": ["down_f"], "angry": ["down_f", "lips"], "smug": ["smirk_f"]},
+	"f": {"normal": ["lips", "full", "thin_f", "thin_f"], "tired": ["down_f", "thin_f"], "angry": ["down_f", "thin_f"], "smug": ["smirk_f"]},
 }
 ## Hair trait -> the drawn styles it can be.
 const HAIR := {
@@ -58,6 +58,11 @@ const HANGS_TO := {"bob": 28, "long": 36, "braids": 36}
 const FLUSH: Array[Vector2i] = [Vector2i(23, 24), Vector2i(24, 24), Vector2i(22, 25), Vector2i(23, 25), Vector2i(24, 25),
 	Vector2i(25, 25), Vector2i(16, 23), Vector2i(17, 23), Vector2i(18, 23), Vector2i(17, 24), Vector2i(18, 24),
 	Vector2i(29, 23), Vector2i(30, 23), Vector2i(29, 24)]
+
+## How often a suspect wears a chain, and a woman suspect hoops. Shirts hide
+## chains, so the chain roll is a little over the 20% that ends up wearing one.
+const CHAIN_CHANCE := 0.23
+const HOOPS_CHANCE := 0.2
 
 const BACKDROPS := {"staff": ["0e142c", "152239"], "suspect": ["2c3241", "333b4d", "4b5263", "848893"]}
 
@@ -186,10 +191,11 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	if dark_skin and frame != "969ba8":
 		frame = "969ba8"
 	var scar: bool = _trait("scar", _rng.randf() < 0.2 and not staff)
-	var chain: bool = _trait("chain", _rng.randf() < 0.5 and not staff and outfit != "shirt")
+	var chain: bool = _trait("chain", _rng.randf() < CHAIN_CHANCE and not staff and outfit != "shirt")
 	var earring: bool = _trait("earring", _rng.randf() < (0.4 if woman else 0.1))
-	var hoops: bool = _trait("hoops", _rng.randf() < 0.6 and woman and not staff)
-	var lipstick := _rng.randf() < 0.45 and woman
+	var hoops: bool = _trait("hoops", _rng.randf() < HOOPS_CHANCE and woman and not staff)
+	var lipstick: String = _pick(["none", "none", "soft", "red"])
+	lipstick = _trait("lipstick", lipstick if woman else "none")
 
 	# ---------------- the face
 	var head: String = _pick(HEADS[sex])
@@ -215,8 +221,8 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	_use("r", [Color("a76151") if light_skin else Color("6b312c")])
 	_use("B", [hair_cols[1] if hair_name in ["grey", "white"] else hair_cols[0]])
 	_use("M", [skin[0] if dark_skin else (skin[0] as Color).darkened(0.28)])
-	_use("L", [(skin[1] as Color).lerp(red, 0.5 if lipstick else 0.15)])
-	_use("l", [(skin[2] as Color).lerp(red, 0.45 if lipstick else 0.15)])
+	_use("L", [(skin[1] as Color).lerp(red, 0.5 if lipstick == "soft" else 0.15)])
+	_use("l", [(skin[2] as Color).lerp(red, 0.45 if lipstick == "soft" else 0.15)])
 
 	# ---------------- back to front
 	_backdrop(role)
@@ -238,6 +244,8 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	if facial == "stubble":
 		_stubble(skin, hair_cols[1])
 	_use("h", [(skin[4] as Color).lerp(red, 0.4)])
+	if lipstick == "red":
+		_use("LlhM", [Color("9e1430"), Color("bc4438"), Color("cb7f66"), Color("3f1614")])
 	_put("mouth", mouth)
 	_use("kmh", hair_cols)
 	if BEARDS.has(facial) and facial != "stubble":

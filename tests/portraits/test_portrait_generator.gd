@@ -92,6 +92,12 @@ func test_initial_without_a_chain_changes_nothing() -> void:
 	check(a.get_data() == PortraitGenerator.generate(3, "suspect", off).get_data(), "no chain, no letter")
 
 
+func test_red_lipstick_shows() -> void:
+	var bare := PortraitGenerator.generate(3, "staff", {"sex": "f", "lipstick": "none"})
+	var red := PortraitGenerator.generate(3, "staff", {"sex": "f", "lipstick": "red"})
+	check(bare.get_data() != red.get_data(), "red lipstick changes the lips")
+
+
 func test_every_part_fits_its_box() -> void:
 	var parts: Dictionary = Content.load_json(PortraitGenerator.PARTS_PATH)
 	for kind: String in parts:
