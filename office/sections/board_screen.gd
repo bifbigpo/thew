@@ -983,7 +983,10 @@ static func photo_seed(person_id: String) -> int:
 ## their true name even before the unit has learned it, and never changes.
 static func suspect_photo(person_id: String) -> ImageTexture:
 	var person: Dictionary = Game.ctx.state.section(&"city_sim").get("people", {}).get(person_id, {})
-	return PortraitGenerator.texture(photo_seed(person_id), "suspect", PortraitGenerator.traits_for_name(String(person.get("name", ""))))
+	var name := String(person.get("name", ""))
+	var traits := PortraitGenerator.traits_for_name(name)
+	traits["initial"] = name.left(1).to_upper()   # for those who wear it on a chain
+	return PortraitGenerator.texture(photo_seed(person_id), "suspect", traits)
 
 
 ## The two lines under the photo: real name (or UNKNOWN), then street name.

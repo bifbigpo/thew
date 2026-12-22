@@ -14,8 +14,9 @@ extends RefCounted
 ##   skin, hair_color, cloth, tie (names from colours.json), eyes (hex iris),
 ##   hair (short, messy, slick, buzz, bald, afro, cornrows; bob, long, bun,
 ##   ponytail, braids, afro), facial (none, stubble, beard, goatee, moustache),
-##   outfit (shirt_tie, shirt, jacket, hoodie, tee, tracktop),
-##   hat (none, beanie, cap), glasses, scar, chain, earring (bools),
+##   outfit (shirt_tie, shirt, jacket, hoodie, tee, tracktop, vest),
+##   hat (none, beanie, cap), glasses, scar, chain, earring, hoops (bools),
+##   initial (a letter A-Z that hangs from the chain, if they wear one),
 ##   mood (normal, tired, angry, smug), flaws (Array, e.g. ["alcoholic"]),
 ##   palette (bool, default true: snap to the shared 128-colour palette).
 ## The same seed and traits always give the same picture.
@@ -172,7 +173,7 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 
 	# ---------------- what they wear
 	var outfit: String = _trait("outfit", _pick(["shirt_tie", "shirt_tie", "jacket", "shirt"] if staff
-		else ["hoodie", "hoodie", "tee", "tee", "jacket", "tracktop", "shirt"]))
+		else ["hoodie", "hoodie", "tee", "tee", "jacket", "tracktop", "shirt"] + ([] if woman else ["vest", "vest"])))
 	var cloth_name: String = _pick(_colours.cloth.keys())
 	var suit_name: String = _pick(_colours.suit)
 	cloth_name = _trait("cloth", suit_name if outfit == "shirt_tie" else cloth_name)
@@ -185,8 +186,9 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	if dark_skin and frame != "969ba8":
 		frame = "969ba8"
 	var scar: bool = _trait("scar", _rng.randf() < 0.2 and not staff)
-	var chain: bool = _trait("chain", _rng.randf() < 0.35 and not staff and outfit in ["tee", "tracktop", "jacket"])
+	var chain: bool = _trait("chain", _rng.randf() < 0.5 and not staff and outfit != "shirt")
 	var earring: bool = _trait("earring", _rng.randf() < (0.4 if woman else 0.1))
+	var hoops: bool = _trait("hoops", _rng.randf() < 0.6 and woman and not staff)
 	var lipstick := _rng.randf() < 0.45 and woman
 
 	# ---------------- the face
@@ -224,7 +226,11 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	_put("wear", outfit)
 	if chain:
 		_use("gh", [Color("c48a1a"), Color("ffcf4a")])
-		_put("acc", "chain")
+		var initial: String = _trait("initial", "")
+		if _parts.letter.has(initial):
+			_pendant(initial)
+		else:
+			_put("acc", "chain")
 	if not HANGS_TO.has(style):
 		_put("ears", sex)
 	_put("head", head)
@@ -252,7 +258,10 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	if glasses:
 		_use("g", [Color(frame)])
 		_put("acc", "glasses")
-	if earring and not HANGS_TO.has(style):
+	if hoops:
+		_use("gh", [Color("c48a1a"), Color("ffcf4a")])
+		_put("acc", "hoops")
+	elif earring and not HANGS_TO.has(style):
 		_use("h", [Color("ffcf4a")])
 		_put("acc", "earring")
 
@@ -276,6 +285,18 @@ func _backdrop(role: String) -> void:
 	for y in range(3, 44, 8):
 		_img.fill_rect(Rect2i(0, y, 44, 1), c[2])
 		_img.fill_rect(Rect2i(0, y, 5, 1), c[3])
+
+
+## Hangs a gold letter from the chain, edged dark so it reads on any cloth.
+func _pendant(initial: String) -> void:
+	var part: Dictionary = _parts.letter[initial]
+	for j in part.rows.size():
+		var row: String = part.rows[j]
+		for i in row.length():
+			if row[i] != ".":
+				_img.fill_rect(Rect2i(int(part.x) + i - 1, int(part.y) + j - 1, 3, 3), Color("21120e"))
+	_put("acc", "chain_letter")
+	_put("letter", initial)
 
 
 ## Takes the jaw one skin tone darker, with a hint of the hair colour.

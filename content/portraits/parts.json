@@ -1,6 +1,6 @@
 {
 	"_note": "The hand-placed pixel parts every portrait is mixed from. Each part is a picture: one letter per pixel, '.' is see-through; x and y place its top-left corner on the 48x48 portrait. To add a part, copy one, rename it and redraw the rows; it is picked from then on, unless a pool in portrait_generator.gd names the choices.",
-	"_letters": "Skin 1 (darkest) to 6 (lightest), r reddened skin. Eyes: B brow, K lash and lid, W white, I iris. Mouth: M line, L upper lip, l lower lip, h shine. Hair and beards: k dark, m mid, h light. Clothes and hats: c dark, d mid, e light, w and x white shirt and its shade, t and u tie. Extras: g frame or gold, h gold shine. In beard/stubble, 2 marks skin to darken.",
+	"_letters": "Skin 1 (darkest) to 6 (lightest), r reddened skin. Eyes: B brow, K lash and lid, W white, I iris. Mouth: M line, L upper lip, l lower lip, h shine. Hair and beards: k dark, m mid, h light. Clothes and hats: c dark, d mid, e light, w and x white shirt and its shade, t and u tie. Extras: g frame or gold, h gold shine; letter holds the A to Z chain pendants. In beard/stubble, 2 marks skin to darken.",
 	"head": {
 		"square": {
 			"x": 13,
@@ -1136,6 +1136,28 @@
 				"..................................",
 				"......h....................h......"
 			]
+		},
+		"chain_letter": {
+			"x": 7,
+			"y": 37,
+			"rows": [
+				".........g..............g.........",
+				".........g..............g.........",
+				"..........g............g..........",
+				"..........hg..........gg..........",
+				"...........hggg....ggg............"
+			]
+		},
+		"hoops": {
+			"x": 11,
+			"y": 22,
+			"rows": [
+				".gg....................gg.",
+				"h..g..................h..g",
+				"h..g..................h..g",
+				"g..g..................g..g",
+				".gg....................gg."
+			]
 		}
 	},
 	"ears": {
@@ -1318,6 +1340,310 @@
 				"eddddcddddddddddddddddddddddddddddddddddddcddccc",
 				"ddddccdddddddddddddddddddddddddddddddddddddccddc",
 				"dddccdddddddddddddddddddddddddddddddddddddddccdd"
+			]
+		},
+		"vest": {
+			"x": 0,
+			"y": 38,
+			"rows": [
+				"............44....................33............",
+				"..........5wedw..................wddx3..........",
+				"........454wedw..................wddx433........",
+				"......55443wedw..................wddx44332......",
+				"....4554443wedddw..............wddddx4443322....",
+				"...45544433wedddddw..........wdddddcx44433322...",
+				".4555444333weddddddwwwwwwwwwwddddddcx4443333222.",
+				"44554443332weddddddddddddddddddddddcx44433333222",
+				"44544433321weddddddddddddddddddddddcx14433333222",
+				"44544433321weddddddddddddddddddddddcx14433332222"
+			]
+		}
+	},
+	"letter": {
+		"A": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				".hhh.",
+				"h...h",
+				"hhhhh",
+				"g...g",
+				"g...g"
+			]
+		},
+		"B": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhh.",
+				"h...h",
+				"hhhh.",
+				"g...g",
+				"gggg."
+			]
+		},
+		"C": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				".hhhh",
+				"h....",
+				"h....",
+				"g....",
+				".gggg"
+			]
+		},
+		"D": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhh.",
+				"h...h",
+				"h...h",
+				"g...g",
+				"gggg."
+			]
+		},
+		"E": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhhh",
+				"h....",
+				"hhhh.",
+				"g....",
+				"ggggg"
+			]
+		},
+		"F": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhhh",
+				"h....",
+				"hhhh.",
+				"g....",
+				"g...."
+			]
+		},
+		"G": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				".hhhh",
+				"h....",
+				"h..hh",
+				"g...g",
+				".gggg"
+			]
+		},
+		"H": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				"h...h",
+				"hhhhh",
+				"g...g",
+				"g...g"
+			]
+		},
+		"I": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhhh",
+				"..h..",
+				"..h..",
+				"..g..",
+				"ggggg"
+			]
+		},
+		"J": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"..hhh",
+				"...h.",
+				"...h.",
+				"g..g.",
+				".gg.."
+			]
+		},
+		"K": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h..h.",
+				"h.h..",
+				"hh...",
+				"g.g..",
+				"g..g."
+			]
+		},
+		"L": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h....",
+				"h....",
+				"h....",
+				"g....",
+				"ggggg"
+			]
+		},
+		"M": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				"hh.hh",
+				"h.h.h",
+				"g...g",
+				"g...g"
+			]
+		},
+		"N": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				"hh..h",
+				"h.h.h",
+				"g..gg",
+				"g...g"
+			]
+		},
+		"O": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				".hhh.",
+				"h...h",
+				"h...h",
+				"g...g",
+				".ggg."
+			]
+		},
+		"P": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhh.",
+				"h...h",
+				"hhhh.",
+				"g....",
+				"g...."
+			]
+		},
+		"Q": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				".hhh.",
+				"h...h",
+				"h.h.h",
+				"g..g.",
+				".gg.g"
+			]
+		},
+		"R": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhh.",
+				"h...h",
+				"hhhh.",
+				"g..g.",
+				"g...g"
+			]
+		},
+		"S": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				".hhhh",
+				"h....",
+				".hhh.",
+				"....g",
+				"gggg."
+			]
+		},
+		"T": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhhh",
+				"..h..",
+				"..h..",
+				"..g..",
+				"..g.."
+			]
+		},
+		"U": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				"h...h",
+				"h...h",
+				"g...g",
+				".ggg."
+			]
+		},
+		"V": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				"h...h",
+				"h...h",
+				".g.g.",
+				"..g.."
+			]
+		},
+		"W": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				"h...h",
+				"h.h.h",
+				"gg.gg",
+				"g...g"
+			]
+		},
+		"X": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				".h.h.",
+				"..h..",
+				".g.g.",
+				"g...g"
+			]
+		},
+		"Y": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"h...h",
+				".h.h.",
+				"..h..",
+				"..g..",
+				"..g.."
+			]
+		},
+		"Z": {
+			"x": 21,
+			"y": 42,
+			"rows": [
+				"hhhhh",
+				"...h.",
+				"..h..",
+				".g...",
+				"ggggg"
 			]
 		}
 	}

@@ -27,7 +27,7 @@ func test_every_hair_style_and_outfit_builds() -> void:
 			var img := PortraitGenerator.generate(100 + n, "suspect", {"sex": sex, "hair": style, "hat": "none"})
 			check_eq(img.get_width(), 48, "%s %s" % [sex, style])
 			n += 1
-	for outfit in ["shirt_tie", "shirt", "jacket", "hoodie", "tee", "tracktop"]:
+	for outfit in ["shirt_tie", "shirt", "jacket", "hoodie", "tee", "tracktop", "vest"]:
 		check_eq(PortraitGenerator.generate(200 + n, "suspect", {"outfit": outfit}).get_height(), 48, outfit)
 		n += 1
 
@@ -70,6 +70,26 @@ func test_faces_match_names() -> void:
 	check_eq(PortraitGenerator.traits_for_name(""), {}, "no name")
 	var t := StaffScreen.portrait_traits("officer_1", {"name": "Det. Priya Shah"}, {})
 	check_eq(t.get("sex"), "f", "hired officers follow their name")
+
+
+func test_a_chain_carries_the_initial() -> void:
+	var worn := {"sex": "m", "outfit": "tee", "chain": true}
+	var plain := PortraitGenerator.generate(3, "suspect", worn).get_data()
+	var seen := {}
+	for code in range(65, 91):
+		var traits := worn.duplicate()
+		traits["initial"] = String.chr(code)
+		var data := PortraitGenerator.generate(3, "suspect", traits).get_data()
+		check(data != plain, "%s hangs from the chain" % String.chr(code))
+		check(not seen.has(data), "%s has its own letter" % String.chr(code))
+		seen[data] = true
+
+
+func test_initial_without_a_chain_changes_nothing() -> void:
+	var off := {"sex": "m", "chain": false}
+	var a := PortraitGenerator.generate(3, "suspect", off)
+	off["initial"] = "K"
+	check(a.get_data() == PortraitGenerator.generate(3, "suspect", off).get_data(), "no chain, no letter")
 
 
 func test_every_part_fits_its_box() -> void:
