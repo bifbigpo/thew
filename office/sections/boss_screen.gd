@@ -59,7 +59,7 @@ func _draw() -> void:
 	traits["mood"] = face_mood(mood)
 	var face := PortraitGenerator.texture(LT_SEED, "staff", traits)
 	var pr := Rect2(left.position + Vector2(floorf((left.size.x - 96) / 2.0), 8), Vector2(96, 96))
-	draw_texture(face, pr.position)
+	draw_texture_rect(face, pr, false)
 	UiStyle.frame(self, pr.grow(1), UiStyle.EDGE_HI)
 	# brass name plate on the desk edge
 	var desk := Rect2(left.position.x + 1, pr.end.y + 6, left.size.x - 2, 22)

@@ -1,0 +1,5 @@
+{
+	"_note": "First names used for women, so a face matches its name. unisex names can get either. Any first name not listed here gets a man's face, so add new women's names here when you add them to a name pool.",
+	"women": ["Ana", "Carla", "Ellen", "Grace", "Hana", "Jade", "Maria", "Maya", "Nadia", "Pauline", "Priya", "Rosa", "Shanice"],
+	"unisex": ["Ashley", "Femi", "Jordan", "Kerry", "Sammy"]
+}
