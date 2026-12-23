@@ -25,6 +25,7 @@ const REPORT_LIST_W := 70
 const ROW := 13
 static var LINK := GamePalette.snap(Color("7a1424"))       # links to other files
 static var LINK_HOT := GamePalette.snap(Color("b8404e"))
+const EVIDENCE_H := 76   # the evidence tab's sheet with the picture
 const PC_LINES := 4   # evidence lines under the PC score before "+N MORE"
 const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "home", "car", "property"]
 
@@ -305,6 +306,8 @@ func _gui_input(event: InputEvent) -> void:
 								RolesCommands.unmatch_name(Game.ctx, h.id)
 							"link":
 								open_file(h.tab, h.id)
+							"evidence":
+								_focus = h.id
 						break
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				var d := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
@@ -628,8 +631,10 @@ func _draw_location_file(r: Rect2, k: Dictionary, id: String) -> void:
 		y += 12
 
 
+## The list, and under it the picture and notes of the row the player clicked.
 func _draw_evidence(r: Rect2) -> void:
-	_paper(r)
+	var list := Rect2(r.position, r.size - Vector2(0, EVIDENCE_H + 4))
+	_paper(list)
 	var k := _k()
 	var rows: Array = []
 	var people: Dictionary = k.get("people", {})
@@ -642,23 +647,37 @@ func _draw_evidence(r: Rect2) -> void:
 			if not at.is_empty():
 				who.append_array([[", ", null], at])
 			seen[evidence_key(e)] = true
-			rows.append({"key": evidence_key(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
+			rows.append({"key": evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
+				"notes": _evidence_notes(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
 				who, String(e.get("detail", ""))]})
 	for id: String in places:
 		for e: Dictionary in places[id].get("evidence", []):
 			if not seen.has(evidence_key(e)):
-				rows.append({"key": evidence_key(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
+				rows.append({"key": evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
+					"notes": _evidence_notes(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
 					[place_link(k, id)], String(e.get("detail", ""))]})
 	var items: Dictionary = k.get("items", {})
 	for id: String in items:
 		var it: Dictionary = items[id]
 		var tags: Array[String] = []
+		var notes: Array[String] = []
 		for t: String in it.get("tags", {}):
 			tags.append("%s %s" % [t.replace("_", " "), it.tags[t]])
-		rows.append({"key": "item/" + id, "cells": [int(it.get("week", 0)), String(it.get("label", "item")), String(it.get("where", "")),
+			if t != "prints_count":   # the prints line already says how many
+				notes.append("%s: %s" % [t.replace("_", " "), it.tags[t]])
+		if notes.is_empty():
+			notes.append("no tests run yet")
+		rows.append({"key": "item/" + id, "picture": EvidencePictures.for_item(id, it), "notes": notes, "cells": [int(it.get("week", 0)), String(it.get("label", "item")), String(it.get("where", "")),
 			", ".join(tags) if not tags.is_empty() else "no tests run yet"]})
 	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
-	_table(r, "EVIDENCE (%d)" % rows.size(), ["WK", "WHAT", "WHO / WHERE", "DETAIL"], [24, 92, 120, 0], rows)
+	if not rows.is_empty() and not rows.any(func(row): return row.key == _focus):
+		_focus = rows[0].key
+	_table(list, "EVIDENCE (%d)" % rows.size(), ["WK", "WHAT", "WHO / WHERE", "DETAIL"], [24, 92, 120, 0], rows, "evidence")
+	var sheet := Rect2(r.position.x, r.end.y - EVIDENCE_H, r.size.x, EVIDENCE_H)
+	_paper(sheet)
+	for row: Dictionary in rows:
+		if row.key == _focus:
+			_draw_evidence_sheet(sheet, row)
 
 
 ## A murder's scene report, on the officer's notepad.
@@ -748,8 +767,36 @@ func _draw_reports(r: Rect2) -> void:
 		UiStyle.text(self, Vector2(pad.end.x - UiStyle.text_width(more) - 6, pad.position.y + 8), more, ReportNotes.INK_DIM, false)
 
 
-## A simple ruled table. widths of 0 take the rest of the row.
-func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array) -> void:
+static func _evidence_notes(e: Dictionary) -> Array[String]:
+	return [String(e.get("detail", "")), "source: %s" % e.get("source", "")]
+
+
+## The chosen piece of evidence: its picture, and everything known about it.
+func _draw_evidence_sheet(r: Rect2, row: Dictionary) -> void:
+	var x := r.position.x + 6
+	if row.picture != "":
+		var photo := Rect2(r.position + Vector2(6, 6), EvidencePictures.SIZE * 2)
+		draw_texture_rect(EvidencePictures.texture(row.picture), photo, false)
+		UiStyle.frame(self, photo.grow(1), _ink_dim())
+		x = photo.end.x + 10
+	var y := r.position.y + 6
+	var width := r.end.x - 6 - x
+	UiStyle.text(self, Vector2(x, y), "%s  (WK %d)" % [String(row.cells[1]).to_upper(), int(row.cells[0])], _ink(), false)
+	y += 13
+	var where: Variant = row.cells[2]
+	_rich(Vector2(x, y), where if where is Array else [[where, null]], width, _ink_dim())
+	y += 14
+	for note: String in row.notes:
+		for line in BoardScreen._wrap(note.to_upper(), int(width / 6), 3):
+			if y + UiStyle.CAP > r.end.y - 2:
+				return
+			UiStyle.text(self, Vector2(x, y), line, _ink(), false)
+			y += 11
+
+
+## A simple ruled table. widths of 0 take the rest of the row. With pick, rows
+## can be clicked: each becomes a hit of that kind with the row's key as id.
+func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array, pick := "") -> void:
 	var ink := _ink()
 	var dim := _ink_dim()
 	UiStyle.text(self, r.position + Vector2(6, 4), heading, dim, false)
@@ -776,19 +823,28 @@ func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array) 
 				var fit := int((r.end.y - 3 - y) / 13)
 				if ri < _page_scroll or ri >= _page_scroll + fit:
 					_page_scroll = maxi(0, ri - fit / 2)
-	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - 1))
+	var shown := int((r.end.y - 3 - y) / 13)
+	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - shown))
+	if rows.size() > shown:
+		var more := "%d-%d OF %d" % [_page_scroll + 1, _page_scroll + shown, rows.size()]
+		UiStyle.text(self, Vector2(r.end.x - UiStyle.text_width(more) - 6, r.position.y + 4), more, dim, false)
 	for ri in range(_page_scroll, rows.size()):
 		if y + 13 > r.end.y - 3:
 			break
 		var row: Array = rows[ri].cells
+		var line := Rect2(x0 - 2, y - 2, r.size.x - 8, 13)
 		if rows[ri].key == _focus:
-			draw_rect(Rect2(x0 - 2, y - 2, r.size.x - 8, 13), GamePalette.snap(Color("e0c070")))
+			draw_rect(line, GamePalette.snap(Color("e0c070")))
+		elif pick != "" and line.has_point(_hover):
+			draw_rect(line, GamePalette.snap(Color("e8e2cc")))
 		for i in row.size():
 			var w := int(widths[i]) if int(widths[i]) > 0 else int(r.end.x - 6 - xs[i])
 			if row[i] is Array:
 				_rich(Vector2(xs[i], y), row[i], w, ink)
 			else:
 				UiStyle.text(self, Vector2(xs[i], y), _fit(str(row[i]).to_upper(), maxi(1, int(w / 6))), ink, false)
+		if pick != "":   # after the row's own links, so those win a click
+			_hits.append({"rect": line, "kind": pick, "id": rows[ri].key})
 		y += 13
 		draw_rect(Rect2(x0, y - 1, r.size.x - 12, 1), GamePalette.snap(Color("e8e2cc")))
 

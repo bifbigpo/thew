@@ -138,7 +138,8 @@ and any request from upstairs, and a ledger of what moved its mood.
 The case files (`office/sections/files_screen.gd`) are a manila folder with
 three tabs: suspects (each known person's file: photo, PC, custody and tap
 stamps, every detail class with the week and source it came from, and a
-history), evidence (everything collected, with what it shows), and crimes
+history), evidence (everything collected; click a row for its picture and what
+it shows), and crimes
 (incidents the unit knows of). Everything comes from the knowledge state, so
 the files only show what the unit has learned.
 
@@ -147,6 +148,14 @@ intercepted calls on the left, the chosen transcript on the right. Click a
 highlighted coded word to pick its meaning (shown as a note over the word),
 and click WHO? beside a voice to pick the suspect. It reads the `wiretap`
 section and acts through `WiretapCommands`.
+
+Evidence pictures are 62x32 PNGs in `assets/evidence/`, drawn by
+`tools/art/evidence.py`. `EvidencePictures` (`office/evidence_pictures.gd`)
+says which one a piece of evidence gets, for the cork board and the case
+files. A gun keeps the same picture for good, and one fished out of a drain is
+rusty. All casings look alike, so a picture never gives away what ballistics
+would. A new evidence kind needs a line in `EvidencePictures.BY_KIND`;
+without one its card just shows text.
 
 Portraits come from `PortraitGenerator.generate(seed, role, traits)`: 48x48
 pixel art mixed from hand-placed parts, with mood (tired, angry, smug) and

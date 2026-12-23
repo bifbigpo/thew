@@ -22,6 +22,7 @@ const ITEM_POOL_W := 168.0        # evidence, places and crimes on the right
 const TOP := 22.0
 const TIER_STEP := 92.0
 const ITEM := Vector2(68, 44)
+const PICTURE_ITEM := Vector2(68, 66)   # an evidence card with a picture
 const CORNER_STEP := 60.0       # the corner row is shorter than a person row
 
 static var _config: Dictionary = {}
