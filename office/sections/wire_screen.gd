@@ -165,7 +165,7 @@ func _click(p: Vector2) -> void:
 		var popup := _popup
 		_popup = {}   # first, so a pick can open the next list
 		if r.has_point(p):
-			var i := int((p.y - r.position.y - 15) / POPUP_ROW)
+			var i := popup_index(popup, p)
 			if i >= 0 and i < popup.options.size():
 				popup.pick.call(i)
 		return
@@ -262,13 +262,35 @@ func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable)
 	var w := _tw(heading) + 12
 	for o in options:
 		w = maxi(w, _tw(String(o).to_upper()) + 16)
-	var h := 18 + options.size() * POPUP_ROW
-	var s := screen_rect()
+	_popup = popup_layout(screen_rect(), anchor, w, options.size())
+	_popup.merge({"title": heading, "options": options, "pick": pick})
+
+
+## Where a list of n options goes: {rect, rows, col_w}. Under the anchor, or
+## above it, but always inside the screen; a list too long for one column is
+## split into side-by-side columns.
+static func popup_layout(s: Rect2, anchor: Rect2, w: int, n: int) -> Dictionary:
+	var fit := maxi(1, int((s.size.y - 4 - 18) / POPUP_ROW))
+	var cols := maxi(1, ceili(float(n) / fit))
+	var rows := ceili(float(n) / cols)
+	var col_w := mini(w, int(s.size.x - 4) / cols)
+	var sz := Vector2(col_w * cols, 18 + rows * POPUP_ROW)
 	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
-	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - w - 2)
-	if pos.y + h > s.end.y - 2:
-		pos.y = anchor.position.y - h - 2
-	_popup = {"rect": Rect2(pos.round(), Vector2(w, h)), "title": heading, "options": options, "pick": pick}
+	if pos.y + sz.y > s.end.y - 2:
+		pos.y = anchor.position.y - sz.y - 2
+		if pos.y < s.position.y + 2:   # no room above either
+			pos.y = s.end.y - 2 - sz.y
+	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - sz.x - 2)
+	return {"rect": Rect2(pos.round(), sz), "rows": rows, "col_w": col_w}
+
+
+## The option under a point of an open list, or -1.
+static func popup_index(popup: Dictionary, p: Vector2) -> int:
+	var r: Rect2 = popup.rect
+	var row := floori((p.y - r.position.y - 15) / POPUP_ROW)
+	if row < 0 or row >= int(popup.rows):
+		return -1
+	return int((p.x - r.position.x) / int(popup.col_w)) * int(popup.rows) + row
 
 
 # ---------------------------------------------------------------- drawing
@@ -561,10 +583,12 @@ func _draw_popup() -> void:
 	UiStyle.frame(self, r, UiStyle.ACCENT)
 	_t(r.position + Vector2(5, 4), _popup.title, UiStyle.ACCENT, false)
 	for i in _popup.options.size():
-		var row := Rect2(r.position.x + 1, r.position.y + 15 + i * POPUP_ROW, r.size.x - 2, POPUP_ROW)
+		var rows := int(_popup.rows)
+		var col_w := int(_popup.col_w)
+		var row := Rect2(r.position.x + 1 + (i / rows) * col_w, r.position.y + 15 + (i % rows) * POPUP_ROW, col_w - 2, POPUP_ROW)
 		if row.has_point(_hover):
 			draw_rect(row, UiStyle.PANEL_HI)
-		_t(row.position + Vector2(7, 2), String(_popup.options[i]).to_upper(), UiStyle.TEXT, false)
+		_t(row.position + Vector2(7, 2), String(_popup.options[i]).to_upper().left(int((col_w - 10) / CH)), UiStyle.TEXT, false)
 
 
 ## Everything on the wire room's computer screen is in the terminal font.
