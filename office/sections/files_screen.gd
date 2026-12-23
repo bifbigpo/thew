@@ -7,8 +7,7 @@ extends CloseupScreen
 ##             history of everything learned about them, week by week.
 ##   LOCATIONS every place the unit knows of (corners, stash houses, hangouts):
 ##             type, probable cause, people and crimes tied to it, history.
-##   EVIDENCE  every piece of evidence, newest first. Click one to see its
-##             picture and everything learned from it underneath.
+##   EVIDENCE  every piece of evidence, newest first.
 ##   CRIMES    every crime the unit has heard of.
 ##   REPORTS   the sergeant's notes on every week so far, newest first
 ##             (weekly_report module); the same notes pop up after End Week.
@@ -625,6 +624,7 @@ func _draw_location_file(r: Rect2, k: Dictionary, id: String) -> void:
 		y += 12
 
 
+## The list, and under it the picture and notes of the row the player clicked.
 func _draw_evidence(r: Rect2) -> void:
 	var list := Rect2(r.position, r.size - Vector2(0, EVIDENCE_H + 4))
 	_paper(list)
@@ -671,33 +671,6 @@ func _draw_evidence(r: Rect2) -> void:
 	for row: Dictionary in rows:
 		if row.key == _focus:
 			_draw_evidence_sheet(sheet, row)
-
-
-static func _evidence_notes(e: Dictionary) -> Array[String]:
-	return [String(e.get("detail", "")), "source: %s" % e.get("source", "")]
-
-
-## The chosen piece of evidence: its picture, and everything known about it.
-func _draw_evidence_sheet(r: Rect2, row: Dictionary) -> void:
-	var x := r.position.x + 6
-	if row.picture != "":
-		var photo := Rect2(r.position + Vector2(6, 6), EvidencePictures.SIZE * 2)
-		draw_texture_rect(EvidencePictures.texture(row.picture), photo, false)
-		UiStyle.frame(self, photo.grow(1), _ink_dim())
-		x = photo.end.x + 10
-	var y := r.position.y + 6
-	var width := r.end.x - 6 - x
-	UiStyle.text(self, Vector2(x, y), "%s  (WK %d)" % [String(row.cells[1]).to_upper(), int(row.cells[0])], _ink(), false)
-	y += 13
-	var where: Variant = row.cells[2]
-	_rich(Vector2(x, y), where if where is Array else [[where, null]], width, _ink_dim())
-	y += 14
-	for note: String in row.notes:
-		for line in BoardScreen._wrap(note.to_upper(), int(width / 6), 3):
-			if y + UiStyle.CAP > r.end.y - 2:
-				return
-			UiStyle.text(self, Vector2(x, y), line, _ink(), false)
-			y += 11
 
 
 func _draw_crimes(r: Rect2) -> void:
@@ -756,6 +729,33 @@ func _draw_reports(r: Rect2) -> void:
 	if rows.size() > fit:
 		var more := "%d-%d OF %d" % [_page_scroll + 1, mini(_page_scroll + fit, rows.size()), rows.size()]
 		UiStyle.text(self, Vector2(pad.end.x - UiStyle.text_width(more) - 6, pad.position.y + 8), more, ReportNotes.INK_DIM, false)
+
+
+static func _evidence_notes(e: Dictionary) -> Array[String]:
+	return [String(e.get("detail", "")), "source: %s" % e.get("source", "")]
+
+
+## The chosen piece of evidence: its picture, and everything known about it.
+func _draw_evidence_sheet(r: Rect2, row: Dictionary) -> void:
+	var x := r.position.x + 6
+	if row.picture != "":
+		var photo := Rect2(r.position + Vector2(6, 6), EvidencePictures.SIZE * 2)
+		draw_texture_rect(EvidencePictures.texture(row.picture), photo, false)
+		UiStyle.frame(self, photo.grow(1), _ink_dim())
+		x = photo.end.x + 10
+	var y := r.position.y + 6
+	var width := r.end.x - 6 - x
+	UiStyle.text(self, Vector2(x, y), "%s  (WK %d)" % [String(row.cells[1]).to_upper(), int(row.cells[0])], _ink(), false)
+	y += 13
+	var where: Variant = row.cells[2]
+	_rich(Vector2(x, y), where if where is Array else [[where, null]], width, _ink_dim())
+	y += 14
+	for note: String in row.notes:
+		for line in BoardScreen._wrap(note.to_upper(), int(width / 6), 3):
+			if y + UiStyle.CAP > r.end.y - 2:
+				return
+			UiStyle.text(self, Vector2(x, y), line, _ink(), false)
+			y += 11
 
 
 ## A simple ruled table. widths of 0 take the rest of the row. With pick, rows
