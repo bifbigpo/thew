@@ -31,6 +31,7 @@
 		{"id": "pole_camera", "name": "Put up a pole camera", "module": "raids", "short": "POLE CAM", "skill": "focus", "target": "place", "place_kinds": ["stash_house"], "hours": 5, "order": 11},
 		{"id": "trash_pull", "name": "Search the garbage", "module": "raids", "short": "TRASH", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "hours": 4, "order": 12},
 		{"id": "search_warrant", "name": "Write a search warrant", "module": "raids", "short": "WARRANT", "skill": "investigation", "target": "place", "place_kinds": ["stash_house"], "hours": 8, "order": 13},
-		{"id": "execute_warrant", "name": "Raid", "module": "raids", "short": "RAID", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "hours": 6, "chance": 1.0, "order": 14}
+		{"id": "execute_warrant", "name": "Raid", "module": "raids", "short": "RAID", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "hours": 6, "chance": 1.0, "order": 14},
+		{"id": "confirm_role", "name": "Confirm role", "module": "roles", "short": "ROLE", "skill": "investigation", "target": "person", "hours": 8, "order": 15}
 	]
 }

@@ -131,7 +131,13 @@ static func targets(ctx: GameContext, job_id: String) -> Array:
 					raw.append([id, "%s (%s)" % [k.places[id].name, String(k.places[id].kind).replace("_", " ")]])
 		"person":
 			for id: String in k.get("people", {}):
-				raw.append([id, KnowledgeQueries.display_name(k, id)])
+				var label := KnowledgeQueries.display_name(k, id)
+				if job_id == "confirm_role" and ctx.has_module(&"roles"):   # say which role
+					label = RolesQueries.subject_name(ctx, id)
+					var lead := RolesQueries.leading(ctx, id)
+					if not lead.is_empty():
+						label += ": %s?" % RolesRules.role_name(lead.role).to_lower()
+				raw.append([id, label])
 		"incident":
 			for i: Dictionary in k.get("incidents", []):
 				raw.append([String(i.get("id", "")), "%s, %s, week %d" % [i.get("kind", "crime"), i.get("place_name", ""), int(i.get("week", 0))]])
@@ -813,7 +819,8 @@ func _draw_popup() -> void:
 			if not o.enabled:
 				hint = String(o.reason)
 		var chars := int((col_w - 10) / 6)
-		UiStyle.text(self, row.position + Vector2(7, 2), _fit(String(o.label).to_upper(), chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
+		var label := String(o.label).to_upper()
+		UiStyle.text(self, row.position + Vector2(7, 2), label if UiStyle.text_width(label) <= col_w - 10 else _fit(label, chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
 	if hint != "":
 		_status = hint
 

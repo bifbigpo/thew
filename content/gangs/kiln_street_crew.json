@@ -3,8 +3,8 @@
 	"id": "kiln_street_crew",
 	"id_prefix": "ksc_",
 	"name": "Kiln Street Crew",
-	"_comms_note": "How the gang talks about what it does: smart, lazy or dumb (see content/city/lingo.json). Placeholder.",
-	"comms_style": "smart",
+	"_comms_note": "How the gang talks about what it does: smart, lazy or dumb (see content/city/lingo.json). No smart gangs for now (Liam, 2026-12-22). Placeholder.",
+	"comms_style": "lazy",
 	"discipline": 0.6,
 	"_leader_note": "Leader stats drive war and recruiting: aggression (how often hits are authorised and lost enforcers replaced), recklessness (extra hits). money is spent on recruits and weekly costs; working corners earn income each week. Placeholder.",
 	"leader": {"aggression": 0.7, "recklessness": 0.6},
@@ -25,15 +25,16 @@
 		"lieutenants_per_captain": 2,
 		"corners_per_lieutenant": [2, 3],
 		"stash_houses_per_captain": 1,
-		"corner_crew": ["money_taker", "runner", "lookout", "lookout"]
+		"corner_crew": ["money_taker", "runner", "lookout", "lookout"],
+		"outsiders": ["lawyer", "money_man", "supplier"]
 	},
-	"rank_value": {"leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 5, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
+	"rank_value": {"lawyer": 8, "money_man": 8, "supplier": 8, "leader": 10, "right_hand": 9, "enforcer": 6, "captain": 7, "lieutenant": 5, "stash_runner": 5, "corner_boss": 3, "money_taker": 1, "runner": 1, "lookout": 1},
 	"bail_threshold": 5,
 	"starting_intel": {},
 	"pools": {
 		"first": ["Marcus", "Owen", "Dwayne", "Lewis", "Tyrell", "Gary", "Darnell", "Jordan", "Ben", "Kerry", "Callum", "Reece", "Aaron", "Mikey", "Tariq", "Shaun", "Kyle", "Nathan", "Jamal", "Connor", "Dean", "Kieran", "Ryan", "Jerome", "Leon", "Marlon", "Tyler", "Josh", "Kofi", "Andre", "Lee", "Wayne", "Craig", "Danny", "Rico", "Femi", "Kwame", "Sammy", "Devon", "Kai"],
 		"last": ["Ellis", "Morgan", "Baker", "Osei", "Riley", "Parsons", "Doherty", "Simms", "Hart", "Quinn", "Lowe", "Fisher", "Hayes", "Ward", "Bishop", "Oduya", "Stone", "Webb", "Ford", "Marsh", "Day", "Rowe", "Banks", "Nash", "Akintola"],
-		"alias": ["Kilo", "Razor", "Smokey", "Blade", "Dread", "Cutter", "Magic", "Shadow", "Bullet", "Hammer", "Vex", "Zeus", "Snake", "Fury", "Rex", "Storm", "Jinx", "Bolt", "Diesel", "Jester", "Rogue", "Mamba", "Cobra", "Viper", "Sniper", "Havoc", "Brick", "Gunner", "Kaos", "Fang", "Wolf", "Hawk", "Raven", "Blaze", "Steel", "Ice", "Frost", "Tornado", "Echo", "Onyx", "Ruckus", "Scope"],
+		"alias": ["Kilo", "Razor", "Smokey", "Blade", "Dread", "Cutter", "Magic", "Shadow", "Bullet", "Hammer", "Vex", "Zeus", "Snake", "Fury", "Rex", "Storm", "Jinx", "Bolt", "Diesel", "Jester", "Rogue", "Mamba", "Cobra", "Viper", "Sniper", "Havoc", "Brick", "Gunner", "Kaos", "Fang", "Wolf", "Hawk", "Raven", "Blaze", "Steel", "Ice", "Frost", "Tornado", "Echo", "Onyx", "Ruckus", "Scope", "Needle", "Vandal", "Static", "Crow", "Anvil", "Marble"],
 		"voice": ["deep, unhurried", "soft, precise", "gravelly, short-tempered", "flat, barely speaks", "fast, loud", "nasal, sarcastic", "husky", "high, nervous", "mumbling", "sharp", "raspy", "sleepy, slow", "young, quick", "drawling", "croaky", "calm, low", "loud, swears a lot", "whispery", "booming"],
 		"streets": ["Kiln Street", "Brick Lane", "Furnace Road", "Clay Pit Way", "Ash Grove", "Cinder Row", "Potter Street", "Glaze Court", "Chimney Walk", "Slag Lane", "Forge Street", "Ember Close"],
 		"cars": ["black Audi Q7", "white BMW X5", "grey Ford Ranger", "red Seat Leon", "silver Toyota Prius", "black Mercedes Sprinter"]

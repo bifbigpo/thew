@@ -52,6 +52,7 @@ const RECORD_ORDER: Array[String] = ["home", "car", "property"]
 const ROLE_NAMES := {
 	"corner_boss": "Corner boss", "money_taker": "Takes the money and signals",
 	"runner": "Fetches from the street stash", "lookout": "Lookout",
+	"stash_runner": "Runs the stash house",
 }
 
 

@@ -6,7 +6,8 @@ extends CloseupScreen
 ## call's transcript is on the right, with each voice's description. Coded
 ## words are highlighted: click one to pick what it means from a list, and the
 ## pick is written over the word like a handwritten note. Click WHO? beside a
-## voice to pick which suspect it is. Nothing says whether a pick is right.
+## voice to pick which suspect it is. Click a line anywhere else to tag it as a
+## clue to someone's role (RolesCommands). Nothing says whether a pick is right.
 ## With no tap running or granted and no calls yet, the screen explains how
 ## to get a wiretap instead (HOW_TO).
 ## Reads the wiretap section; changes go through WiretapCommands.
@@ -161,11 +162,12 @@ func _gui_input(event: InputEvent) -> void:
 func _click(p: Vector2) -> void:
 	if not _popup.is_empty():
 		var r: Rect2 = _popup.rect
+		var popup := _popup
+		_popup = {}   # first, so a pick can open the next list
 		if r.has_point(p):
-			var i := int((p.y - r.position.y - 15) / POPUP_ROW)
-			if i >= 0 and i < _popup.options.size():
-				_popup.pick.call(i)
-		_popup = {}
+			var i := popup_index(popup, p)
+			if i >= 0 and i < popup.options.size():
+				popup.pick.call(i)
 		return
 	for h in _hits:
 		if (h.rect as Rect2).has_point(p):
@@ -196,6 +198,59 @@ func _act(h: Dictionary) -> void:
 				func(i: int): WiretapCommands.attribute(ctx, intercept_id, side, "" if i == 0 else people[i - 1]))
 
 
+		"line":
+			_open_tag(h.rect, h.line)
+
+
+## Tagging a line as a role clue: who it is about, then what role it points to.
+func _open_tag(anchor: Rect2, line: int) -> void:
+	var ctx := Game.ctx
+	var intercept_id := _selected
+	var subjects := tag_subjects(ctx, WiretapQueries.intercept(_wire(), intercept_id), line)
+	_open_popup(anchor, "ROLE CLUE ABOUT WHO?", subjects.map(func(s): return s.label), func(i: int):
+		var s: Dictionary = subjects[i]
+		if s.has("side"):   # a voice with no name: name it first
+			_act({"kind": "voice", "side": s.side, "rect": anchor})
+			return
+		if s.has("remove"):
+			RolesCommands.untag(ctx, intercept_id, line, s.remove)
+			return
+		var roles: Array = RolesRules.data().roles
+		_open_popup(anchor, "WHAT DOES IT MAKE %s?" % s.label.to_upper(), roles.map(func(r): return r.name),
+			func(n: int): RolesCommands.tag(ctx, intercept_id, line, s.id, roles[n].id)))
+
+
+## Who a line can be tagged to: names said in the line, the rest said on the
+## call, then the two voices, speaker first. Each {id, label}, or {side, label}
+## for a voice nobody has named, or {remove, label} to take a tag off.
+static func tag_subjects(ctx: GameContext, c: Dictionary, line: int) -> Array:
+	var out: Array = []
+	var seen := {}
+	var text := String(c.lines[line].text)
+	var names: Array = c.get("names", []).duplicate()
+	names.sort_custom(func(a, b): return text.contains(a) and not text.contains(b))
+	var ids: Array = names.map(func(n): return RolesQueries.resolve(ctx, RolesQueries.subject_for_name(ctx, n)))
+	for i in ids.size():
+		if not seen.has(ids[i]):
+			seen[ids[i]] = true
+			out.append({"id": ids[i], "label": names[i]})
+	var speaker := String(c.lines[line].speaker)
+	for side: String in [speaker, "b" if speaker == "a" else "a"]:
+		var who := String(c.attributed.get(side, ""))
+		if who == "":
+			out.append({"side": side, "label": "Voice %s (name them first)" % side.to_upper()})
+		elif not seen.has(who):
+			seen[who] = true
+			out.append({"id": who, "label": "Voice %s: %s" % [side.to_upper(), RolesQueries.subject_name(ctx, who)]})
+	for clue: Dictionary in RolesQueries.clues_on_line(ctx, c.id, line):
+		out.append({"remove": clue.subject, "label": "Take off: %s" % _clue_text(ctx, clue)})
+	return out
+
+
+static func _clue_text(ctx: GameContext, clue: Dictionary) -> String:
+	return "%s = %s" % [RolesQueries.subject_name(ctx, RolesQueries.resolve(ctx, clue.subject)), RolesRules.role_name(clue.role)]
+
+
 func _known_people() -> Array:
 	var k: Dictionary = Game.ctx.state.section(&"knowledge")
 	var ids: Array = k.get("people", {}).keys()
@@ -207,13 +262,35 @@ func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable)
 	var w := _tw(heading) + 12
 	for o in options:
 		w = maxi(w, _tw(String(o).to_upper()) + 16)
-	var h := 18 + options.size() * POPUP_ROW
-	var s := screen_rect()
+	_popup = popup_layout(screen_rect(), anchor, w, options.size())
+	_popup.merge({"title": heading, "options": options, "pick": pick})
+
+
+## Where a list of n options goes: {rect, rows, col_w}. Under the anchor, or
+## above it, but always inside the screen; a list too long for one column is
+## split into side-by-side columns.
+static func popup_layout(s: Rect2, anchor: Rect2, w: int, n: int) -> Dictionary:
+	var fit := maxi(1, int((s.size.y - 4 - 18) / POPUP_ROW))
+	var cols := maxi(1, ceili(float(n) / fit))
+	var rows := ceili(float(n) / cols)
+	var col_w := mini(w, int(s.size.x - 4) / cols)
+	var sz := Vector2(col_w * cols, 18 + rows * POPUP_ROW)
 	var pos := Vector2(anchor.position.x, anchor.end.y + 2)
-	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - w - 2)
-	if pos.y + h > s.end.y - 2:
-		pos.y = anchor.position.y - h - 2
-	_popup = {"rect": Rect2(pos.round(), Vector2(w, h)), "title": heading, "options": options, "pick": pick}
+	if pos.y + sz.y > s.end.y - 2:
+		pos.y = anchor.position.y - sz.y - 2
+		if pos.y < s.position.y + 2:   # no room above either
+			pos.y = s.end.y - 2 - sz.y
+	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - sz.x - 2)
+	return {"rect": Rect2(pos.round(), sz), "rows": rows, "col_w": col_w}
+
+
+## The option under a point of an open list, or -1.
+static func popup_index(popup: Dictionary, p: Vector2) -> int:
+	var r: Rect2 = popup.rect
+	var row := floori((p.y - r.position.y - 15) / POPUP_ROW)
+	if row < 0 or row >= int(popup.rows):
+		return -1
+	return int((p.x - r.position.x) / int(popup.col_w)) * int(popup.rows) + row
 
 
 # ---------------------------------------------------------------- drawing
@@ -412,9 +489,18 @@ func _draw_transcript(r: Rect2) -> void:
 	var chars := int((r.size.x - 10) / CH) - 3
 	var top := y
 	var ty := top - _text_scroll
-	for line: Dictionary in c.get("lines", []):
+	var tagging := Game.ctx.has_module(&"roles")
+	var line_hits: Array[Dictionary] = []   # after the coded words, which win a click
+	for n in c.get("lines", []).size():
+		var line: Dictionary = c.lines[n]
 		var parsed := parse_line(String(line.text).to_upper(), line.get("phrase_ids", []))
 		var rows := wrap_text(parsed.text, chars)
+		var area := Rect2(r.position.x + 2, ty + 9, r.size.x - 4, rows.size() * LINE_H - 10).intersection(
+			Rect2(r.position.x, top, r.size.x, r.end.y - 2 - top))
+		if tagging and area.has_area():
+			line_hits.append({"rect": area, "kind": "line", "line": n})
+			if area.has_point(_hover) and _popup.is_empty():
+				draw_rect(area, UiStyle.PANEL)
 		for ri in rows.size():
 			var row: Dictionary = rows[ri]
 			var ry := ty + 12  # words sit under the note space
@@ -425,7 +511,13 @@ func _draw_transcript(r: Rect2) -> void:
 				for span: Dictionary in parsed.spans:
 					_draw_span(c, phrases, span, row, Vector2(x + 3 * CH, ry), ry - 12 >= top - 1)
 			ty += LINE_H
+		if tagging:
+			for clue: Dictionary in RolesQueries.clues_on_line(Game.ctx, c.id, n):
+				if ty - 1 >= top and ty + 9 <= r.end.y - 2:
+					_t(Vector2(x + 3 * CH, ty), "ROLE CLUE: " + _clue_text(Game.ctx, clue).to_upper(), UiStyle.GREEN, false)
+				ty += 12
 		ty += 3
+	_hits.append_array(line_hits)
 	var content_h := ty + _text_scroll - top
 	var view_h := r.end.y - 2 - top
 	_text_scroll = clampi(_text_scroll, 0, maxi(0, int(content_h - view_h)))
@@ -480,7 +572,7 @@ func _voice_col(side: String) -> Color:
 func _draw_footer(s: Rect2) -> void:
 	var y := s.end.y - 12
 	draw_rect(Rect2(s.position.x, y - 2, s.size.x, 14), UiStyle.PANEL)
-	var msg := "CLICK A CALL TO READ IT. CLICK A HIGHLIGHTED WORD TO DECODE IT. CLICK WHO? TO NAME A VOICE"
+	var msg := "CLICK A HIGHLIGHTED WORD TO DECODE IT, WHO? TO NAME A VOICE, A LINE TO TAG A ROLE CLUE"
 	_t(Vector2(s.position.x + 4, y + 1), msg.left(int((s.size.x - 8) / CH)), UiStyle.TEXT_DIM, false)
 
 
@@ -491,10 +583,12 @@ func _draw_popup() -> void:
 	UiStyle.frame(self, r, UiStyle.ACCENT)
 	_t(r.position + Vector2(5, 4), _popup.title, UiStyle.ACCENT, false)
 	for i in _popup.options.size():
-		var row := Rect2(r.position.x + 1, r.position.y + 15 + i * POPUP_ROW, r.size.x - 2, POPUP_ROW)
+		var rows := int(_popup.rows)
+		var col_w := int(_popup.col_w)
+		var row := Rect2(r.position.x + 1 + (i / rows) * col_w, r.position.y + 15 + (i % rows) * POPUP_ROW, col_w - 2, POPUP_ROW)
 		if row.has_point(_hover):
 			draw_rect(row, UiStyle.PANEL_HI)
-		_t(row.position + Vector2(7, 2), String(_popup.options[i]).to_upper(), UiStyle.TEXT, false)
+		_t(row.position + Vector2(7, 2), String(_popup.options[i]).to_upper().left(int((col_w - 10) / CH)), UiStyle.TEXT, false)
 
 
 ## Everything on the wire room's computer screen is in the terminal font.

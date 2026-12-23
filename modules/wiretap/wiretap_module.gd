@@ -17,6 +17,9 @@ extends GameModule
 ## (routine calls), content/city/lingo.json (calls about real gang actions) and
 ## content/wiretap/codes.json (what each coded word means).
 ##
+## Each call's lines pass through the "call_script" pipeline (value: lines, caller
+## first; context {call, city, people}), so another module can add to what is said.
+##
 ## State section "wiretap" (what the player sees; the truth stays in city_sim):
 ##   warrants    person -> {judge, judge_name, judge_trait, pc, weeks, written_week, started_week, ends_week}
 ##   taps        phone -> {person, label, started_week, ends_week, status, unheard {week -> calls}}
@@ -25,7 +28,7 @@ extends GameModule
 ##   monitored   person -> last week an officer monitored their taps
 ##   intercepts  [{id, week, day, minute, duration_seconds, tap_phone, other_phone, direction,
 ##                voices {a, b}, speakers {a, b}, lines [{speaker, text, phrase_ids}], phrases [{id, text, options}],
-##                decoded {phrase_id -> option index}, attributed {a, b}, attributed_by_hand {a, b}, read}]
+##                names [street names said on the call], decoded {phrase_id -> option index}, attributed {a, b}, attributed_by_hand {a, b}, read}]
 ##               Speaker a is always the tapped phone. direction: "out" when the
 ##               tapped phone made the call, "in" when it received it. speakers
 ##               holds the sim's people behind each voice; screens never show it,
@@ -39,7 +42,7 @@ extends GameModule
 ##   next_intercept
 ##
 ## Events published: place_heard {place, source} (a place named on a call
-## the unit heard), tap_started {phone, person}, tap_granted {person, weeks, judge},
+## the unit heard), name_heard {name, call} (a street name said on one), tap_started {phone, person}, tap_granted {person, weeks, judge},
 ## tap_refused {person, pc}, tap_ended {phone, person}, intercepts_ready {week, count}.
 
 const JOBS: Array[String] = ["tap_warrant", "monitor_wire"]
@@ -140,7 +143,12 @@ func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: St
 	var tapped_called: bool = c.from_phone == tap_phone
 	var a_person: String = c.from if tapped_called else c.to
 	var b_person: String = c.to if tapped_called else c.from
-	var script: Array = _script(city, c, r)
+	var script_info := {"call": c, "city": city, "people": []}
+	var script: Array = ctx.pipelines.run(&"call_script", _script(city, c, r, script_info.people), script_info)
+	var names := []
+	for named: String in script_info.people:
+		if not city.people[named].alias in names:
+			names.append(city.people[named].alias)
 	var lines := []
 	var phrases := []
 	for i in script.size():
@@ -162,33 +170,40 @@ func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: St
 		"direction": "out" if tapped_called else "in",
 		"voices": {"a": city.people[a_person].voice, "b": city.people[b_person].voice},
 		"speakers": {"a": a_person, "b": b_person},
-		"lines": lines, "phrases": phrases, "decoded": {}, "read": false,
+		"lines": lines, "phrases": phrases, "names": names, "decoded": {}, "read": false,
 		"attributed": {"a": String(s.get("voice_ids", {}).get(a_person, "")),
 			"b": String(s.get("voice_ids", {}).get(b_person, ""))},
 		"attributed_by_hand": {"a": false, "b": false},
 	}
 	s.next_intercept += 1
+	for heard: String in names:
+		ctx.bus.publish(&"name_heard", {"name": heard, "call": entry.id})
 	return entry
 
 
-## The conversation as lines, caller first, alternating.
-func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator) -> Array:
+## The conversation as lines, caller first, alternating. Adds the id of anyone
+## named in it to people.
+func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator, people: Array) -> Array:
 	if c.get("line", "") != "":
 		var replies: Array = rules().replies
 		return [c.line, replies[r.randi_range(0, replies.size() - 1)]]
 	var place := ""
 	var person := ""
+	var person_id := ""
 	for m: String in c.mentions:
 		if city.places.has(m):
 			place = city.places[m].name
 		elif city.people.has(m):
 			person = city.people[m].alias
+			person_id = m
 	var options: Array = _routine.get(c.topic, _routine.chatter).filter(func(ex: Array):
 		var joined := " ".join(ex)
 		return (place != "" or not joined.contains("{place}")) and (person != "" or not joined.contains("{person}")))
 	if options.is_empty():
 		options = _routine.chatter
 	var pick: Array = options[r.randi_range(0, options.size() - 1)]
+	if " ".join(pick).contains("{person}"):
+		people.append(person_id)
 	return pick.map(func(t: String): return t.replace("{place}", place).replace("{person}", person))
 
 
