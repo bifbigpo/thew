@@ -21,7 +21,8 @@ extends CloseupScreen
 ## and the suspects the player tied to it with string on the gang board. It
 ## only shows; cards there can't be moved.
 
-## A card was clicked: tab is "suspects", "locations", "evidence" or "crimes";
+## A card was clicked: tab is "suspects", "locations", "evidence", "crimes" or
+## "scene" (a murder's scene report);
 ## id is the person or place to open, or the evidence or crime row to show.
 signal file_requested(tab: String, id: String)
 
@@ -628,7 +629,7 @@ func _release() -> void:
 		_press_card = ""
 		_panning = false
 		if in_place:
-			file_requested.emit.callv(file_for(clicked))
+			_open_file(clicked)
 		return
 	if _string_from != "":
 		var to := _card_at(_mouse, _string_from)
@@ -640,7 +641,7 @@ func _release() -> void:
 		_update_hover()
 		_canvas.queue_redraw()
 		if not clicked.begins_with(RolesQueries.NAME_PREFIX):   # a bare name has no file
-			file_requested.emit.callv(file_for(clicked))
+			_open_file(clicked)
 		return
 	elif _drag != "" and _match_name(_drag, _card_at(_mouse, _drag)):
 		pass
@@ -655,6 +656,14 @@ func _release() -> void:
 	_drag = ""
 	_panning = false
 	_update_hover()
+
+
+## Opens a card's file; for a murder with a scene report, the report.
+func _open_file(card_id: String) -> void:
+	var file := file_for(card_id)
+	if file[0] == "crimes" and not SceneQueries.report(Game.ctx, card_id.trim_prefix("crime/")).is_empty():
+		file[0] = "scene"
+	file_requested.emit.callv(file)
 
 
 ## Where a card's file is: [tab, person id or ""].
@@ -1025,7 +1034,7 @@ static func _wrap(s: String, chars: int, max_lines: int) -> Array[String]:
 
 ## Portrait seed for a person: stable for the same id.
 static func photo_seed(person_id: String) -> int:
-	return abs(hash(person_id)) % 1000000
+	return PortraitGenerator.suspect_seed(person_id)
 
 
 ## A person's photo. The camera shows who they really are, so the face fits

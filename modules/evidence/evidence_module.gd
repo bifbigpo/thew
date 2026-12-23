@@ -18,7 +18,8 @@ extends GameModule
 ##
 ## Player side (jobs in content/jobs/jobs.json marked "module": "evidence"):
 ##   liaise_scene   on a murder the police know of: the officer liaises with
-##                  the officers on scene and gets what was recovered there.
+##                  the officers on scene and gets what was recovered there
+##                  ("Visit the scene"; scene_reports writes up the rest).
 ##   search_weapon  on a murder the police know of: searches the drains near
 ##                  the scene. A gun dumped there is found at sewer_find_chance;
 ##                  a gun thrown in the ocean never is, and the result reads the same.
