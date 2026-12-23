@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays a captain's tap for a few weeks, tags role clues and saves shots of the
 ## wire, board, files and staff screens to /tmp. Needs a display:
 ##   xvfb-run -a godot --rendering-driver opengl3 --script res://tools/roles_screenshots.gd
+const SEED := 2   # a game where the enforcer's name comes up on the wire
 var frames := 0
 var office: Control
 var ctx: GameContext
@@ -19,6 +20,7 @@ func _process(_d: float) -> bool:
 	frames += 1
 	if frames == 5:
 		ctx = root.get_node("Game").ctx
+		ctx.new_game(SEED)
 		_play()
 		office.report_popup().visible = false
 	if frames == 8:
