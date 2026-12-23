@@ -303,6 +303,7 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 			if e.get("place", "") != "" and places.has(e.place):
 				where = String(places[e.place].name)
 			out.append({"id": id, "kind": "evidence", "title": evidence_title(String(e.get("kind", ""))),
+				"picture": EvidencePictures.for_evidence(k, e),
 				"line": where if where != "" else "WEEK %d" % int(e.get("week", 0)),
 				"detail": "%s (WEEK %d, %s)" % [e.get("detail", ""), int(e.get("week", 0)), e.get("source", "")]})
 	var place_ids := places.keys()
@@ -326,7 +327,7 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 		for tag: String in t.get("tags", {}):
 			tags.append("%s %s" % [tag.replace("_", " "), t.tags[tag]])
 		out.append({"id": "item/" + item_id, "kind": "evidence", "title": String(t.get("label", t.get("kind", "item"))),
-			"line": String(t.get("where", "")) if String(t.get("where", "")) != "" else "WEEK %d" % int(t.get("week", 0)),
+			"picture": EvidencePictures.for_item(item_id, t), "line": item_origin(t),
 			"detail": "%s, %s, WEEK %d%s" % [t.get("label", ""), t.get("where", ""), int(t.get("week", 0)),
 				(": " + ", ".join(tags)) if not tags.is_empty() else ""]})
 	var incidents: Array = k.get("incidents", [])
@@ -344,8 +345,25 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 	return out
 
 
+## Where a physical item came from, short enough for its card.
+static func item_origin(item: Dictionary) -> String:
+	if EvidencePictures.from_drain(item):
+		return "drain"
+	if String(item.get("source", "")) == "arrest":
+		return "on arrest"
+	if String(item.get("crime", "")) != "":
+		return "at scene"
+	return "week %d" % int(item.get("week", 0))
+
+
+## The size of an item's card: evidence with a picture needs a taller one.
+static func item_size(item: Dictionary) -> Vector2:
+	return BoardChart.PICTURE_ITEM if String(item.get("picture", "")) != "" else BoardChart.ITEM
+
+
 static func evidence_title(kind: String) -> String:
-	var names := {"buy": "u/c buy", "photographed_buy": "sale photo", "arrest": "arrest"}
+	var names := {"buy": "u/c buy", "photographed_buy": "sale photo", "arrest": "arrest", "stash_traffic": "stash photo",
+		"camera_footage": "camera", "trash_evidence": "trash pull", "drugs_seized": "drugs", "prints_on_gun": "gun prints"}
 	return names.get(kind, kind.replace("_", " "))
 
 
@@ -395,7 +413,7 @@ const MURDER_SUS_TOP := 14.0
 
 func _murder_column_bottom(col: Dictionary) -> float:
 	var y := BoardChart.TOP + MURDER_HEAD.y + MURDER_EV_TOP
-	y += col.evidence.size() * (BoardChart.ITEM.y + 6)
+	y += col.evidence.size() * (BoardChart.PICTURE_ITEM.y + 6)
 	y += MURDER_SUS_TOP + ceili(col.suspects.size() / 2.0) * (BoardChart.SMALL.y + 4)
 	return y
 
@@ -430,8 +448,9 @@ func _murder_layout() -> Dictionary:
 		for ev: String in col.evidence:
 			var id := "m%d|%s" % [n, ev]
 			_items[id] = all_items.get(ev, {"id": id, "kind": "evidence", "title": "evidence", "line": "", "detail": ""})
-			out[id] = Rect2(Vector2(x + (MURDER_HEAD.x - BoardChart.ITEM.x) / 2.0, y).round(), BoardChart.ITEM)
-			y += BoardChart.ITEM.y + 6
+			var sz := item_size(_items[id])
+			out[id] = Rect2(Vector2(x + (MURDER_HEAD.x - sz.x) / 2.0, y).round(), sz)
+			y += sz.y + 6
 		y += MURDER_SUS_TOP
 		for i in col.suspects.size():
 			var id := "m%d|%s" % [n, col.suspects[i]]
@@ -464,7 +483,7 @@ func layout() -> Dictionary:
 			loose += 1
 		out[id] = Rect2(_clamp_card(p, BoardChart.CARD), BoardChart.CARD)
 	_items.clear()
-	var n := 0
+	var pool: Array[String] = []
 	for item in items(k):
 		_items[item.id] = item
 		var in_slot := BoardCommands.slot_of(Game.ctx, item.id)
@@ -473,13 +492,35 @@ func layout() -> Dictionary:
 			continue
 		var p: Variant = BoardCommands.position(Game.ctx, item.id)
 		if p == null:
-			p = Vector2(BoardChart.item_pool_left() + 4 + (n % 2) * (BoardChart.ITEM.x + 8), BoardChart.TOP + 14 + (n / 2) * (BoardChart.ITEM.y + 8))
-			n += 1
-		out[item.id] = Rect2(_clamp_card(p, BoardChart.ITEM), BoardChart.ITEM)
+			pool.append(item.id)
+			continue
+		out[item.id] = Rect2(_clamp_card(p, item_size(item)), item_size(item))
+	_layout_pool(out, pool)
 	_layout_names(out, ceili(loose / 2.0))
 	if _drag != "" and out.has(_drag):
-		out[_drag] = Rect2(_drag_pos, BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD)
+		out[_drag] = Rect2(_drag_pos, item_size(_items[_drag]) if _items.has(_drag) else BoardChart.CARD)
 	return out
+
+
+## Loose items in two columns on the right. When there are too many to fit,
+## the rows close up so each card overlaps the one above it.
+func _layout_pool(out: Dictionary, ids: Array[String]) -> void:
+	var top := BoardChart.TOP + 14
+	var tops: Array[float] = []
+	var y := 0.0
+	var tall := 0.0
+	for i in ids.size():
+		if i % 2 == 0:
+			y += tall
+			tops.append(y)
+			tall = 0.0
+		tall = maxf(tall, item_size(_items[ids[i]]).y + 8)
+	var room := BoardChart.canvas_size().y - top - tall   # for every row but the last
+	var squeeze := minf(1.0, room / y) if y > 0.0 else 1.0
+	for i in ids.size():
+		var sz := item_size(_items[ids[i]])
+		var p := Vector2(BoardChart.item_pool_left() + 4 + (i % 2) * (sz.x + 8), top + tops[i / 2] * squeeze)
+		out[ids[i]] = Rect2(_clamp_card(p, sz), sz)
 
 
 ## Cards for names heard on the wire that have no face yet, under the loose
@@ -646,7 +687,7 @@ func _release() -> void:
 		pass
 	elif _drag != "":
 		var slot_id := _slot_at(_mouse, _drag)
-		var sz := BoardChart.ITEM if _items.has(_drag) else BoardChart.CARD
+		var sz := item_size(_items[_drag]) if _items.has(_drag) else BoardChart.CARD
 		if slot_id != "":
 			BoardCommands.place(ctx, slot_id, _drag)
 		else:
@@ -997,12 +1038,18 @@ func _draw_item(id: String, r: Rect2) -> void:
 	var chars := _chars(r.size.x)
 	var room := r.size.x - 3.0 / zoom()
 	_text_centered(r, r.position.y + 13.5 - _half_h(), _fit_w(String(item.title).to_upper(), room), UiStyle.LIGHT)
-	var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
-	for y in [30, 41]:
-		c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
-	var lines := _wrap(String(item.line).to_upper(), chars, 2)
-	for i in lines.size():
-		_text_centered(r, r.position.y + 21 + i * maxf(11.0, _line()), _fit_w(lines[i], room), ink)
+	var picture := String(item.get("picture", ""))
+	if picture != "":
+		var at := Rect2(r.position + Vector2(3, 20), EvidencePictures.SIZE)
+		c.draw_texture_rect(EvidencePictures.texture(picture), at, false)
+		_text_centered(r, r.position.y + 59 - _half_h(), _fit_w(String(item.line).to_upper(), room), ink)
+	else:
+		var rule := GamePalette.snap(Color("9ec2ff")).lerp(paper, 0.5)
+		for y in [30, 41]:
+			c.draw_rect(Rect2(r.position + Vector2(3, y), Vector2(r.size.x - 7, 1)), rule)
+		var lines := _wrap(String(item.line).to_upper(), chars, 2)
+		for i in lines.size():
+			_text_centered(r, r.position.y + 21 + i * maxf(11.0, _line()), _fit_w(lines[i], room), ink)
 	if id == _hover and _drag == "" and _string_from == "":
 		UiStyle.frame(c, r.grow(1), UiStyle.ACCENT)
 
