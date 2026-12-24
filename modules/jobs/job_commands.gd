@@ -25,7 +25,7 @@ static func plan(ctx: GameContext, officer_id: String, job_id: String, target: S
 		return why
 	# Refuse it again if the buy money and extra overtime can't be paid.
 	actions = staff.assignments[officer_id]
-	var money := int(JobRules.job(job_id).get("money_cost", 0)) + StaffSchedule.overtime_pay(officer, actions) - overtime_before
+	var money := JobRules.cost(ctx, job_id, target) + StaffSchedule.overtime_pay(officer, actions) - overtime_before
 	if money > 0 and free >= 0 and money > free:
 		StaffCommands.remove_action(ctx, officer_id, actions.size() - 1)
 		return "Not enough money: needs %d, %d free." % [money, free]
@@ -108,8 +108,9 @@ static func planned(ctx: GameContext, job_id: String, target: String) -> Diction
 
 
 ## Charges someone in custody. The DA picks the charges from the evidence
-## (ChargeRules). The gang then bails them or they stay in jail.
-static func charge(ctx: GameContext, person_id: String) -> String:
+## (ChargeRules). The gang then bails them or they stay in jail; with no_bail
+## (someone who gave a statement) they stay in jail whatever the gang thinks.
+static func charge(ctx: GameContext, person_id: String, no_bail := false) -> String:
 	var jobs: Dictionary = ctx.state.section(&"jobs")
 	if not jobs.custody.has(person_id):
 		return "Not in custody."
@@ -120,7 +121,7 @@ static func charge(ctx: GameContext, person_id: String) -> String:
 		"pc": KnowledgeQueries.probable_cause(knowledge, person_id), "outcome": ""}
 	ctx.bus.publish(&"evidence_found", {"kind": "charged", "person": person_id,
 		"detail": "Charged with %s" % ChargeRules.names(charges), "source": "the DA"})
-	ctx.bus.publish(&"suspect_charged", {"person": person_id, "charges": charges})
+	ctx.bus.publish(&"suspect_charged", {"person": person_id, "charges": charges, "no_bail": no_bail})
 	return ""
 
 

@@ -24,6 +24,9 @@ const BY_KIND := {
 	"charged": "cuffs",
 	"raided": "door",
 	"tip": "tip",
+	"informant_tip": "tip",
+	"witness": "tip",
+	"ordered_hit": "tip",
 }
 
 

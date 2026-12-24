@@ -1,5 +1,5 @@
 {
-	"_note": "Probable cause (Liam, 2026-12-18): a score per suspect. Each piece of evidence on them adds its points; at threshold or above the unit has probable cause for arrests, subpoenas and, later, warrants and court orders. Evidence kinds not listed add nothing. witness and prints_on_gun are Liam's numbers; the rest are placeholders. Points also count for places (stash houses): stash_traffic (photos of runners coming and going), camera_footage (a week of pole camera), trash_evidence (baggies and residue in the garbage). Placeholders.",
+	"_note": "Probable cause (Liam, 2026-12-18): a score per suspect. Each piece of evidence on them adds its points; at threshold or above the unit has probable cause for arrests, subpoenas and, later, warrants and court orders. Evidence kinds not listed add nothing. witness and prints_on_gun are Liam's numbers; the rest are placeholders. Points also count for places (stash houses): stash_traffic (photos of runners coming and going), camera_footage (a week of pole camera), trash_evidence (baggies and residue in the garbage). ordered_hit (a flipped shooter says who gave the order) and informant_tip (an informant says where the stash is). Placeholders.",
 	"threshold": 5,
 	"points": {
 		"photographed_buy": 5,
@@ -9,6 +9,8 @@
 		"stash_traffic": 3,
 		"camera_footage": 3,
 		"trash_evidence": 4,
+		"informant_tip": 3,
+		"ordered_hit": 5,
 		"drugs_seized": 5
 	}
 }

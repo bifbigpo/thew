@@ -364,7 +364,8 @@ static func item_size(item: Dictionary) -> Vector2:
 
 static func evidence_title(kind: String) -> String:
 	var names := {"buy": "u/c buy", "photographed_buy": "sale photo", "arrest": "arrest", "stash_traffic": "stash photo",
-		"camera_footage": "camera", "trash_evidence": "trash pull", "drugs_seized": "drugs", "prints_on_gun": "gun prints"}
+		"camera_footage": "camera", "trash_evidence": "trash pull", "drugs_seized": "drugs", "prints_on_gun": "gun prints",
+		"ordered_hit": "statement", "informant_tip": "informant"}
 	return names.get(kind, kind.replace("_", " "))
 
 

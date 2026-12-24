@@ -314,7 +314,7 @@ func _gui_input(event: InputEvent) -> void:
 								_selected_week = int(h.id)
 								_page_scroll = 0
 							"job":
-								_note = press_job(Game.ctx, h.id, _selected)
+								_note = press_job(Game.ctx, h.id, h.target)
 							"charge":
 								_note = charge_note(Game.ctx, _selected)
 							"release":
@@ -409,6 +409,8 @@ func _draw_suspects(r: Rect2) -> void:
 		UiStyle.text(self, row.position + Vector2(4, 2), _fit(name, 18), _ink(), false)
 		if KnowledgeQueries.has_probable_cause(k, id):
 			UiStyle.text(self, Vector2(row.end.x - 16, row.position.y + 2), "PC", UiStyle.RED_DARK, false)
+		if Game.ctx.has_module(&"informants") and InformantQueries.active(Game.ctx, id):
+			UiStyle.text(self, Vector2(row.end.x - 30, row.position.y + 2), "CI", _ink_dim(), false)
 		_hits.append({"rect": row, "kind": "suspect", "id": id})
 		y += ROW
 	if ids.is_empty() or _selected == "":
@@ -465,15 +467,26 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	UiStyle.text(self, Vector2(x, y), KnowledgeQueries.display_name(k, id).to_upper(), ink, false)
 	y += 14
 	var chars := int((r.end.x - x - 6) / 6)
+	var missing: Array[String] = []
 	for c: String in DETAIL_CLASSES:
 		var v := KnowledgeQueries.fact(k, id, c)
+		if v == "":
+			missing.append(c.replace("_", " "))
+			continue
 		var label := c.replace("_", " ").to_upper()
 		UiStyle.text(self, Vector2(x, y), label, dim, false)
-		var shown := v.to_upper() if v != "" else "-"
-		if v != "":
-			var f: Dictionary = k.people[id].facts[c]
-			shown += "  (WK %d, %s)" % [int(f.get("week", 0)), String(f.get("source", "")).to_upper()]
-		UiStyle.text(self, Vector2(x + 72, y), _fit(shown, chars - 12), ink if v != "" else dim, false)
+		var f: Dictionary = k.people[id].facts[c]
+		var shown := "%s  (WK %d, %s)" % [v.to_upper(), int(f.get("week", 0)), String(f.get("source", "")).to_upper()]
+		UiStyle.text(self, Vector2(x + 72, y), _fit(shown, chars - 12), ink, false)
+		y += 12
+	if not missing.is_empty():
+		UiStyle.text(self, Vector2(x, y), "UNKNOWN", dim, false)
+		UiStyle.text(self, Vector2(x + 72, y), _fit_px(", ".join(missing).to_upper(), r.end.x - 6 - x - 72), dim, false)
+		y += 12
+	var loyalty := InformantQueries.loyalty(Game.ctx, id) if Game.ctx.has_module(&"informants") else {}
+	if not loyalty.is_empty():
+		UiStyle.text(self, Vector2(x, y), "LOYALTY", dim, false)
+		UiStyle.text(self, Vector2(x + 72, y), "%d/100%s" % [loyalty.score, ", WILL NEVER TALK" if InformantQueries.section(Game.ctx).refused.has(id) else ""], ink, false)
 		y += 12
 	y += 3
 	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
@@ -500,13 +513,27 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 
 
 ## The jobs that can be aimed at a person, in schedule order.
-## Each: {id, name, short, reason ("" if it can be done), planned ({officer, index} or {})}
+## Each: {id, target, name, short, reason ("" if it can be done), planned ({officer, index} or {})}
 static func person_jobs(ctx: GameContext, id: String) -> Array:
 	var jobs: Array = JobRules.data().jobs.filter(func(j): return j.target in ["person", "gang_or_person"] \
 		and (not j.has("module") or ctx.has_module(StringName(j.module))))
+	jobs = jobs.filter(func(j): return j.id != "flip")   # beside CHARGE while they are held
 	jobs.sort_custom(func(a, b): return int(a.order) < int(b.order))
-	return jobs.map(func(j): return {"id": j.id, "name": j.name, "short": j.short,
+	return jobs.map(func(j): return {"id": j.id, "target": id, "name": j.name, "short": j.short,
 		"reason": JobRules.check(ctx, j.id, id), "planned": JobCommands.planned(ctx, j.id, id)})
+
+
+## What an informant can be asked, and everything at once: as person_jobs,
+## with the job's target. [] for anyone else.
+static func informant_jobs(ctx: GameContext, id: String) -> Array:
+	if not ctx.has_module(&"informants") or not InformantQueries.active(ctx, id):
+		return []
+	var out := InformantQueries.topics(ctx, id).map(func(t): return ["ask_informant", t.id, t.short, "Ask: " + t.name])
+	out.append(["debrief_informant", InformantQueries.ALL, "EVERYTHING", "Ask everything"])
+	return out.map(func(o):
+		var target := InformantQueries.target(id, o[1])
+		return {"id": o[0], "target": target, "name": o[3], "short": o[2],
+			"reason": JobRules.check(ctx, o[0], target), "planned": JobCommands.planned(ctx, o[0], target)})
 
 
 ## Plans a job on a person in the next free shift space, or takes it off if it
@@ -554,17 +581,20 @@ func _draw_actions(id: String, x: float, y: float, end: float, ink: Color, dim: 
 				hint = held[kind][1]
 			_hits.append({"rect": b, "kind": kind, "id": id})
 			bx = b.end.x + 3
-		UiStyle.text(self, Vector2(bx + 3, y + 2), "HELD UNTIL THE WEEK ENDS", dim, false)
+		if ctx.has_module(&"informants"):
+			var flip := {"id": "flip", "target": id, "name": "Flip", "short": "FLIP", "reason": JobRules.check(ctx, "flip", id),
+				"planned": JobCommands.planned(ctx, "flip", id)}
+			if _job_button(Rect2(bx, y, w, 13), flip, ink) and _note == "":
+				hint = _job_hint(flip)
+			bx += w + 3
+		if hint == "":
+			hint = "Held until the week ends"
 		y += 16
-	var jobs := person_jobs(ctx, id)
+	var jobs := informant_jobs(ctx, id) + person_jobs(ctx, id)
 	for i in jobs.size():
 		var j: Dictionary = jobs[i]
-		var b := Rect2(x + (i % 4) * (w + 3), y + (i / 4) * 16, w, 13)
-		var on: bool = not j.planned.is_empty()
-		var hot := _button(b, j.short, ink if on or j.reason == "" else GamePalette.snap(Color("a89878")), on)
-		_hits.append({"rect": b, "kind": "job", "id": j.id})
-		if hot and _note == "":
-			hint = _job_hint(j, id)
+		if _job_button(Rect2(x + (i % 4) * (w + 3), y + (i / 4) * 16, w, 13), j, ink) and _note == "":
+			hint = _job_hint(j)
 	y += ceilf(jobs.size() / 4.0) * 16
 	UiStyle.text(self, Vector2(x, y), _fit_px(hint.to_upper() if hint != "" else "A PRESS FILLS THE NEXT FREE SHIFT SPACE", end - x), ink if hint != "" else dim, false)
 	y += 13
@@ -572,17 +602,26 @@ func _draw_actions(id: String, x: float, y: float, end: float, ink: Color, dim: 
 	return y + 4
 
 
-func _job_hint(j: Dictionary, id: String) -> String:
+## A job's button: filled once planned, faint when it can't be done. True
+## while the mouse is over it.
+func _job_button(b: Rect2, j: Dictionary, ink: Color) -> bool:
+	var on: bool = not j.planned.is_empty()
+	_hits.append({"rect": b, "kind": "job", "id": j.id, "target": j.target})
+	return _button(b, j.short, ink if on or j.reason == "" else GamePalette.snap(Color("a89878")), on)
+
+
+func _job_hint(j: Dictionary) -> String:
 	if not j.planned.is_empty():
 		return "Planned: %s" % planned_label(Game.ctx, j.planned)
 	if j.reason != "":
 		return j.reason
-	var slot := JobCommands.next_slot(Game.ctx, j.id, id)
+	var slot := JobCommands.next_slot(Game.ctx, j.id, j.target)
 	if slot.has("why"):
 		return slot.why
 	var job := JobRules.job(j.id)
 	var officer: Dictionary = Game.ctx.state.section(&"staff").officers[slot.officer]
-	return "%s %dH: %s, %s %02d:00" % [j.name, JobRules.hours(job), String(officer.name).get_slice(" ", String(officer.name).count(" ")),
+	var cost := JobRules.cost(Game.ctx, j.id, j.target)
+	return "%s %dH%s: %s, %s %02d:00" % [j.name, JobRules.hours(job), " $%d" % cost if cost > 0 else "", String(officer.name).get_slice(" ", String(officer.name).count(" ")),
 		StaffSchedule.DAY_NAMES[slot.day], slot.start]
 
 
@@ -657,6 +696,10 @@ func _stamps(id: String, k: Dictionary) -> Array[String]:
 		out.append("IN CUSTODY")
 	elif ctx.has_module(&"jobs") and not ChargeRules.record(ctx, id).is_empty():
 		out.append("IN JAIL" if ChargeRules.record(ctx, id).outcome == "jailed" else "OUT ON BAIL")
+	if ctx.has_module(&"informants"):
+		var status := String(InformantQueries.informant(ctx, id).get("status", ""))
+		if status != "":
+			out.append("INFORMANT" if status == "active" else "INFORMANT: " + ("MISSING" if status == "missing" else "DEAD"))
 	if ctx.has_module(&"wiretap"):
 		var phone := KnowledgeQueries.fact(k, id, "phone")
 		var taps: Dictionary = ctx.state.section(&"wiretap").get("taps", {})

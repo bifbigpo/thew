@@ -66,6 +66,9 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary):
 		if not state(ctx).custody.has(p.person):
 			state(ctx).custody[p.person] = {"week": ctx.state.week})
+	ctx.bus.subscribe(&"custody_extended", func(p: Dictionary):
+		if state(ctx).custody.has(p.person):
+			state(ctx).custody[p.person].week = ctx.state.week)
 	ctx.bus.subscribe(&"suspect_bailed", func(p: Dictionary): _set_outcome(ctx, p.person, "bailed"))
 	ctx.bus.subscribe(&"suspect_jailed", func(p: Dictionary): _set_outcome(ctx, p.person, "jailed"))
 
@@ -132,7 +135,7 @@ func _resolve(ctx: GameContext) -> void:
 				result.summary = run.summary if run.summary != "" else "Nothing came of it."
 			else:
 				result.summary = call("_do_" + w.job.id, ctx, w, buys)
-			var money := int(w.job.get("money_cost", 0))
+			var money := JobRules.cost(ctx, w.job.id, w.target)
 			if money > 0 and not result.summary.begins_with("Nobody"):
 				ctx.bus.publish(&"money_spent", {"amount": money, "reason": w.job.name})
 		results.append(result)

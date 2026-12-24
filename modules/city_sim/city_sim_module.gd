@@ -50,12 +50,13 @@ func register(ctx: GameContext) -> void:
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts)
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _set_status(ctx, p.person, "in_custody"))
 	ctx.bus.subscribe(&"suspect_released", func(p: Dictionary): _set_status(ctx, p.person, "active"))
-	ctx.bus.subscribe(&"suspect_charged", func(p: Dictionary): _on_charged(ctx, p.person))
+	ctx.bus.subscribe(&"suspect_charged", func(p: Dictionary): _on_charged(ctx, p.person, p.get("no_bail", false)))
 	# Changes other modules (such as gang_war) ask the sim to make.
 	ctx.bus.subscribe(&"person_killed", func(p: Dictionary): _set_status(ctx, p.person, "dead"))
 	ctx.bus.subscribe(&"corner_taken", func(p: Dictionary): _on_corner_taken(ctx, p))
 	ctx.bus.subscribe(&"gang_paid", func(p: Dictionary): _pay(ctx, state(ctx), p.gang, p.kind, int(p.amount)))
 	ctx.bus.subscribe(&"recruit_enforcer", func(p: Dictionary): _recruit(ctx, p.gang, "enforcer", _leader_of(ctx, p.gang), ""))
+	ctx.bus.subscribe(&"outsider_wanted", func(p: Dictionary): p.result.person = _add_outsider(ctx, p.gang, p.rank))
 	ctx.bus.subscribe(&"recruit_corner_crew", func(p: Dictionary): _recruit_crew(ctx, p.gang, p.place, p.lieutenant))
 
 
@@ -260,6 +261,19 @@ func _recruit(ctx: GameContext, gang_id: String, role: String, boss: String, wor
 	return new_id
 
 
+## Adds someone who lives around a gang without being in it (an addict who
+## buys from it): no boss, no post, no pay. Returns the new id.
+func _add_outsider(ctx: GameContext, gang_id: String, rank: String) -> String:
+	var s := state(ctx)
+	var person := GangBuilder.recruit(Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id]), s.people, rank, "", rng(ctx))
+	person.phone = _new_phone(rng(ctx), _phones_in_use(s))
+	person.status = "active"
+	var new_id := "%s_%d" % [rank, s.next_recruit]
+	s.next_recruit += 1
+	s.people[new_id] = person
+	return new_id
+
+
 func _leader_of(ctx: GameContext, gang_id: String) -> String:
 	for p in CityQueries.people_with_rank(state(ctx), "leader", gang_id):
 		return p
@@ -274,11 +288,11 @@ func _phones_in_use(s: Dictionary) -> Dictionary:
 
 
 ## The gang bails a charged member it values; anyone else stays in jail.
-func _on_charged(ctx: GameContext, person_id: String) -> void:
+func _on_charged(ctx: GameContext, person_id: String, no_bail := false) -> void:
 	var s := state(ctx)
 	var gang: Dictionary = s.gangs[s.people[person_id].gang]
 	var value: float = gang.rank_value.get(s.people[person_id].rank, 0)
-	if value >= gang.bail_threshold:
+	if value >= gang.bail_threshold and not no_bail:
 		_set_status(ctx, person_id, "active")
 		ctx.bus.publish(&"suspect_bailed", {"person": person_id})
 	else:

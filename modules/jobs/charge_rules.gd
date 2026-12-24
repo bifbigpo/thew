@@ -31,6 +31,17 @@ static func _tied_to_crime(knowledge: Dictionary, evidence: Dictionary) -> bool:
 	return item.get("crime", "") != "" or not item.get("crimes", []).is_empty()
 
 
+## The murders the unit's evidence ties someone to.
+static func murder_crimes(knowledge: Dictionary, person_id: String) -> Array:
+	var out := []
+	for e: Dictionary in knowledge.people.get(person_id, {}).get("evidence", []):
+		var item: Dictionary = knowledge.get("items", {}).get(e.get("item", ""), {})
+		for crime: String in [e.get("crime", ""), item.get("crime", "")] + item.get("crimes", []):
+			if crime != "" and not crime in out:
+				out.append(crime)
+	return out
+
+
 ## "murder and drug dealing"
 static func names(charge_ids: Array) -> String:
 	var by_id := {data().fallback.id: data().fallback.name}
