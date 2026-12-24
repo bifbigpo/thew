@@ -98,3 +98,24 @@ func test_string_sags_between_pins() -> void:
 	check(pts[pts.size() / 2].y > 0, "string hangs down in the middle")
 	check_eq(pts[0], Vector2(0, 0), "starts at the first pin")
 	check_eq(pts[pts.size() - 1], Vector2(100, 0), "ends at the second pin")
+
+
+func test_a_confirmed_role_goes_on_the_board() -> void:
+	var ctx := GameContext.create(ModuleLoader.read_enabled())
+	ctx.new_game(3)
+	for p in ["leader", "lt_1_1", "enforcer_1", "enforcer_2"]:
+		ctx.bus.publish(&"fact_learned", {"person": p, "class": "photo", "value": "yes", "source": "test"})
+	var confirm := func(p, role): ctx.bus.publish(&"role_confirmed", {"person": p, "role": role})
+	confirm.call("enforcer_1", "enforcer")
+	check_eq(BoardCommands.slot_of(ctx, "enforcer_1"), "enforcer_1", "first free slot")
+	BoardCommands.place(ctx, "enforcer_4", "enforcer_2")
+	confirm.call("enforcer_2", "enforcer")
+	check_eq(BoardCommands.slot_of(ctx, "enforcer_2"), "enforcer_4", "already right, so left alone")
+	BoardCommands.place(ctx, "leader", "lt_1_1")
+	BoardCommands.place(ctx, "captain_1", "leader")
+	confirm.call("leader", "leader")
+	check_eq(BoardCommands.in_slot(ctx, "leader"), "leader", "takes the place of a wrong guess")
+	check_eq(BoardCommands.slot_of(ctx, "lt_1_1"), "", "who comes loose")
+	check_eq(BoardCommands.in_slot(ctx, "captain_1"), "", "and leaves their old slot empty")
+	for role in ["leader", "right_hand", "enforcer", "captain", "lieutenant", "lawyer", "money_man", "supplier"]:
+		check(not BoardChart.slots_for_role(role).is_empty(), "somewhere to put a " + role)

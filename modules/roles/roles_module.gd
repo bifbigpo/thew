@@ -16,6 +16,9 @@ extends GameModule
 ##                    wire's come from RolesCommands.tag; other modules
 ##                    (informants, flipped suspects) can publish their own.
 ##
+## Publishes role_confirmed {person, role} when the job proves a role right
+## (the board puts them in the chart).
+##
 ## State section "roles":
 ##   names      street name -> {week, calls [intercept ids], matched (person id or "")}
 ##   clues      [{id, subject, role, detail, source, week, call, line}]; subject
@@ -83,6 +86,7 @@ func _confirm(ctx: GameContext, p: Dictionary) -> String:
 		s.get_or_add("confirmed", {})[p.target] = lead.role
 		ctx.bus.publish(&"fact_learned", {"person": p.target, "class": "role", "value": role_name,
 			"source": "confirmed, %s" % p.officer_name})
+		ctx.bus.publish(&"role_confirmed", {"person": p.target, "role": lead.role})
 		return "Confirmed: %s is the gang's %s." % [who, role_name.to_lower()] if lead.role in ["leader", "right_hand"] \
 			else "Confirmed %s's role: %s." % [who, role_name.to_lower()]
 	s.clues = s.clues.filter(func(c): return not (c.role == lead.role and RolesQueries.resolve(ctx, c.subject) == p.target))

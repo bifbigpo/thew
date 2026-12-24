@@ -121,6 +121,12 @@ static func slots() -> Array[Dictionary]:
 	return out
 
 
+## Ids of the slots meant for a role, in chart order; [] for a role without any.
+static func slots_for_role(role: String) -> Array:
+	return slots().filter(func(s):
+		return s.id == role or s.tier == role or (role == "enforcer" and s.id.begins_with("enforcer_"))).map(func(s): return s.id)
+
+
 static func _slot(id: String, tier: String, parent: String, cx: float, small: bool) -> Dictionary:
 	var sz := SMALL if small else CARD
 	return {"id": id, "tier": tier, "parent": parent, "small": small,
