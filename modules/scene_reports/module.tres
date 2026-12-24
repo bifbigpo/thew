@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/scene_reports/scene_reports_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"scene_reports"
+display_name = "Scene reports"
+description = "The report an officer writes after visiting a murder scene: what it looked like, how it happened and true clues from witnesses."
+depends_on = Array[StringName]([&"city_sim", &"knowledge", &"evidence"])
+module_script = ExtResource("2_mod")

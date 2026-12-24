@@ -52,6 +52,13 @@ const HAIR_POOLS := {
 	"f_dark": ["braids", "braids", "afro", "bun", "ponytail", "bob"],
 }
 const BEARDS := {"stubble": "stubble", "beard": "full", "goatee": "goatee", "moustache": "tache"}
+## How a witness would put hair and beards into words; the rest isn't worth a mention.
+const HAIR_WORDS := {
+	"messy": "messy {colour} hair", "slick": "slicked-back {colour} hair", "bald": "a bald head", "receding": "a receding hairline",
+	"afro": "an afro", "cornrows": "cornrows", "bob": "a {colour} bob", "long": "long {colour} hair",
+	"bun": "{colour} hair in a bun", "ponytail": "a {colour} ponytail", "braids": "braids",
+}
+const BEARD_WORDS := {"beard": "a full beard", "goatee": "a goatee", "moustache": "a moustache"}
 ## Hair that hangs behind the neck, and the row it reaches.
 const HANGS_TO := {"bob": 28, "long": 36, "braids": 36}
 ## Hair that covers an ear or both, so hoops and studs are left off.
@@ -76,6 +83,7 @@ static var _cache: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _img: Image
 var _traits: Dictionary
+var _look: Dictionary             # set by _build, see suspect_look
 var _letters: Dictionary = {}     # part letter -> Color
 
 
@@ -102,6 +110,19 @@ static func traits_for_name(full_name: String) -> Dictionary:
 	if words[0] in _names.unisex:
 		return {}
 	return {"sex": "f" if words[0] in _names.women else "m"}
+
+
+## Portrait seed for a suspect: stable for the same id.
+static func suspect_seed(person_id: String) -> int:
+	return abs(hash(person_id)) % 1000000
+
+
+## What someone would remember of a suspect's face, matching their photo:
+## {sex, features [text such as "a red cap", "a scar"]}. Skin is left out.
+static func suspect_look(person_id: String, full_name: String) -> Dictionary:
+	var maker := PortraitGenerator.new()
+	maker._build(suspect_seed(person_id), "suspect", traits_for_name(full_name))
+	return maker._look
 
 
 ## The middle of a portrait, for slots smaller than the whole picture.
@@ -196,6 +217,21 @@ func _build(seed: int, role: String, traits: Dictionary) -> Image:
 	var chain: bool = _trait("chain", _rng.randf() < CHAIN_CHANCE and not staff and outfit != "shirt")
 	var earring: bool = _trait("earring", _rng.randf() < (0.4 if woman else 0.1))
 	var hoops: bool = _trait("hoops", _rng.randf() < HOOPS_CHANCE and woman and not staff)
+
+	var features := []
+	if hat != "none":
+		features.append("a %s %s" % [hat_name, hat])
+	elif HAIR_WORDS.has(hair):
+		features.append(HAIR_WORDS[hair].format({"colour": hair_name}))
+	if BEARD_WORDS.has(facial):
+		features.append(BEARD_WORDS[facial])
+	if glasses:
+		features.append("glasses")
+	if scar:
+		features.append("a scar on the face")
+	if chain:
+		features.append("a gold chain")
+	_look = {"sex": sex, "features": features}
 
 	# ---------------- the face
 	var head: String = _pick(HEADS[sex])

@@ -38,6 +38,10 @@ func register(ctx: GameContext) -> void:
 		_note(ctx, "street", "The gang bailed %s out. Back on the street." % _who(ctx, p.person)))
 	b.subscribe(&"suspect_jailed", func(p: Dictionary):
 		_note(ctx, "street", "Nobody posted bail for %s. Sitting in jail." % _who(ctx, p.person)))
+	b.subscribe(&"scene_report_filed", func(p: Dictionary):
+		var victim := String(KnowledgeQueries.incident(ctx.state.section(&"knowledge"), p.crime).get("victim_name", ""))
+		_note(ctx, "street", {"text": "Scene report on %s's murder is in the files." % victim,
+			"links": [["Scene report", {"tab": "scene", "id": p.crime}]]}))
 	b.subscribe(&"officer_hired", func(p: Dictionary):
 		var name := _officer_name(ctx, p.officer)
 		_draft(ctx).officers[p.officer] = name
@@ -91,7 +95,7 @@ func _draft(ctx: GameContext) -> Dictionary:
 	return s.draft
 
 
-func _note(ctx: GameContext, section: String, text: String) -> void:
+func _note(ctx: GameContext, section: String, text: Variant) -> void:
 	_draft(ctx).events.append({"section": section, "text": text})
 
 

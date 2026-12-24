@@ -1,0 +1,53 @@
+{
+	"_note": "Scene reports on murders (Liam, 2026-12-22): written when an officer visits the scene. Every clue is true, taken from the sim. All wording and numbers are placeholders.",
+	"drive_by_chance": 0.4,
+	"_clue_note": "Chance that a witness gives each kind of clue. car only when the shooter came by car. look is scaled by night_sight after dark. One witness gives at most max_look features.",
+	"clue_chance": {"look": 0.55, "car": 0.8, "voice": 0.35, "gang": 0.25},
+	"night_sight": 0.6,
+	"max_look": 2,
+	"shots": [2, 7],
+	"_setting_note": "By time of day: night 22:00-05:00, dawn 05:00-08:00, day 08:00-18:00, evening 18:00-22:00.",
+	"setting": {
+		"night": [
+			"Dead quiet by the time I got there. One streetlight working, and the tape strung under it.",
+			"Dark at that hour. Curtains moved all down the block, but no doors opened.",
+			"The takeaway on the corner had its shutters half down. Nobody was buying."
+		],
+		"dawn": [
+			"First light. People walked to work around the tape and kept their eyes down.",
+			"A bus had pulled up short and the driver was still sitting in it, engine off."
+		],
+		"day": [
+			"Broad daylight. A crowd three deep at the tape, half of them filming.",
+			"Kids were walking past. Someone had put a coat over the body before uniform got there."
+		],
+		"evening": [
+			"The street was full when it happened. It was empty by the time uniform turned up.",
+			"Music was still playing from a window upstairs. Nobody had thought to turn it off."
+		]
+	},
+	"victim": {
+		"corner_boss": ["{victim} was on the wall where the corner boss stands. Two phones, both locked, and no product.", "{victim} had been running the corner. The others scattered and left the body."],
+		"money_taker": ["{victim} had a roll of small bills in a sock. Took the money, by the look of it.", "Small bills all over the pavement around {victim}. The shooter never stopped to pick them up."],
+		"runner": ["{victim} had caps in one hand. Killed on the way back from the street stash.", "{victim} went down between the corner and a loose brick with caps behind it. The runner."],
+		"lookout": ["{victim} was at the end of the block, where you'd stand to watch for us. Nobody was watching for this.", "{victim} had a whistle on a string and a cold coffee. A lookout."],
+		"other": ["{victim} had nothing on them to say what they were doing there."]
+	},
+	"on_foot": [
+		"The shooter walked up and fired {shots} times from arm's length. {victim} never got turned round.",
+		"{shots} shots, close. The shooter came on foot and left the same way, not running.",
+		"{victim} ran. {shots} shots, most of them in the back. The shooter followed on foot to finish it."
+	],
+	"drive_by": [
+		"{shots} shots from a moving car. Holes in the wall at chest height, all the way along.",
+		"A car slowed, the window came down and {shots} shots came out. Then it was gone.",
+		"Tyre marks at the kerb. {shots} shots from inside the car, and {victim} was the only one who didn't get down."
+	],
+	"witnesses": ["A woman at the bus stop", "A man walking his dog", "The night cashier across the road", "A kid on a bike", "A delivery driver", "A neighbour on the second floor", "An old man on his step", "A cleaner coming off shift"],
+	"look": ["{witness} got a look at the shooter: {look}.", "{witness} says the shooter was {look}."],
+	"look_plain": ["{witness} saw {look}, and nothing else that stood out."],
+	"car": ["{witness} saw the car: a {car}.", "{witness} is sure about the car. A {car}, no plate."],
+	"voice": ["{witness} heard the shooter shout. The voice was {voice}.", "{witness} only heard it. Says the shooter's voice was {voice}."],
+	"gang": ["{witness} heard a name shouted before the shots: {gang}.", "{witness} says everybody knows it was {gang}. Won't sign anything."],
+	"nobody": ["Nobody saw anything. I knocked on every door on the block.", "Plenty of people were there. Not one of them will say so."]
+}

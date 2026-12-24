@@ -21,7 +21,7 @@
 		{"id": "ask_narcotics", "name": "Ask narcotics", "short": "NARCO", "skill": "investigation", "target": "gang_or_person", "hours": 3, "order": 4},
 		{"id": "pull_records", "name": "Pull records", "short": "RECORDS", "skill": "investigation", "target": "person", "hours": 5, "order": 5},
 		{"id": "phone_records", "name": "Subpoena phone records", "short": "SUBPOENA", "skill": "investigation", "target": "person", "hours": 6, "order": 6},
-		{"id": "liaise_scene", "name": "Liaise with scene officers", "module": "evidence", "short": "SCENE", "skill": "investigation", "target": "incident", "hours": 4, "order": 7},
+		{"id": "liaise_scene", "name": "Visit the scene", "module": "evidence", "short": "SCENE", "skill": "investigation", "target": "incident", "hours": 4, "order": 7},
 		{"id": "search_weapon", "name": "Search for the weapon", "module": "evidence", "short": "WEAPON", "skill": "investigation", "target": "incident", "hours": 6, "chance": 1.0, "order": 7},
 		{"id": "lab_prints", "name": "Lab: test for prints", "module": "evidence", "short": "PRINTS", "skill": "investigation", "target": "item", "hours": 3, "order": 8},
 		{"id": "print_match", "name": "Match prints", "module": "evidence", "short": "MATCH", "skill": "investigation", "target": "item", "hours": 3, "order": 9},

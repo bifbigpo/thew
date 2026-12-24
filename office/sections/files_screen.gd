@@ -8,7 +8,8 @@ extends CloseupScreen
 ##   LOCATIONS every place the unit knows of (corners, stash houses, hangouts):
 ##             type, probable cause, people and crimes tied to it, history.
 ##   EVIDENCE  every piece of evidence, newest first.
-##   CRIMES    every crime the unit has heard of.
+##   CRIMES    every crime the unit has heard of. A murder whose scene an
+##             officer has visited has a scene report to open.
 ##   REPORTS   the sergeant's notes on every week so far, newest first
 ##             (weekly_report module); the same notes pop up after End Week.
 ## Everything comes from what the player knows (knowledge, and the jobs,
@@ -32,6 +33,7 @@ var _tab := "suspects"
 var _selected := ""
 var _selected_place := ""
 var _selected_week := 0     # reports tab: 0 = the latest
+var _scene := ""            # crimes tab: crime id whose scene report is open
 var _focus := ""          # evidence or crime row a link pointed at, highlighted
 var _focus_scroll := false  # scroll _focus into view on the next draw
 var _list_scroll := 0
@@ -65,8 +67,12 @@ func refresh() -> void:
 
 
 ## Opens a tab, and for suspects or locations that person's or place's file
-## (used by the cork board).
+## (used by the cork board). Tab "scene" opens a crime's scene report.
 func open_file(tab: String, id := "") -> void:
+	_scene = ""
+	if tab == "scene":
+		_scene = id.trim_prefix("crime/")
+		tab = "crimes"
 	if not TABS.has(tab):
 		return
 	if tab != _tab:
@@ -281,6 +287,7 @@ func _gui_input(event: InputEvent) -> void:
 					if (h.rect as Rect2).has_point(p):
 						match h.kind:
 							"tab":
+								_scene = ""
 								if _tab != h.id:
 									_list_scroll = 0
 									_focus = ""
@@ -673,17 +680,46 @@ func _draw_evidence(r: Rect2) -> void:
 			_draw_evidence_sheet(sheet, row)
 
 
+## A murder's scene report, on the officer's notepad.
+func _draw_scene(r: Rect2, report: Dictionary) -> void:
+	var k := _k()
+	var c := KnowledgeQueries.incident(k, report.crime)
+	var bar := Rect2(r.position, Vector2(r.size.x, 14))
+	_paper(bar)
+	_rich(bar.position + Vector2(6, 3), [["< all crimes", {"tab": "crimes", "id": crime_key(k, c)}]], 200, _ink())
+	var by := "WRITTEN BY %s, WEEK %d" % [String(report.officer).to_upper(), int(report.week)]
+	UiStyle.text(self, Vector2(bar.end.x - UiStyle.text_width(by) - 6, bar.position.y + 3), by, _ink_dim(), false)
+	var pad := Rect2(r.position + Vector2(0, 18), r.size - Vector2(0, 18))
+	var rows := ReportNotes.scene_rows(report, ReportNotes.text_width_for(pad.size.x), k)
+	var when := "WEEK %d" % int(c.week)
+	if int(c.get("minute", -1)) >= 0 and int(c.get("day", 0)) > 0:
+		when += " %s %s" % [WireScreen.DAYS[clampi(int(c.day) - 1, 0, 6)], WireScreen.clock(int(c.minute))]
+	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - 1))
+	var title := "MURDER OF %s, %s, %s" % [c.victim_name, c.place_name, when]
+	var fit := ReportNotes.draw_pad(self, pad, title.to_upper(), rows, _page_scroll, _hits, _hover)
+	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - fit))
+	if rows.size() > fit:
+		var more := "%d-%d OF %d" % [_page_scroll + 1, mini(_page_scroll + fit, rows.size()), rows.size()]
+		UiStyle.text(self, Vector2(pad.end.x - UiStyle.text_width(more) - 6, pad.position.y + 8), more, ReportNotes.INK_DIM, false)
+
+
 func _draw_crimes(r: Rect2) -> void:
+	var open := SceneQueries.report(Game.ctx, _scene) if _scene != "" else {}
+	if not open.is_empty():
+		_draw_scene(r, open)
+		return
 	_paper(r)
 	var rows: Array = []
 	var k := _k()
 	for c: Dictionary in k.get("incidents", []):
+		var written := not SceneQueries.report(Game.ctx, String(c.get("id", ""))).is_empty()
 		var at := place_link(k, crime_place(k, c))
 		var victim := person_link(k, String(c.get("victim", "")))
 		rows.append({"key": crime_key(k, c), "cells": [int(c.get("week", 0)), String(c.get("kind", "crime")),
 			[at] if not at.is_empty() else String(c.get("place_name", "")),
 			[["victim ", null], victim if not victim.is_empty() else [String(c.get("victim_name", "unknown")), null],
-				[", scene searched" if c.get("searched", false) else "", null]]]})
+				[", " if written else (", scene searched" if c.get("searched", false) else ""), null],
+				["scene report", {"tab": "scene", "id": String(c.get("id", ""))}] if written else []]]})
 	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
 	_table(r, "CRIMES (%d)" % rows.size(), ["WK", "CRIME", "WHERE", "DETAIL"], [24, 60, 150, 0], rows)
 

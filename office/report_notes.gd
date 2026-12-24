@@ -2,7 +2,8 @@ class_name ReportNotes
 extends RefCounted
 ## Lays out and draws a week's sergeant's notes (state section weekly_report)
 ## on a yellow legal pad. Used by the pop-up after End Week and by the
-## REPORTS tab in the case files, so both read the same.
+## REPORTS tab in the case files, so both read the same. Scene reports in the
+## case files are written on the same pad.
 
 const LINE := 13   # the pad's ruled line spacing; one row of text per line
 const HEADINGS := {"street": "ON THE STREET", "wire": "THE WIRE", "desk": "THE DESK"}
@@ -58,6 +59,23 @@ static func rows(report: Dictionary, width: int, k: Dictionary = {}) -> Array:
 			var text := String(t.get("text", "")) if t is Dictionary else String(t)
 			var links: Array = t.get("links", []) if t is Dictionary else []
 			_wrap(out, segments("- " + text, links, targets), "plain", 4, width)
+	return out
+
+
+## A scene report (scene_reports module) as rows, like rows().
+static func scene_rows(report: Dictionary, width: int, k: Dictionary) -> Array:
+	var out: Array = []
+	var targets := link_targets(k)
+	var parts := [["THE SCENE", [report.scene]], ["THE VICTIM", [report.victim]], ["HOW IT HAPPENED", [report.how]],
+		["WITNESSES", report.witnesses]]
+	var found: Array = report.items.map(func(i): return "%s. %s." % [k.items[i].label, k.items[i].where])
+	parts.append(["RECOVERED", found if not found.is_empty() else ["No casings and no gun."]])
+	for part: Array in parts:
+		if not out.is_empty():
+			out.append(_plain_row("", "plain", 0))
+		out.append(_plain_row(part[0], "heading", 0))
+		for text: String in part[1]:
+			_wrap(out, segments("- " + text, [], targets), "plain", 4, width)
 	return out
 
 
