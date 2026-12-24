@@ -15,6 +15,10 @@ extends RefCounted
 ##   lo_1_2_1_1, stash_house_1 (place), stash_1, enforcer_3.
 
 const OUTSIDERS: Array[String] = ["lawyer", "money_man", "supplier"]
+## Ranks of people who live around a gang without being in it. Their "gang" is
+## the one that touches their life. They run and work nothing, and only talk on
+## the phone when another module has them do so (call_wanted).
+const CIVILIANS: Array[String] = ["addict", "family", "witness"]
 
 
 ## Returns {people, places, starting_intel}. People have every field the

@@ -27,7 +27,7 @@ static func time_of_day(minute: int) -> String:
 
 
 ## crime: {minute, victim, shooter} (evidence module). city: city_sim's section.
-## Returns {scene, victim, how (texts), witnesses [text], clues [{kind, value}]}.
+## Returns {scene, victim, how (texts), witnesses [text], clues [{kind, value, witness (who saw it)}]}.
 static func write(crime: Dictionary, city: Dictionary, r: RandomNumberGenerator) -> Dictionary:
 	var d := data()
 	var shooter: Dictionary = city.people[crime.shooter]
@@ -53,7 +53,7 @@ static func write(crime: Dictionary, city: Dictionary, r: RandomNumberGenerator)
 			if seen.plain:
 				lines = d.look_plain
 		words.witness = people.pop_at(r.randi_range(0, people.size() - 1))
-		clues.append({"kind": kind, "value": words[kind]})
+		clues.append({"kind": kind, "value": words[kind], "witness": words.witness})
 		witnesses.append(_pick(lines, r).format(words))
 	if witnesses.is_empty():
 		witnesses.append(_pick(d.nobody, r))

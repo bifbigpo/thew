@@ -1,5 +1,5 @@
 {
-	"_note": "Job types. skill = the officer skill rolled. target = place, person, incident, item, informant (someone who talks to the unit, and a topic), or gang_or_person (the target gang or someone the unit knows). Chance of success = base_chance + per_skill_point * skill, capped at max_chance. short = its label on the schedule. hours = how long the job takes on the officer's weekly schedule (Claude's placeholders for Liam to tune; skill does not change it). Each experience level adds success_per_experience to the chance, under the same cap. module = the module that runs the job (it needs to be switched on). chance = a fixed chance of success that ignores skill. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
+	"_note": "Job types. skill = the officer skill rolled. target = place, person, incident, item, informant (someone who talks to the unit, and a topic), family (a suspect's relative the unit has found), witness (someone who saw a murder), or gang_or_person (the target gang or someone the unit knows). Chance of success = base_chance + per_skill_point * skill, capped at max_chance. short = its label on the schedule. hours = how long the job takes on the officer's weekly schedule (Claude's placeholders for Liam to tune; skill does not change it). Each experience level adds success_per_experience to the chance, under the same cap. module = the module that runs the job (it needs to be switched on). chance = a fixed chance of success that ignores skill. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
 	"phone_records_weeks": 4,
 	"base_chance": 0.35,
 	"per_skill_point": 0.12,
@@ -36,6 +36,8 @@
 		{"id": "flip", "name": "Flip suspect", "module": "informants", "short": "FLIP", "skill": "investigation", "target": "person", "hours": 4, "chance": 1.0, "order": 16},
 		{"id": "find_informant", "name": "Find addict informant", "module": "informants", "short": "FIND CI", "skill": "street", "target": "place", "place_kinds": ["corner"], "hours": 6, "order": 17},
 		{"id": "ask_informant", "name": "Ask informant", "module": "informants", "short": "ASK CI", "skill": "street", "target": "informant", "hours": 3, "chance": 1.0, "order": 18},
-		{"id": "debrief_informant", "name": "Ask informant everything", "module": "informants", "short": "DEBRIEF", "skill": "street", "target": "informant", "hours": 7, "chance": 1.0, "order": 19}
+		{"id": "debrief_informant", "name": "Ask informant everything", "module": "informants", "short": "DEBRIEF", "skill": "street", "target": "informant", "hours": 7, "chance": 1.0, "order": 19},
+		{"id": "talk_family", "name": "Talk to family", "module": "families", "short": "FAMILY", "skill": "street", "target": "family", "hours": 3, "chance": 1.0, "order": 20},
+		{"id": "win_witness", "name": "Win over a witness", "module": "witnesses", "short": "WITNESS", "skill": "street", "target": "witness", "hours": 4, "chance": 1.0, "order": 21}
 	]
 }

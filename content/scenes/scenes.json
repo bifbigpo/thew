@@ -31,6 +31,7 @@
 		"money_taker": ["{victim} had a roll of small bills in a sock. Took the money, by the look of it.", "Small bills all over the pavement around {victim}. The shooter never stopped to pick them up."],
 		"runner": ["{victim} had caps in one hand. Killed on the way back from the street stash.", "{victim} went down between the corner and a loose brick with caps behind it. The runner."],
 		"lookout": ["{victim} was at the end of the block, where you'd stand to watch for us. Nobody was watching for this.", "{victim} had a whistle on a string and a cold coffee. A lookout."],
+		"witness": ["{victim} saw something they shouldn't have, and we knew it. They had a bag of shopping with them.", "{victim} had one of our cards in a coat pocket. Somebody knew who they were talking to."],
 		"other": ["{victim} had nothing on them to say what they were doing there."]
 	},
 	"on_foot": [
