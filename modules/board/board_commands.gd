@@ -68,6 +68,23 @@ static func place(ctx: GameContext, slot_id: String, person_id: String) -> bool:
 	return true
 
 
+## Puts someone whose role is confirmed in a slot for that role: the one they
+## are in if it fits, else the first free one, else one holding a player's
+## guess, who comes loose. False if every slot holds someone confirmed.
+static func place_role(ctx: GameContext, person_id: String, role: String) -> bool:
+	var fits := BoardChart.slots_for_role(role)
+	if slot_of(ctx, person_id) in fits:
+		return true
+	var free := fits.filter(func(slot): return in_slot(ctx, slot) == "")
+	if free.is_empty():
+		free = fits.filter(func(slot): return not ctx.has_module(&"roles") or RolesQueries.confirmed(ctx, in_slot(ctx, slot)) != role)
+	if free.is_empty():
+		return false
+	# out of any wrong slot first, so nobody is swapped into it
+	_s(ctx).slots.erase(slot_of(ctx, person_id))
+	return place(ctx, free[0], person_id)
+
+
 ## Takes a card out of the chart and leaves it loose at pos.
 static func unplace(ctx: GameContext, person_id: String, pos: Vector2) -> void:
 	var slot_id := slot_of(ctx, person_id)

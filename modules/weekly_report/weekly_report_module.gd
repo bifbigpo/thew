@@ -31,7 +31,8 @@ func register(ctx: GameContext) -> void:
 		_draft(ctx).results = (p.get("results", []) as Array).duplicate(true))
 	# The player's own moves in the plan phase
 	b.subscribe(&"suspect_charged", func(p: Dictionary):
-		_note(ctx, "street", "Charged %s." % _who(ctx, p.person)))
+		_note(ctx, "street", "Charged %s%s." % [_who(ctx, p.person),
+			" with " + ChargeRules.names(p.charges) if p.has("charges") else ""]))
 	b.subscribe(&"suspect_released", func(p: Dictionary):
 		_note(ctx, "street", "Let %s go without charge." % _who(ctx, p.person)))
 	b.subscribe(&"suspect_bailed", func(p: Dictionary):
@@ -42,6 +43,11 @@ func register(ctx: GameContext) -> void:
 		var victim := String(KnowledgeQueries.incident(ctx.state.section(&"knowledge"), p.crime).get("victim_name", ""))
 		_note(ctx, "street", {"text": "Scene report on %s's murder is in the files." % victim,
 			"links": [["Scene report", {"tab": "scene", "id": p.crime}]]}))
+	b.subscribe(&"informant_lost", func(p: Dictionary):
+		var who := _who(ctx, p.person)
+		_note(ctx, "street", {"killed": "%s talked to us, and their own gang killed them for it.",
+			"shot": "We lost an informant: %s was shot by a rival gang.",
+			"missing": "Nobody has seen %s all week. No body, no blood, nothing."}[p.how] % who))
 	b.subscribe(&"officer_hired", func(p: Dictionary):
 		var name := _officer_name(ctx, p.officer)
 		_draft(ctx).officers[p.officer] = name

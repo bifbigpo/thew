@@ -47,6 +47,9 @@ extends GameModule
 ## State section "jobs":
 ##   last_results  [{officer, job, target, success, summary, tired}] from the last resolve
 ##   custody       person id -> {week}: people arrested and not yet charged or released
+##   charged       person id -> {week, charges, pc, outcome}: the last time they were
+##                 charged (see ChargeRules), their probable cause then, and whether
+##                 the gang "bailed" them or they are "jailed"
 
 const RECORD_ORDER: Array[String] = ["home", "car", "property"]
 const ROLE_NAMES := {
@@ -63,11 +66,23 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary):
 		if not state(ctx).custody.has(p.person):
 			state(ctx).custody[p.person] = {"week": ctx.state.week})
+	ctx.bus.subscribe(&"custody_extended", func(p: Dictionary):
+		if state(ctx).custody.has(p.person):
+			state(ctx).custody[p.person].week = ctx.state.week)
+	ctx.bus.subscribe(&"suspect_bailed", func(p: Dictionary): _set_outcome(ctx, p.person, "bailed"))
+	ctx.bus.subscribe(&"suspect_jailed", func(p: Dictionary): _set_outcome(ctx, p.person, "jailed"))
 
 
 func new_game(ctx: GameContext) -> void:
 	state(ctx).last_results = []
 	state(ctx).custody = {}
+	state(ctx).charged = {}
+
+
+func _set_outcome(ctx: GameContext, person_id: String, outcome: String) -> void:
+	var charged: Dictionary = state(ctx).get("charged", {})
+	if charged.has(person_id):
+		charged[person_id].outcome = outcome
 
 
 func _release_overdue(ctx: GameContext) -> void:
@@ -120,7 +135,7 @@ func _resolve(ctx: GameContext) -> void:
 				result.summary = run.summary if run.summary != "" else "Nothing came of it."
 			else:
 				result.summary = call("_do_" + w.job.id, ctx, w, buys)
-			var money := int(w.job.get("money_cost", 0))
+			var money := JobRules.cost(ctx, w.job.id, w.target)
 			if money > 0 and not result.summary.begins_with("Nobody"):
 				ctx.bus.publish(&"money_spent", {"amount": money, "reason": w.job.name})
 		results.append(result)
@@ -283,7 +298,7 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 		"contacts": _contacts(city, person.phone, ctx.state.week), "source": "seized phone"})
 	ctx.bus.publish(&"evidence_found", {"kind": "arrest", "person": w.target,
 		"detail": "Arrested", "source": source})
-	return "Arrested %s and seized their phone. Charge or release?" % person.name
+	return "Arrested %s and seized their phone. Charge them or let them go from their file." % person.name
 
 
 func _do_ask_narcotics(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:

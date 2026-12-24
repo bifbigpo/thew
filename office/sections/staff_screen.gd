@@ -138,6 +138,11 @@ static func targets(ctx: GameContext, job_id: String) -> Array:
 					if not lead.is_empty():
 						label += ": %s?" % RolesRules.role_name(lead.role).to_lower()
 				raw.append([id, label])
+		"informant":
+			for id: String in InformantQueries.all_active(ctx):
+				var about: Array = [InformantQueries.ALL] if job_id == "debrief_informant" else InformantQueries.topics(ctx, id).map(func(t): return t.id)
+				for topic: String in about:
+					raw.append([InformantQueries.target(id, topic), InformantQueries.target_label(ctx, InformantQueries.target(id, topic))])
 		"incident":
 			for i: Dictionary in k.get("incidents", []):
 				raw.append([String(i.get("id", "")), "%s, %s, week %d" % [i.get("kind", "crime"), i.get("place_name", ""), int(i.get("week", 0))]])
@@ -176,6 +181,8 @@ static func target_name(ctx: GameContext, action: Dictionary) -> String:
 			return KnowledgeQueries.display_name(k, t) if k.get("people", {}).has(t) else t
 		"gang_or_person":
 			return _gang_name(k) if t == JobRules.GANG_TARGET else KnowledgeQueries.display_name(k, t)
+		"informant":
+			return InformantQueries.target_label(ctx, t)
 		"incident":
 			var i := KnowledgeQueries.incident(k, t)
 			return "%s, %s" % [i.get("kind", "crime"), i.get("place_name", "")] if not i.is_empty() else t

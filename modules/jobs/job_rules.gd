@@ -54,11 +54,15 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"arrest":
 			if not KnowledgeQueries.has_probable_cause(knowledge, target):
 				return "An arrest needs probable cause: %d of %d points." % [KnowledgeQueries.probable_cause(knowledge, target), int(KnowledgeQueries.pc_rules().threshold)]
-			if ctx.state.section(&"jobs").custody.has(target):
-				return "Already in custody."
+			for why in [ChargeRules.off_street(ctx, target), ChargeRules.rearrest_blocked(ctx, target)]:
+				if why != "":
+					return why
 		"follow":
 			if not KnowledgeQueries.is_identified(knowledge, target):
 				return "Following someone needs a photo of them."
+			var held := ChargeRules.off_street(ctx, target)
+			if held != "":
+				return held
 		"ask_narcotics":
 			if KnowledgeQueries.knows(knowledge, target, "name") and KnowledgeQueries.knows(knowledge, target, "street_name"):
 				return "The unit already has their name and street name."
@@ -85,6 +89,12 @@ static func chance(officer: Dictionary, j: Dictionary) -> float:
 	return minf(c, d.max_chance)
 
 
+## What a job costs if it succeeds. Modules can change it on the "job_cost"
+## pipeline (context {job, target}).
+static func cost(ctx: GameContext, job_id: String, target: String) -> int:
+	return int(ctx.pipelines.run(&"job_cost", int(job(job_id).get("money_cost", 0)), {"job": job_id, "target": target}))
+
+
 ## How many hours the job takes on the schedule. Skill doesn't change it.
 static func hours(j: Dictionary) -> int:
 	return maxi(int(j.get("hours", 1)), 1)
@@ -97,7 +107,7 @@ static func money_planned(ctx: GameContext) -> int:
 	var total := 0
 	for officer_id: String in staff.assignments:
 		for a: Dictionary in staff.assignments[officer_id]:
-			total += int(job(a.job).get("money_cost", 0))
+			total += cost(ctx, a.job, a.target)
 		if staff.officers.has(officer_id):
 			total += StaffSchedule.overtime_pay(staff.officers[officer_id], staff.assignments[officer_id])
 	return total

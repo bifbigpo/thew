@@ -28,7 +28,7 @@ func test_casings_give_nothing_away() -> void:
 
 func test_unknown_kinds_stay_text() -> void:
 	check_eq(EvidencePictures.for_item("item_1", {"kind": "spoon"}), "", "no picture for a new kind of item")
-	check_eq(EvidencePictures.for_evidence({}, {"kind": "witness"}), "", "no picture for a new kind of evidence")
+	check_eq(EvidencePictures.for_evidence({}, {"kind": "horoscope"}), "", "no picture for a new kind of evidence")
 	check_eq(BoardScreen.item_size({"kind": "evidence", "picture": ""}), BoardChart.ITEM, "its card stays the small one")
 
 

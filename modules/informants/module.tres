@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/informants/informants_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"informants"
+display_name = "Informants"
+description = "Loyalty, flipping suspects who are held, and informants from the gang and the street."
+depends_on = Array[StringName]([&"city_sim", &"knowledge", &"jobs"])
+module_script = ExtResource("2_mod")

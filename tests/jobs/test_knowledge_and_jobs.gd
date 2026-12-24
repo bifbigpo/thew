@@ -366,3 +366,68 @@ func test_smart_suspects_can_lose_the_tail() -> void:
 	var res: Array = ctx.state.section(&"jobs").last_results.filter(func(r): return r.job == "follow")
 	check(res[0].summary.contains("lost"), res[0].summary)
 	_done()
+
+
+func test_the_da_picks_charges_from_the_evidence() -> void:
+	var ctx := _game()
+	_caught(ctx, MT)
+	check_eq(ChargeRules.charges_for(_k(ctx), MT), ["drugs"], "caught selling")
+	_k(ctx).items["item_1"] = {"crime": "", "crimes": []}
+	ctx.bus.publish(&"evidence_found", {"kind": "prints_on_gun", "person": MT, "detail": "", "source": "test", "item": "item_1"})
+	check_eq(ChargeRules.charges_for(_k(ctx), MT), ["drugs"], "a gun tied to nothing is no murder")
+	_k(ctx).items["item_1"].crimes.append("crime_1")
+	check_eq(ChargeRules.charges_for(_k(ctx), MT), ["murder", "drugs"], "ballistics tied it to a murder")
+	check_eq(ChargeRules.charges_for(_k(ctx), LT), ["conspiracy"], "nothing specific")
+	_done()
+
+
+func test_a_charged_suspect_needs_new_evidence_to_be_arrested_again() -> void:
+	var ctx := _game()
+	_caught(ctx, "captain_1")
+	ctx.bus.publish(&"person_arrested", {"person": "captain_1"})
+	check_eq(JobRules.check(ctx, "arrest", "captain_1"), "Already in custody.", "held")
+	JobCommands.charge(ctx, "captain_1")
+	check_eq(ChargeRules.record(ctx, "captain_1").outcome, "bailed", "the gang paid")
+	check(JobRules.check(ctx, "arrest", "captain_1").contains("new evidence"), "not on the same case")
+	_caught(ctx, "captain_1")
+	check_eq(JobRules.check(ctx, "arrest", "captain_1"), "", "new evidence, new arrest")
+	_caught(ctx, MT)
+	ctx.bus.publish(&"person_arrested", {"person": MT})
+	JobCommands.charge(ctx, MT)
+	check(JobRules.check(ctx, "arrest", MT).contains("In jail"), "nobody bailed the money taker")
+	_done()
+
+
+func test_a_job_from_the_file_goes_in_the_next_free_shift_space() -> void:
+	var ctx := _game()
+	_learn(ctx, LT, "name", "Test Name")
+	var staff: Dictionary = ctx.state.section(&"staff")
+	var used := {}
+	for n in staff.officers.size():
+		check_eq(JobCommands.plan_next(ctx, "pull_records", LT), "", "planned")
+	for id: String in staff.assignments:
+		used[id] = true
+		check_eq(staff.assignments[id].size(), 1, "one each before anyone gets a second")
+		check_eq(StaffSchedule.action_overtime(staff.officers[id], staff.assignments[id][0]), 0, "on shift")
+	check_eq(used.size(), staff.officers.size(), "everyone starts free at the same hour")
+	# fill the week: it is refused before it would spill into overtime
+	var why := ""
+	for n in 200:
+		why = JobCommands.plan_next(ctx, "pull_records", LT)
+		if why != "":
+			break
+	check(why.contains("No free shift space"), why)
+	for id: String in staff.officers:
+		check_eq(StaffSchedule.overtime_hours(staff.officers[id], staff.assignments[id]), 0, "no overtime")
+	_done()
+
+
+func test_a_job_longer_than_a_shift_still_finds_a_place() -> void:
+	var ctx := _game()
+	var d: Dictionary = JobRules._data
+	for j: Dictionary in d.jobs:
+		if j.id == "pull_records":
+			j.hours = 20
+	_learn(ctx, LT, "name", "Test Name")
+	check_eq(JobCommands.plan_next(ctx, "pull_records", LT), "", "planned with overtime")
+	_done()

@@ -25,7 +25,8 @@ func test_structure_matches_the_gang_file() -> void:
 	check(enforcers >= 3 and enforcers <= 5, "%d enforcers" % enforcers)
 	for cap in CityQueries.people_with_rank(city, "captain"):
 		var lts: Array = city.people.keys().filter(func(p): return city.people[p].boss == cap and city.people[p].rank == "lieutenant")
-		check_eq(lts.size(), 2, "%s's lieutenants" % cap)
+		var file: Dictionary = Content.load_json("res://content/gangs/%s.json" % city.people[cap].gang)
+		check_eq(lts.size(), int(file.structure.lieutenants_per_captain), "%s's lieutenants" % cap)
 	for lt in CityQueries.people_with_rank(city, "lieutenant"):
 		var corners := CityQueries.corners_of(city, lt)
 		check(corners.size() >= 1 and corners.size() <= 3, "%s runs %d corners" % [lt, corners.size()])

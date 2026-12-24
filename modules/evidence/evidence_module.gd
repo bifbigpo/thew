@@ -228,7 +228,7 @@ func _do_print_match(ctx: GameContext, p: Dictionary) -> String:
 		var name := KnowledgeQueries.display_name(knowledge, person_id)
 		names.append(name)
 		ctx.bus.publish(&"evidence_found", {"kind": "prints_on_" + item.kind, "person": person_id,
-			"detail": "Prints on %s" % label, "source": source})
+			"detail": "Prints on %s" % label, "source": source, "item": p.target})
 	var unmatched: int = item.prints.size() - names.size()
 	var value := ""
 	if not names.is_empty():

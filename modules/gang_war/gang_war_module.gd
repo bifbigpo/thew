@@ -38,6 +38,9 @@ extends GameModule
 ##   hits    [{crime, week, day, minute, gang, victim_gang, enforcer, authorised_by, victim, place, killed}]
 ##   arrests [{week, gang}]: the gang's people arrested (heat)
 ##   resting enforcer -> last week they lie low
+##   wanted  person id -> {gang, place}: someone a gang wants dead for its own
+##           reasons (hit_wanted, an informant it found out about). Done as soon
+##           as it has someone to order it, a free enforcer and the money.
 
 const SETUP_PATH := "res://content/city/setup.json"
 const MAX_CORNERS_PER_LIEUTENANT := 3
@@ -49,6 +52,7 @@ func register(ctx: GameContext) -> void:
 	_setup = Content.load_json(SETUP_PATH)
 	# After city_sim has made the week's calls.
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts, 10)
+	ctx.bus.subscribe(&"hit_wanted", func(p: Dictionary): state(ctx).get_or_add("wanted", {})[p.victim] = {"gang": p.gang, "place": p.place})
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _on_arrested(ctx, p))
 
 
@@ -59,6 +63,7 @@ func new_game(ctx: GameContext) -> void:
 	s.hits = []
 	s.arrests = []
 	s.resting = {}
+	s.wanted = {}
 	for pair: Array in _setup.get("wars", []):
 		var start := {}
 		for g: String in pair:
@@ -68,6 +73,7 @@ func new_game(ctx: GameContext) -> void:
 
 
 func _on_city_acts(ctx: GameContext) -> void:
+	_kill_wanted(ctx)
 	for war: Dictionary in state(ctx).wars:
 		if not war.active:
 			continue
@@ -111,8 +117,8 @@ func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) 
 
 
 func _hit(ctx: GameContext, gang_id: String, rival: String, boss: String, enforcer: String, victim: String,
-		target: String, r: RandomNumberGenerator) -> void:
-	var killed := r.randf() < float(_setup.get("hit_chance", 0.5))
+		target: String, r: RandomNumberGenerator, certain := false) -> void:
+	var killed := certain or r.randf() < float(_setup.get("hit_chance", 0.5))
 	var crime := "crime_%d" % (state(ctx).hits.size() + 1)
 	var when := {"week": ctx.state.week, "day": r.randi_range(1, 7), "minute": r.randi_range(0, 1439)}
 	state(ctx).hits.append({"crime": crime, "gang": gang_id, "victim_gang": rival, "enforcer": enforcer,
@@ -125,6 +131,29 @@ func _hit(ctx: GameContext, gang_id: String, rival: String, boss: String, enforc
 		ctx.bus.publish(&"person_killed", {"person": victim})
 		ctx.bus.publish(&"murder", {"crime": crime, "gang": gang_id, "victim": victim, "place": target}.merged(when))
 		ctx.bus.publish(&"gang_action", {"kind": "hit_done", "from": enforcer, "to": boss}.merged(action))
+
+
+func _kill_wanted(ctx: GameContext) -> void:
+	var city := _city(ctx)
+	var wanted: Dictionary = state(ctx).get_or_add("wanted", {})
+	var cost := int(_rules().get("hit_cost", 0))
+	var ids: Array = wanted.keys()
+	ids.sort()
+	for victim: String in ids:
+		var w: Dictionary = wanted[victim]
+		if city.people[victim].status in ["dead", "jailed"]:
+			wanted.erase(victim)
+			continue
+		var boss := _authoriser(city, w.gang)
+		var enforcers := _free_enforcers(ctx, w.gang).filter(func(e): return e != victim)
+		if city.people[victim].status != "active" or boss in ["", victim] or enforcers.is_empty() or city.gangs[w.gang].money < cost:
+			continue
+		var r := rng(ctx)
+		var enforcer: String = enforcers[r.randi_range(0, enforcers.size() - 1)]
+		_hit(ctx, w.gang, "", boss, enforcer, victim, w.place, r, true)
+		ctx.bus.publish(&"gang_paid", {"gang": w.gang, "kind": "hit", "amount": cost})
+		state(ctx).get_or_add("resting", {})[enforcer] = ctx.state.week + int(_rules().get("enforcer_rest_weeks", 0))
+		wanted.erase(victim)
 
 
 ## What a gang weighs this week before ordering a hit (see HitOdds.chance).
