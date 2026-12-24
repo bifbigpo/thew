@@ -9,7 +9,7 @@ extends GameModule
 ##
 ## State section "scene_reports":
 ##   reports  crime id -> {crime, week (written), officer, scene, victim, how,
-##            witnesses [text], clues [{kind (look, car, voice, gang), value}],
+##            witnesses [text], clues [{kind (look, car, voice, gang), value, witness}],
 ##            items [knowledge item ids recovered there]}
 
 

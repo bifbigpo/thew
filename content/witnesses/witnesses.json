@@ -1,0 +1,20 @@
+{
+	"_note": "People who saw a murder (Liam, 2026-12-24). They come from the scene report: up to max_per_crime of the people who told the officer something become someone the unit can go back to. Every number is a placeholder except protection_cost (Liam: $100 a week to start).",
+	"max_per_crime": 2,
+	"never_named": ["A kid on a bike"],
+	"_win_note": "An officer's chance of winning one over is base, + per_skill per point of Street, + per_visit for each earlier visit, + protected if the unit is protecting them.",
+	"win": {"base": 0.2, "per_skill": 0.06, "per_visit": 0.15, "protected": 0.2, "max": 0.95},
+	"_danger_note": "While the shooter is free, the gang has this chance each week of getting to an unprotected witness; more once they have given a statement. Dumb gangs are half as likely to think of it. kill_share: how often it is a killing and not a threat (smart gangs only threaten, since a body brings police).",
+	"danger": {"wary": 0.08, "won": 0.16},
+	"danger_style": {"dumb": 0.5, "lazy": 1.0, "smart": 1.0},
+	"kill_share": {"dumb": 0.25, "lazy": 0.15, "smart": 0.0},
+	"protection_cost": 100,
+	"_sex_note": "Descriptions from content/scenes/scenes.json that say who they are; anyone else could be either.",
+	"men": ["A man walking his dog", "An old man on his step"],
+	"women": ["A woman at the bus stop"],
+	"first_f": ["Hannah", "Priya", "Colette", "Maureen", "Zainab", "Ruth", "Ingrid", "Tamsin", "Farida", "Beatriz"],
+	"first_m": ["Gordon", "Tomasz", "Arjun", "Neville", "Hassan", "Philip", "Stefan", "Wilf", "Mateo", "Ronald"],
+	"last": ["Abbott", "Kowalski", "Mensah", "Fairley", "Begum", "Lindqvist", "Okoro", "Pryce", "Santos", "Whitlock", "Dunne", "Farooq", "Hale", "Ivanov", "Marsh"],
+	"voices": ["soft, unsure", "steady, polite", "fast, nervous", "deep, slow", "hoarse, whispering"],
+	"refusals": ["wouldn't come to the door", "says they've got kids to think about", "says they made a mistake and saw nothing", "wants to know who'd look after them if they talked"]
+}

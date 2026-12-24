@@ -150,9 +150,9 @@ static func _random_of(items: Array, rng: RandomNumberGenerator) -> Array:
 	return [items[rng.randi_range(0, items.size() - 1)]]
 
 
-## Active people in a fixed order, so the same seed always gives the same calls.
+## Active gang members in a fixed order, so the same seed always gives the same calls.
 static func _active_ids(city: Dictionary) -> Array:
-	var ids: Array = city.people.keys().filter(func(p): return city.people[p].status == "active")
+	var ids: Array = city.people.keys().filter(func(p): return city.people[p].status == "active" and not city.people[p].rank in GangBuilder.CIVILIANS)
 	ids.sort()
 	return ids
 

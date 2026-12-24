@@ -48,6 +48,19 @@ func register(ctx: GameContext) -> void:
 		_note(ctx, "street", {"killed": "%s talked to us, and their own gang killed them for it.",
 			"shot": "We lost an informant: %s was shot by a rival gang.",
 			"missing": "Nobody has seen %s all week. No body, no blood, nothing."}[p.how] % who))
+	b.subscribe(&"family_found", func(p: Dictionary):
+		var member := FamilyQueries.member_name(ctx, p.person)
+		var names := ", ".join(p.relatives.map(func(r): return FamilyQueries.short_label(ctx, p.person, r)))
+		var text: String = {"home": "At %s's address: %s.", "wire": "Heard family on %s's phone: %s.", "kin": "%s's next of kin: %s."}[p.how] % [member, names]
+		_note(ctx, "wire" if p.how == "wire" else "street", {"text": text, "links": [] if p.how == "kin" else [[member, {"tab": "family", "id": p.person}]]}))
+	b.subscribe(&"witness_lost", func(p: Dictionary):
+		var link := {"tab": "scene", "id": p.crime}
+		_note(ctx, "street", {"text": {"withdrawn": "%s was threatened and took their statement back.",
+			"scared": "%s was threatened. They won't open the door to us now.",
+			"killed": "%s saw a murder, and the gang killed them for it."}[p.how] % WitnessQueries.name_of(ctx, p.witness),
+			"links": [[WitnessQueries.name_of(ctx, p.witness), link]]}))
+	b.subscribe(&"protection_dropped", func(p: Dictionary):
+		_note(ctx, "desk", "No money left to protect %s. Nobody is watching their door." % WitnessQueries.name_of(ctx, p.witness)))
 	b.subscribe(&"officer_hired", func(p: Dictionary):
 		var name := _officer_name(ctx, p.officer)
 		_draft(ctx).officers[p.officer] = name

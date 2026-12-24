@@ -39,7 +39,8 @@ extends GameModule
 ##   arrests [{week, gang}]: the gang's people arrested (heat)
 ##   resting enforcer -> last week they lie low
 ##   wanted  person id -> {gang, place}: someone a gang wants dead for its own
-##           reasons (hit_wanted, an informant it found out about). Done as soon
+##           reasons (hit_wanted, an informant it found out about or a
+##           witness; hit_called_off {victim} ends it). Done as soon
 ##           as it has someone to order it, a free enforcer and the money.
 
 const SETUP_PATH := "res://content/city/setup.json"
@@ -53,6 +54,7 @@ func register(ctx: GameContext) -> void:
 	# After city_sim has made the week's calls.
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts, 10)
 	ctx.bus.subscribe(&"hit_wanted", func(p: Dictionary): state(ctx).get_or_add("wanted", {})[p.victim] = {"gang": p.gang, "place": p.place})
+	ctx.bus.subscribe(&"hit_called_off", func(p: Dictionary): state(ctx).get_or_add("wanted", {}).erase(p.victim))
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _on_arrested(ctx, p))
 
 

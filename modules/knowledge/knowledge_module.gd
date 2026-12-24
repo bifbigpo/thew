@@ -2,7 +2,8 @@ extends GameModule
 ## What the player knows, kept apart from the truth in city_sim. The cork
 ## board shows only this. Other modules add to it by publishing events:
 ##   fact_learned     {person, class, value, source}
-##   evidence_found   {kind, person?, place?, item?, crime?, detail, source}
+##   evidence_found   {kind, person?, place?, item?, crime?, witness?, detail, source}
+##   statement_withdrawn {witness}: a witness takes back what they said, and the evidence goes
 ##   numbers_learned  {phone, contacts {phone -> call count}, source}
 ##   murder           {crime, victim, place, week, day, minute}: murders across the city are reported to police
 ##   item_found       {item, kind, where, source, person?, crime?}: a physical item the unit now holds
@@ -34,6 +35,7 @@ const INFO_CLASSES: Array[String] = ["street_name", "photo", "role", "name", "ho
 func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _on_fact(ctx, p))
 	ctx.bus.subscribe(&"evidence_found", func(p: Dictionary): _on_evidence(ctx, p))
+	ctx.bus.subscribe(&"statement_withdrawn", func(p: Dictionary): _on_withdrawn(ctx, p))
 	ctx.bus.subscribe(&"numbers_learned", func(p: Dictionary): _on_numbers(ctx, p))
 	ctx.bus.subscribe(&"murder", func(p: Dictionary): _on_murder(ctx, p))
 	ctx.bus.subscribe(&"item_found", func(p: Dictionary): _on_item_found(ctx, p))
@@ -42,6 +44,14 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"place_heard", func(p: Dictionary):
 		_ensure_place(state(ctx), ctx.state.section(&"city_sim"), p.place)
 		ctx.bus.publish(&"knowledge_changed", {"place": p.place}))
+
+
+## Takes a witness's evidence off everyone it was against.
+func _on_withdrawn(ctx: GameContext, p: Dictionary) -> void:
+	var people: Dictionary = state(ctx).people
+	for person_id: String in people:
+		people[person_id].evidence = people[person_id].evidence.filter(func(e): return e.get("witness", "") != p.witness)
+	ctx.bus.publish(&"knowledge_changed", {})
 
 
 func new_game(ctx: GameContext) -> void:
@@ -89,7 +99,7 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 	var s := state(ctx)
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var entry := {"kind": ev.kind, "detail": ev.get("detail", ""), "source": ev.source, "week": ctx.state.week}
-	for key in ["item", "crime"]:
+	for key in ["item", "crime", "witness"]:
 		if ev.get(key, "") != "":
 			entry[key] = ev[key]
 	if ev.get("place", "") != "":

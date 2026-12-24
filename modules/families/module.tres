@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModuleDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/module_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://modules/families/families_module.gd" id="2_mod"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"families"
+display_name = "Families"
+description = "Gang members' families: calls with them on the wire, and officers who talk to them."
+depends_on = Array[StringName]([&"city_sim", &"knowledge", &"jobs", &"informants"])
+module_script = ExtResource("2_mod")

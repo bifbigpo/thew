@@ -79,6 +79,8 @@ func test_everyone_in_a_gang_has_ties_and_recruits_get_them() -> void:
 	for n in 6:
 		ctx.end_week()
 	for p: String in _city(ctx).people:
+		if _city(ctx).people[p].rank in GangBuilder.CIVILIANS:
+			continue
 		check(InformantQueries.section(ctx).ties.has(p), "ties for " + p)
 
 
