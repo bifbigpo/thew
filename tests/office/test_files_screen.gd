@@ -17,3 +17,15 @@ func test_suspects_sorted_by_name() -> void:
 	var k := {"people": {"a": {"label": "?", "facts": {"street_name": {"value": "Zed"}}, "evidence": []},
 		"b": {"label": "?", "facts": {"street_name": {"value": "Ace"}}, "evidence": []}}}
 	check_eq(FilesScreen.suspect_ids(k), ["b", "a"], "by the name the files use")
+
+
+func test_a_job_button_plans_and_a_second_press_takes_it_off() -> void:
+	var ctx := GameContext.create(ModuleLoader.read_enabled())
+	ctx.new_game(11)
+	var jobs := FilesScreen.person_jobs(ctx, "lt_1_1")
+	check(jobs.any(func(j): return j.id == "arrest" and j.reason.contains("probable cause")), "says why it can't be done")
+	check(not jobs.any(func(j): return j.id == "photos"), "only jobs aimed at a person")
+	check(FilesScreen.press_job(ctx, "ask_narcotics", "lt_1_1").begins_with("Added."), "planned")
+	check(not JobCommands.planned(ctx, "ask_narcotics", "lt_1_1").is_empty(), "on the schedule")
+	FilesScreen.press_job(ctx, "ask_narcotics", "lt_1_1")
+	check(JobCommands.planned(ctx, "ask_narcotics", "lt_1_1").is_empty(), "off again")

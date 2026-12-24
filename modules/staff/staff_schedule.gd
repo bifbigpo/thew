@@ -51,6 +51,16 @@ static func shift_length(officer: Dictionary) -> int:
 	return shift_hours(officer).count(true)
 
 
+## The most hours in a row the officer is on shift.
+static func longest_shift(officer: Dictionary) -> int:
+	var best := 0
+	var run := 0
+	for on in shift_hours(officer):
+		run = run + 1 if on else 0
+		best = maxi(best, run)
+	return best
+
+
 static func start_of(action: Dictionary) -> int:
 	return int(action.get("day", 0)) * 24 + int(action.get("start", 0))
 

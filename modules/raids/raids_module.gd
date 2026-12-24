@@ -110,7 +110,7 @@ func _do_execute_warrant(ctx: GameContext, p: Dictionary) -> String:
 	ctx.bus.publish(&"evidence_found", {"kind": "drugs_seized", "person": runner, "place": p.target,
 		"detail": "Arrested in a raid on a stash house", "source": source})
 	ctx.bus.publish(&"evidence_found", {"kind": "arrest", "person": runner, "detail": "Arrested", "source": source})
-	return "Raided %s, seized the stash and arrested %s. Charge or release?" % [name, city.people[runner].name]
+	return "Raided %s, seized the stash and arrested %s. Charge them or let them go from their file." % [name, city.people[runner].name]
 
 
 ## Each week a camera is up: whoever works the stash is caught on it.

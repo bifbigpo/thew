@@ -1,0 +1,9 @@
+{
+	"_note": "What the DA charges a suspect with (Liam, 2026-12-24: the DA decides, the player only presses the button). Every charge whose evidence the unit holds on them is used, in this order. needs_crime = that evidence only counts when its item is tied to a known crime (found at a scene or matched by ballistics). fallback is used when nothing else fits. The list is a placeholder.",
+	"charges": [
+		{"id": "murder", "name": "murder", "evidence": ["prints_on_casing", "prints_on_gun"], "needs_crime": ["prints_on_gun"]},
+		{"id": "drugs", "name": "drug dealing", "evidence": ["photographed_buy", "drugs_seized"]},
+		{"id": "gun", "name": "gun possession", "evidence": ["gun_seized"]}
+	],
+	"fallback": {"id": "conspiracy", "name": "conspiracy"}
+}

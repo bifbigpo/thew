@@ -3,7 +3,10 @@ extends CloseupScreen
 ## The case files: a manila folder with tabs.
 ##   SUSPECTS  everyone the unit knows of. Pick one for their file: mugshot (or
 ##             NO PHOTO), each detail and where it came from, probable cause,
-##             custody, wiretap, where the player put them on the board, then a
+##             custody, wiretap, where the player put them on the board, the
+##             jobs that can be aimed at them (a press puts one in the squad's
+##             next free shift space, another takes it off), CHARGE and LET GO
+##             while they are held, then a
 ##             history of everything learned about them, week by week.
 ##   LOCATIONS every place the unit knows of (corners, stash houses, hangouts):
 ##             type, probable cause, people and crimes tied to it, history.
@@ -38,6 +41,8 @@ var _focus := ""          # evidence or crime row a link pointed at, highlighted
 var _focus_scroll := false  # scroll _focus into view on the next draw
 var _list_scroll := 0
 var _page_scroll := 0
+var _note := ""             # what the last press on a suspect's file did
+var _note_at := Rect2()     # the button that was pressed
 var _hits: Array[Dictionary] = []
 var _hover := Vector2(-1, -1)
 
@@ -276,8 +281,13 @@ static func history(k: Dictionary, person_id: String) -> Array:
 func _gui_input(event: InputEvent) -> void:
 	if placeholder != "":
 		return
+	if event is InputEventMouseButton and event.pressed:
+		_note = ""
 	if event is InputEventMouseMotion:
 		_hover = event.position
+		# the last press's message makes way when the mouse reaches another button
+		if not _note_at.has_point(_hover) and _hits.any(func(h): return h.kind in ["job", "charge", "release"] and (h.rect as Rect2).has_point(_hover)):
+			_note = ""
 		queue_redraw()
 	elif event is InputEventMouseButton and event.pressed:
 		var p: Vector2 = event.position
@@ -285,6 +295,7 @@ func _gui_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_LEFT:
 				for h in _hits:
 					if (h.rect as Rect2).has_point(p):
+						_note_at = h.rect
 						match h.kind:
 							"tab":
 								_scene = ""
@@ -302,6 +313,14 @@ func _gui_input(event: InputEvent) -> void:
 							"week":
 								_selected_week = int(h.id)
 								_page_scroll = 0
+							"job":
+								_note = press_job(Game.ctx, h.id, _selected)
+							"charge":
+								_note = charge_note(Game.ctx, _selected)
+							"release":
+								_note = JobCommands.release(Game.ctx, _selected)
+								if _note == "":
+									_note = "Let go without charge."
 							"unmatch":
 								RolesCommands.unmatch_name(Game.ctx, h.id)
 							"link":
@@ -459,6 +478,8 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	y += 3
 	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
 	y += 4
+	if Game.ctx.has_module(&"jobs") and Game.ctx.has_module(&"staff"):
+		y = _draw_actions(id, x, y, r.end.x - 6, ink, dim)
 	if Game.ctx.has_module(&"roles"):
 		y = _draw_roles(id, x, y, r.end.x - 6, ink, dim)
 	UiStyle.text(self, Vector2(x, y), "HISTORY", dim, false)
@@ -476,6 +497,114 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 		UiStyle.text(self, Vector2(x, y), "WK %d" % h.week, dim, false)
 		_rich(Vector2(x + 36, y), h.get("segs", [[h.text, null]]), r.end.x - 6 - (x + 36), ink)
 		y += 12
+
+
+## The jobs that can be aimed at a person, in schedule order.
+## Each: {id, name, short, reason ("" if it can be done), planned ({officer, index} or {})}
+static func person_jobs(ctx: GameContext, id: String) -> Array:
+	var jobs: Array = JobRules.data().jobs.filter(func(j): return j.target in ["person", "gang_or_person"] \
+		and (not j.has("module") or ctx.has_module(StringName(j.module))))
+	jobs.sort_custom(func(a, b): return int(a.order) < int(b.order))
+	return jobs.map(func(j): return {"id": j.id, "name": j.name, "short": j.short,
+		"reason": JobRules.check(ctx, j.id, id), "planned": JobCommands.planned(ctx, j.id, id)})
+
+
+## Plans a job on a person in the next free shift space, or takes it off if it
+## is planned already. Returns what happened, for the file.
+static func press_job(ctx: GameContext, job_id: String, id: String) -> String:
+	var was := JobCommands.planned(ctx, job_id, id)
+	if not was.is_empty():
+		StaffCommands.remove_action(ctx, was.officer, was.index)
+		return "Taken off the schedule."
+	var why := JobCommands.plan_next(ctx, job_id, id)
+	return why if why != "" else "Added. " + planned_label(ctx, JobCommands.planned(ctx, job_id, id))
+
+
+## "Det. Ana Ruiz, MON 08:00-13:00", with any overtime.
+static func planned_label(ctx: GameContext, at: Dictionary) -> String:
+	var staff: Dictionary = ctx.state.section(&"staff")
+	var officer: Dictionary = staff.officers[at.officer]
+	var a: Dictionary = staff.assignments[at.officer][at.index]
+	var overtime := StaffSchedule.action_overtime(officer, a)
+	return "%s, %s%s" % [officer.name, StaffSchedule.when_label(a), ", %dH overtime" % overtime if overtime > 0 else ""]
+
+
+static func charge_note(ctx: GameContext, id: String) -> String:
+	var why := JobCommands.charge(ctx, id)
+	if why != "":
+		return why
+	var r := ChargeRules.record(ctx, id)
+	return "Charged with %s. %s" % [ChargeRules.names(r.charges), "In jail." if r.outcome == "jailed" else "The gang paid their bail."]
+
+
+## CHARGE and LET GO for someone in custody, then a button for each job that
+## can be aimed at them, and a line saying what the mouse is over or what the
+## last press did. Returns where the next row goes.
+func _draw_actions(id: String, x: float, y: float, end: float, ink: Color, dim: Color) -> float:
+	var ctx := Game.ctx
+	var hint := _note
+	var w := floorf((end - x - 9) / 4)
+	if ctx.state.section(&"jobs").custody.has(id):
+		var held := {"charge": ["CHARGE", "The DA picks the charges from your evidence."],
+			"release": ["LET GO", "They go back to the street."]}
+		var bx := x
+		for kind: String in held:
+			var b := Rect2(bx, y, w, 13)
+			if _button(b, held[kind][0], UiStyle.RED_DARK, kind == "charge"):
+				hint = held[kind][1]
+			_hits.append({"rect": b, "kind": kind, "id": id})
+			bx = b.end.x + 3
+		UiStyle.text(self, Vector2(bx + 3, y + 2), "HELD UNTIL THE WEEK ENDS", dim, false)
+		y += 16
+	var jobs := person_jobs(ctx, id)
+	for i in jobs.size():
+		var j: Dictionary = jobs[i]
+		var b := Rect2(x + (i % 4) * (w + 3), y + (i / 4) * 16, w, 13)
+		var on: bool = not j.planned.is_empty()
+		var hot := _button(b, j.short, ink if on or j.reason == "" else GamePalette.snap(Color("a89878")), on)
+		_hits.append({"rect": b, "kind": "job", "id": j.id})
+		if hot and _note == "":
+			hint = _job_hint(j, id)
+	y += ceilf(jobs.size() / 4.0) * 16
+	UiStyle.text(self, Vector2(x, y), _fit_px(hint.to_upper() if hint != "" else "A PRESS FILLS THE NEXT FREE SHIFT SPACE", end - x), ink if hint != "" else dim, false)
+	y += 13
+	draw_rect(Rect2(x, y, end - x, 1), dim)
+	return y + 4
+
+
+func _job_hint(j: Dictionary, id: String) -> String:
+	if not j.planned.is_empty():
+		return "Planned: %s" % planned_label(Game.ctx, j.planned)
+	if j.reason != "":
+		return j.reason
+	var slot := JobCommands.next_slot(Game.ctx, j.id, id)
+	if slot.has("why"):
+		return slot.why
+	var job := JobRules.job(j.id)
+	var officer: Dictionary = Game.ctx.state.section(&"staff").officers[slot.officer]
+	return "%s %dH: %s, %s %02d:00" % [j.name, JobRules.hours(job), String(officer.name).get_slice(" ", String(officer.name).count(" ")),
+		StaffSchedule.DAY_NAMES[slot.day], slot.start]
+
+
+## A button on paper, filled when on. True while the mouse is over it.
+func _button(r: Rect2, label: String, col: Color, on: bool) -> bool:
+	var hot := r.has_point(_hover)
+	if on:
+		draw_rect(r, col)
+	elif hot:
+		draw_rect(r, GamePalette.snap(Color("e0c070")))
+	UiStyle.frame(self, r, col)
+	UiStyle.text_centered(self, r, r.position.y + 2, label, GamePalette.snap(Color("f0ecdc")) if on else col, false)
+	return hot
+
+
+## Cuts text to a width in pixels.
+static func _fit_px(s: String, width: float) -> String:
+	if UiStyle.text_width(s) <= width:
+		return s
+	while s.length() > 1 and UiStyle.text_width(s + ".") > width:
+		s = s.left(s.length() - 1)
+	return s + "."
 
 
 ## The name the player matched to them (click to undo) and what their role
@@ -526,6 +655,8 @@ func _stamps(id: String, k: Dictionary) -> Array[String]:
 	var ctx := Game.ctx
 	if ctx.has_module(&"jobs") and ctx.state.section(&"jobs").get("custody", {}).has(id):
 		out.append("IN CUSTODY")
+	elif ctx.has_module(&"jobs") and not ChargeRules.record(ctx, id).is_empty():
+		out.append("IN JAIL" if ChargeRules.record(ctx, id).outcome == "jailed" else "OUT ON BAIL")
 	if ctx.has_module(&"wiretap"):
 		var phone := KnowledgeQueries.fact(k, id, "phone")
 		var taps: Dictionary = ctx.state.section(&"wiretap").get("taps", {})

@@ -31,7 +31,8 @@ func register(ctx: GameContext) -> void:
 		_draft(ctx).results = (p.get("results", []) as Array).duplicate(true))
 	# The player's own moves in the plan phase
 	b.subscribe(&"suspect_charged", func(p: Dictionary):
-		_note(ctx, "street", "Charged %s." % _who(ctx, p.person)))
+		_note(ctx, "street", "Charged %s%s." % [_who(ctx, p.person),
+			" with " + ChargeRules.names(p.charges) if p.has("charges") else ""]))
 	b.subscribe(&"suspect_released", func(p: Dictionary):
 		_note(ctx, "street", "Let %s go without charge." % _who(ctx, p.person)))
 	b.subscribe(&"suspect_bailed", func(p: Dictionary):

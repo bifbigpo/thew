@@ -54,11 +54,15 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"arrest":
 			if not KnowledgeQueries.has_probable_cause(knowledge, target):
 				return "An arrest needs probable cause: %d of %d points." % [KnowledgeQueries.probable_cause(knowledge, target), int(KnowledgeQueries.pc_rules().threshold)]
-			if ctx.state.section(&"jobs").custody.has(target):
-				return "Already in custody."
+			for why in [ChargeRules.off_street(ctx, target), ChargeRules.rearrest_blocked(ctx, target)]:
+				if why != "":
+					return why
 		"follow":
 			if not KnowledgeQueries.is_identified(knowledge, target):
 				return "Following someone needs a photo of them."
+			var held := ChargeRules.off_street(ctx, target)
+			if held != "":
+				return held
 		"ask_narcotics":
 			if KnowledgeQueries.knows(knowledge, target, "name") and KnowledgeQueries.knows(knowledge, target, "street_name"):
 				return "The unit already has their name and street name."

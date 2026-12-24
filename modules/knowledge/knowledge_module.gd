@@ -2,7 +2,7 @@ extends GameModule
 ## What the player knows, kept apart from the truth in city_sim. The cork
 ## board shows only this. Other modules add to it by publishing events:
 ##   fact_learned     {person, class, value, source}
-##   evidence_found   {kind, person?, place?, detail, source}
+##   evidence_found   {kind, person?, place?, item?, detail, source}
 ##   numbers_learned  {phone, contacts {phone -> call count}, source}
 ##   murder           {crime, victim, place, week, day, minute}: murders across the city are reported to police
 ##   item_found       {item, kind, where, source, person?, crime?}: a physical item the unit now holds
@@ -89,6 +89,8 @@ func _on_evidence(ctx: GameContext, ev: Dictionary) -> void:
 	var s := state(ctx)
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var entry := {"kind": ev.kind, "detail": ev.get("detail", ""), "source": ev.source, "week": ctx.state.week}
+	if ev.get("item", "") != "":
+		entry.item = ev.item
 	if ev.get("place", "") != "":
 		entry.place = ev.place
 		_ensure_place(s, city, ev.place).evidence.append(entry)
