@@ -1,0 +1,78 @@
+{
+	"_note": "Gang members' families (Liam, 2026-12-24). Everyone in a gang has some family; not everyone has everyone. Corner kids are 18 or under and only have parents and siblings. All chances, names and wording are placeholders.",
+	"young": ["money_taker", "runner", "lookout"],
+	"chance": {
+		"young": {"mother": 0.85, "father": 0.4, "sibling": 0.5},
+		"adult": {"mother": 0.6, "father": 0.35, "partner": 0.6, "sibling": 0.4, "kid": 0.45}
+	},
+	"max_kids": 3,
+	"_kin_note": "Share of each gang's members who are paired with a relative in the same gang; half are brothers or sisters, half cousins.",
+	"kin_share": 0.2,
+	"women": ["Marie", "Denise", "Angela", "Sandra", "Yvonne", "Grace", "Abena", "Natalie", "Chantelle", "Rosa", "Keisha", "Joanne", "Tracey", "Amina", "Leanne", "Bernadette", "Gloria", "Simone", "Aisha", "Donna", "Carol", "Esther", "Monique", "Paula", "Lorraine"],
+	"men": ["Winston", "Terry", "Desmond", "Patrick", "Emeka", "Raymond", "Clive", "Samuel", "Barry", "Errol", "Ibrahim", "Colin", "Vincent", "Leroy", "Frank", "Yaw", "Trevor", "Dennis", "Anthony", "Cedric", "Joseph", "Micah", "Elijah", "Nico", "Theo"],
+	"voices": ["warm, tired", "clipped, careful", "loud, always laughing", "quiet, tearful", "sharp, no nonsense", "slow, heavy accent", "bright, talks over people", "thin, worried", "smoky, patient"],
+	"_calls_note": "A member with a living adult relative calls or is called by them at call_chance a week (leader far less). clue_chance: how often such a call gives something true away, otherwise it is only story.",
+	"call_chance": 0.5,
+	"leader_call_chance": 0.08,
+	"clue_chance": 0.5,
+	"_story_note": "Lines alternate, the relative first. {me} is what the relative is to them, {name} the member's first name.",
+	"story": {
+		"mother": [
+			["It's your mum. You eating properly, {name}?", "Yes, Mum.", "You're lying. Come by Sunday."],
+			["{name}, it's Mum. The boiler's gone again.", "I'll send someone.", "I don't want someone. I want you."],
+			["It's your mum. I heard sirens all night.", "I'm fine, Mum. I was home.", "I rang your home."],
+			["It's your mum. Father Dominic was asking about you.", "Tell him I'm busy.", "I told him you were ill."],
+			["{name}, it's Mum. Who paid my rent?", "Does it matter?", "It matters to me."]
+		],
+		"father": [
+			["It's your dad. You forgot your mother's birthday.", "I'll make it up to her.", "You always say that."],
+			["{name}. It's Dad. That job I told you about is still open.", "I've got a job.", "No. You haven't."],
+			["It's your dad. I'm not ringing for money.", "So what is it?", "I just wanted to hear you."],
+			["{name}. It's Dad. I saw your picture in my old wallet.", "Yeah?", "You were seven. You had a bike."]
+		],
+		"partner": [
+			["Are you coming home tonight, babe, or not?", "Late. Don't wait up.", "I've stopped waiting up."],
+			["There's a letter from the landlord, babe.", "I'll sort it.", "With what? Where does it come from, {name}?"],
+			["Babe, I can't sleep when you're out.", "Nothing's going to happen to me.", "That's what everybody says."],
+			["Babe, there's money in the freezer.", "Leave it there.", "I wasn't asking. I was telling you I found it."],
+			["You said we'd move by spring, babe.", "And we will.", "Which spring?"]
+		],
+		"sibling": [
+			["Mum's asking after you again, {name}.", "Tell her I'm good.", "Tell her yourself."],
+			["You owe me forty quid, {name}.", "I'm good for it.", "You're never good for it."],
+			["You coming to mine for the match, {name}?", "Can't. Working.", "You don't even know what day it is."],
+			["Somebody asked me if we were related, {name}.", "What did you say?", "I said no."]
+		]
+	},
+	"_role_note": "roles: what the member truly is. A line the player can tag as a role clue.",
+	"role": [
+		{"roles": ["leader"], "lines": ["They all go quiet when I say your name, {name}. All of them.", "Then don't say it."]},
+		{"roles": ["leader", "right_hand"], "lines": ["You've got people for everything, {name}. Have you got one to visit your family?", "It's not like that."]},
+		{"roles": ["right_hand"], "lines": ["Whenever he wants something done he rings you, not them. Every time.", "Because I get it done."]},
+		{"roles": ["captain"], "lines": ["You've got crews out all over, and you can't fix one sink?", "I'll come myself."]},
+		{"roles": ["lieutenant"], "lines": ["You're up and down those corners every night. It's no life, {name}.", "Someone has to keep an eye on them."]},
+		{"roles": ["enforcer"], "lines": ["People cross the road when they see you coming. What do you do to them?", "Nothing they don't have coming."]},
+		{"roles": ["lawyer"], "lines": ["You told me you'd stop taking those people's cases.", "They pay on time."]},
+		{"roles": ["money_man"], "lines": ["That shop never has a customer in it, {name}. How does it make so much?", "Leave the books to me."]},
+		{"roles": ["supplier"], "lines": ["Another trip to the port? What's in all those boxes?", "Tiles. Go to bed."]}
+	],
+	"_location_note": "{place} is somewhere the member really works or keeps things.",
+	"location": [
+		["Where are you? I can hear traffic.", "{place}. I'll be here till late.", "You're always there."],
+		["Someone saw you at {place} again.", "So what if they did?", "So come home."]
+	],
+	"_activity_note": "killed: the member shot someone dead this week. lost: one of their gang was shot dead this week.",
+	"activity": {
+		"killed": [
+			["You came in at four and put your clothes straight in the wash. {day} night. What did you do?", "Nothing. Don't ask me that on the phone."],
+			["Your hands were shaking on {day}, {name}. Were you at {place}?", "Never say that again. To anybody."]
+		],
+		"lost": [
+			["Is it true about {victim}? They were only at mine last week.", "It's true. We're going to do something about it.", "Don't. Please, {name}."]
+		]
+	},
+	"_talk_note": "An officer talking to a relative gets something at base, + per_skill per point of Street, + per_visit for each earlier visit, + grieving if the member was murdered. Those who don't talk can be tried again.",
+	"talk": {"base": 0.25, "per_skill": 0.06, "per_visit": 0.15, "grieving": 0.3, "max": 0.95},
+	"named_shooter_chance": 0.4,
+	"refusals": ["shut the door", "said to talk to a lawyer", "said nothing and cried", "said they don't know anything about that life"]
+}

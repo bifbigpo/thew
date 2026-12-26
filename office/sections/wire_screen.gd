@@ -237,6 +237,8 @@ static func tag_subjects(ctx: GameContext, c: Dictionary, line: int) -> Array:
 	var speaker := String(c.lines[line].speaker)
 	for side: String in [speaker, "b" if speaker == "a" else "a"]:
 		var who := String(c.attributed.get(side, ""))
+		if relative_voice(ctx, c, side) != "":
+			continue
 		if who == "":
 			out.append({"side": side, "label": "Voice %s (name them first)" % side.to_upper()})
 		elif not seen.has(who):
@@ -245,6 +247,11 @@ static func tag_subjects(ctx: GameContext, c: Dictionary, line: int) -> Array:
 	for clue: Dictionary in RolesQueries.clues_on_line(ctx, c.id, line):
 		out.append({"remove": clue.subject, "label": "Take off: %s" % _clue_text(ctx, clue)})
 	return out
+
+
+## "Smoke's mother" when that side of the call is family the unit has found, or "".
+static func relative_voice(ctx: GameContext, c: Dictionary, side: String) -> String:
+	return FamilyQueries.voice(ctx, String(c.get("speakers", {}).get(side, ""))) if ctx.has_module(&"families") else ""
 
 
 static func _clue_text(ctx: GameContext, clue: Dictionary) -> String:
@@ -472,13 +479,15 @@ func _draw_transcript(r: Rect2) -> void:
 	for side in ["a", "b"]:
 		var desc := String(c.get("voices", {}).get(side, "")).to_upper()
 		_t(Vector2(x, y), "VOICE %s: %s" % [side.to_upper(), desc], _voice_col(side), false)
-		var who := _name(String(c.get("attributed", {}).get(side, "")))
+		var family := relative_voice(Game.ctx, c, side)
+		var who := family.to_upper() if family != "" else _name(String(c.get("attributed", {}).get(side, "")))
 		var label := who
 		var bx := r.end.x - 6 - _tw(label)
 		var br := Rect2(bx - 2, y - 2, _tw(label) + 4, 13)
 		draw_rect(br, UiStyle.PANEL_HI if br.has_point(_hover) else UiStyle.PANEL)
 		_t(Vector2(bx, y), label, UiStyle.AMBER if who == "WHO?" else UiStyle.TEXT, false)
-		_hits.append({"rect": br, "kind": "voice", "side": side})
+		if family == "":   # family names itself: nothing to pick
+			_hits.append({"rect": br, "kind": "voice", "side": side})
 		y += 14
 	draw_rect(Rect2(r.position.x + 2, y + 1, r.size.x - 4, 1), UiStyle.EDGE)
 	y += 4

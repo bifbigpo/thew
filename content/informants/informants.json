@@ -2,12 +2,14 @@
 	"_note": "Loyalty, flipping and informants (Liam, 2026-12-24). Every number here is a placeholder. Loyalty starts at the member's rank and family, money, temper, the charges they face and strong evidence all subtract from it. Chance to flip = 100 - loyalty, + skill_bonus per point of the officer's Investigation. never: the share of each rank who will not flip whatever happens.",
 	"rank_loyalty": {"lookout": 72, "runner": 74, "money_taker": 76, "corner_boss": 82, "stash_runner": 84, "enforcer": 86, "lieutenant": 90, "lawyer": 90, "money_man": 88, "supplier": 92, "captain": 95, "right_hand": 100, "leader": 100},
 	"never": {"lookout": 0.05, "runner": 0.05, "money_taker": 0.08, "corner_boss": 0.12, "stash_runner": 0.15, "enforcer": 0.2, "lieutenant": 0.25, "lawyer": 0.3, "money_man": 0.25, "supplier": 0.4, "captain": 0.45, "right_hand": 0.8, "leader": 1.0},
+	"_family_note": "needs: the relative the reason speaks of, whom the families module makes sure they have. young: ranks aged 18 or under, who never get a reason about a partner or children.",
+	"young": ["money_taker", "runner", "lookout"],
 	"family": [
 		{"why": "", "points": 0},
-		{"why": "They won't leave their grandmother on her own.", "points": 8},
-		{"why": "They have two kids to think about.", "points": 12},
-		{"why": "Their mother is sick.", "points": 12},
-		{"why": "There's a baby due any week.", "points": 16}
+		{"why": "They won't leave their mother on her own.", "needs": "mother", "points": 8},
+		{"why": "They have two kids to think about.", "needs": "kid", "points": 12},
+		{"why": "Their mother is sick.", "needs": "mother", "points": 12},
+		{"why": "There's a baby due any week.", "needs": "partner", "points": 16}
 	],
 	"money": [
 		{"why": "", "points": 0},

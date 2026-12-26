@@ -50,6 +50,12 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 		"item":
 			if not knowledge.get("items", {}).has(target):
 				return "The unit doesn't hold that item."
+		"family":
+			if FamilyQueries.through(ctx, target) == "":
+				return "The unit doesn't know them."
+		"witness":
+			if not WitnessQueries.section(ctx).has(target):
+				return "The unit doesn't know them."
 	match job_id:
 		"arrest":
 			if not KnowledgeQueries.has_probable_cause(knowledge, target):

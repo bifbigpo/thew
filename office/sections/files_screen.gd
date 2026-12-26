@@ -7,12 +7,16 @@ extends CloseupScreen
 ##             jobs that can be aimed at them (a press puts one in the squad's
 ##             next free shift space, another takes it off), CHARGE and LET GO
 ##             while they are held, then a
-##             history of everything learned about them, week by week.
+##             history of everything learned about them, week by week. Relatives
+##             the unit has found are on a FAMILY page of the file, with a
+##             button to send an officer to talk to each.
 ##   LOCATIONS every place the unit knows of (corners, stash houses, hangouts):
 ##             type, probable cause, people and crimes tied to it, history.
 ##   EVIDENCE  every piece of evidence, newest first.
 ##   CRIMES    every crime the unit has heard of. A murder whose scene an
-##             officer has visited has a scene report to open.
+##             officer has visited has a scene report to open, with the people
+##             to talk to beside it: witnesses (win over, protect) and the
+##             victim's family.
 ##   REPORTS   the sergeant's notes on every week so far, newest first
 ##             (weekly_report module); the same notes pop up after End Week.
 ## Everything comes from what the player knows (knowledge, and the jobs,
@@ -28,6 +32,7 @@ const REPORT_LIST_W := 70
 const ROW := 13
 static var LINK := GamePalette.snap(Color("7a1424"))       # links to other files
 static var LINK_HOT := GamePalette.snap(Color("b8404e"))
+const PEOPLE_W := 176     # the people to talk to beside a scene report
 const EVIDENCE_H := 76   # the evidence tab's sheet with the picture
 const PC_LINES := 4   # evidence lines under the PC score before "+N MORE"
 const DETAIL_CLASSES := ["name", "street_name", "aliases", "role", "phone", "home", "car", "property"]
@@ -37,6 +42,7 @@ var _selected := ""
 var _selected_place := ""
 var _selected_week := 0     # reports tab: 0 = the latest
 var _scene := ""            # crimes tab: crime id whose scene report is open
+var _family := false        # suspects tab: showing the file's family page
 var _focus := ""          # evidence or crime row a link pointed at, highlighted
 var _focus_scroll := false  # scroll _focus into view on the next draw
 var _list_scroll := 0
@@ -72,9 +78,13 @@ func refresh() -> void:
 
 
 ## Opens a tab, and for suspects or locations that person's or place's file
-## (used by the cork board). Tab "scene" opens a crime's scene report.
+## (used by the cork board). Tab "scene" opens a crime's scene report, and "family"
+## the family page of a suspect's file.
 func open_file(tab: String, id := "") -> void:
 	_scene = ""
+	_family = tab == "family"
+	if _family:
+		tab = "suspects"
 	if tab == "scene":
 		_scene = id.trim_prefix("crime/")
 		tab = "crimes"
@@ -286,7 +296,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_hover = event.position
 		# the last press's message makes way when the mouse reaches another button
-		if not _note_at.has_point(_hover) and _hits.any(func(h): return h.kind in ["job", "charge", "release"] and (h.rect as Rect2).has_point(_hover)):
+		if not _note_at.has_point(_hover) and _hits.any(func(h): return h.kind in ["job", "charge", "release", "protect"] and (h.rect as Rect2).has_point(_hover)):
 			_note = ""
 		queue_redraw()
 	elif event is InputEventMouseButton and event.pressed:
@@ -299,6 +309,7 @@ func _gui_input(event: InputEvent) -> void:
 						match h.kind:
 							"tab":
 								_scene = ""
+								_family = false
 								if _tab != h.id:
 									_list_scroll = 0
 									_focus = ""
@@ -306,6 +317,7 @@ func _gui_input(event: InputEvent) -> void:
 								_page_scroll = 0
 							"suspect":
 								_selected = h.id
+								_family = false
 								_page_scroll = 0
 							"place":
 								_selected_place = h.id
@@ -321,6 +333,8 @@ func _gui_input(event: InputEvent) -> void:
 								_note = JobCommands.release(Game.ctx, _selected)
 								if _note == "":
 									_note = "Let go without charge."
+							"protect":
+								_note = press_protect(Game.ctx, h.id)
 							"unmatch":
 								RolesCommands.unmatch_name(Game.ctx, h.id)
 							"link":
@@ -488,9 +502,18 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 		UiStyle.text(self, Vector2(x, y), "LOYALTY", dim, false)
 		UiStyle.text(self, Vector2(x + 72, y), "%d/100%s" % [loyalty.score, ", WILL NEVER TALK" if InformantQueries.section(Game.ctx).refused.has(id) else ""], ink, false)
 		y += 12
+	var family := FamilyQueries.known(Game.ctx, id) if Game.ctx.has_module(&"families") else []
+	if not family.is_empty():
+		UiStyle.text(self, Vector2(x, y), "FAMILY", dim, false)
+		var names := ", ".join(family.map(func(f): return FamilyQueries.short_label(Game.ctx, id, f.id)))
+		_rich(Vector2(x + 72, y), [[names, {"tab": "family", "id": id}]], r.end.x - 6 - x - 72, ink)
+		y += 12
 	y += 3
 	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
 	y += 4
+	if _family and not family.is_empty():
+		_draw_family(id, family, Rect2(x, y, r.end.x - 6 - x, r.end.y - 3 - y))
+		return
 	if Game.ctx.has_module(&"jobs") and Game.ctx.has_module(&"staff"):
 		y = _draw_actions(id, x, y, r.end.x - 6, ink, dim)
 	if Game.ctx.has_module(&"roles"):
@@ -688,6 +711,110 @@ static func role_history(ctx: GameContext, id: String) -> Array:
 	return out
 
 
+## The relatives the unit has found, with a button to talk to each. One who is
+## in a gang too has a file of their own instead.
+func _draw_family(id: String, family: Array, r: Rect2) -> void:
+	var y := r.position.y
+	_rich(Vector2(r.position.x, y), [["< back to the file", {"tab": "suspects", "id": id}]], r.size.x, _ink())
+	y += 16
+	var hint := _note
+	for f: Dictionary in family:
+		if y + 29 > r.end.y:
+			break
+		var said := _draw_relative(id, f, Rect2(r.position.x, y, r.size.x, 13))
+		if hint == "":
+			hint = said
+		y += 16
+	UiStyle.text(self, Vector2(r.position.x, y), _fit_px(hint.to_upper(), r.size.x), _ink(), false)
+
+
+## A relative's name, what they are to the person, and TALK. Returns the hint
+## for the button while the mouse is over it.
+func _draw_relative(id: String, f: Dictionary, r: Rect2) -> String:
+	var ctx := Game.ctx
+	var name: String = FamilyQueries.short_label(ctx, id, f.id)
+	var button := Rect2(r.end.x - 48, r.position.y, 48, 13)
+	var width := button.position.x - 4 - r.position.x
+	if _k().people.has(f.id):
+		_rich(r.position + Vector2(0, 2), [[name, {"tab": "suspects", "id": f.id}]], r.size.x, _ink())
+		return ""
+	if UiStyle.text_width(name.to_upper()) > width:   # first name only
+		name = "%s (%s" % [name.get_slice(" ", 0), name.get_slice("(", 1)]
+	UiStyle.text(self, r.position + Vector2(0, 2), _fit_px(name.to_upper(), width), _ink(), false)
+	if f.kind == "kid":
+		return ""
+	var j := target_job(ctx, "talk_family", f.id, "TALK")
+	return _job_hint(j) if _job_button(button, j, _ink()) else ""
+
+
+## A job aimed at a relative or a witness, as in person_jobs.
+static func target_job(ctx: GameContext, job_id: String, target: String, short: String) -> Dictionary:
+	return {"id": job_id, "target": target, "name": JobRules.job(job_id).name, "short": short,
+		"reason": JobRules.check(ctx, job_id, target), "planned": JobCommands.planned(ctx, job_id, target)}
+
+
+## Starts or stops protecting a witness. Returns what happened, for the page.
+static func press_protect(ctx: GameContext, id: String) -> String:
+	var on: bool = not WitnessQueries.section(ctx)[id].protected
+	var why := WitnessCommands.protect(ctx, id, on)
+	if why != "":
+		return why
+	return "Protected, for $%d a week." % int(WitnessQueries.data().protection_cost) if on else "Nobody is watching their door now."
+
+
+## Beside a scene report: its witnesses and the victim's family.
+func _draw_people_to_talk_to(r: Rect2, crime: Dictionary) -> void:
+	var ctx := Game.ctx
+	_paper(r)
+	var x := r.position.x + 6
+	var w := r.size.x - 12
+	var y := r.position.y + 6
+	var hint := _note
+	if ctx.has_module(&"witnesses"):
+		UiStyle.text(self, Vector2(x, y), "WITNESSES", _ink_dim(), false)
+		y += 13
+		var ids := WitnessQueries.of_crime(ctx, crime.id)
+		if ids.is_empty():
+			UiStyle.text(self, Vector2(x, y), "NOBODY TO GO BACK TO", _ink_dim(), false)
+			y += 13
+		for id: String in ids:
+			var witness: Dictionary = WitnessQueries.section(ctx)[id]
+			UiStyle.text(self, Vector2(x, y), _fit_px(WitnessQueries.name_of(ctx, id).to_upper(), w), _ink(), false)
+			y += 11
+			UiStyle.text(self, Vector2(x, y), _fit_px(String(witness.seen_as).to_upper(), w), _ink_dim(), false)
+			y += 11
+			var status := WitnessQueries.status_text(ctx, id)
+			UiStyle.text(self, Vector2(x, y), _fit_px(status.to_upper(), w), _ink() if WitnessQueries.can_protect(ctx, id) else UiStyle.RED_DARK, false)
+			y += 12
+			if WitnessQueries.can_protect(ctx, id):
+				var half := floorf((w - 3) / 2)
+				if witness.status == "wary":
+					var j := target_job(ctx, "win_witness", id, "WIN OVER")
+					if _job_button(Rect2(x, y, half, 13), j, _ink()) and hint == "":
+						hint = _job_hint(j)
+				var b := Rect2(x + half + 3, y, half, 13)
+				_hits.append({"rect": b, "kind": "protect", "id": id})
+				if _button(b, "PROTECT", _ink(), witness.protected) and hint == "":
+					hint = "Stop protecting them" if witness.protected else "Keep the gang away: $%d a week" % int(WitnessQueries.data().protection_cost)
+				y += 16
+			y += 4
+	var family := FamilyQueries.known(ctx, crime.victim) if ctx.has_module(&"families") else []
+	if not family.is_empty():
+		UiStyle.text(self, Vector2(x, y), "THE VICTIM'S FAMILY", _ink_dim(), false)
+		y += 13
+		for f: Dictionary in family:
+			if y + 13 > r.end.y - 36:
+				break
+			var said := _draw_relative(crime.victim, f, Rect2(x, y, w, 13))
+			if hint == "":
+				hint = said
+			y += 16
+	y = r.end.y - 34
+	for line in StaffScreen.wrap_lines(hint.to_upper(), int(w), 3):
+		UiStyle.text(self, Vector2(x, y), line, _ink(), false)
+		y += 11
+
+
 ## Short stamps for the file: custody, tap, place on the board.
 func _stamps(id: String, k: Dictionary) -> Array[String]:
 	var out: Array[String] = []
@@ -864,6 +991,10 @@ func _draw_scene(r: Rect2, report: Dictionary) -> void:
 	var by := "WRITTEN BY %s, WEEK %d" % [String(report.officer).to_upper(), int(report.week)]
 	UiStyle.text(self, Vector2(bar.end.x - UiStyle.text_width(by) - 6, bar.position.y + 3), by, _ink_dim(), false)
 	var pad := Rect2(r.position + Vector2(0, 18), r.size - Vector2(0, 18))
+	if Game.ctx.has_module(&"witnesses") or Game.ctx.has_module(&"families"):
+		var side := Rect2(pad.end.x - PEOPLE_W, pad.position.y, PEOPLE_W, pad.size.y)
+		pad.size.x -= PEOPLE_W + 4
+		_draw_people_to_talk_to(side, c)
 	var rows := ReportNotes.scene_rows(report, ReportNotes.text_width_for(pad.size.x), k)
 	var when := "WEEK %d" % int(c.week)
 	if int(c.get("minute", -1)) >= 0 and int(c.get("day", 0)) > 0:
@@ -873,8 +1004,8 @@ func _draw_scene(r: Rect2, report: Dictionary) -> void:
 	var fit := ReportNotes.draw_pad(self, pad, title.to_upper(), rows, _page_scroll, _hits, _hover)
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, rows.size() - fit))
 	if rows.size() > fit:
-		var more := "%d-%d OF %d" % [_page_scroll + 1, mini(_page_scroll + fit, rows.size()), rows.size()]
-		UiStyle.text(self, Vector2(pad.end.x - UiStyle.text_width(more) - 6, pad.position.y + 8), more, ReportNotes.INK_DIM, false)
+		var more := "LINES %d-%d OF %d" % [_page_scroll + 1, mini(_page_scroll + fit, rows.size()), rows.size()]
+		UiStyle.text(self, Vector2(bar.position.x + 110, bar.position.y + 3), more, _ink_dim(), false)
 
 
 func _draw_crimes(r: Rect2) -> void:

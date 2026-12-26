@@ -395,7 +395,7 @@ func _people_seen_at(ctx: GameContext, city: Dictionary, place_id: String, selle
 	for c: Dictionary in CityQueries.calls_in_week(city, ctx.state.week - 1):
 		if place_id in c.mentions:
 			for p: String in [c.from, c.to]:
-				if not p in seen and city.people[p].status == "active":
+				if not p in seen and city.people[p].status == "active" and not city.people[p].rank in GangBuilder.CIVILIANS:
 					seen.append(p)
 	return seen.slice(0, int(JobRules.data().max_people_photographed))
 

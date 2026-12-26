@@ -30,6 +30,11 @@ extends GameModule
 ## content/city/lingo.json in the gang's comms_style, or no call at all.
 ## gang_paid {gang, kind, amount} takes money from a gang (e.g. a hit's cost)
 ## and logs it in spending.
+## outsider_wanted {gang, rank, result, id?, person?} adds someone who isn't in a
+## gang (GangBuilder.CIVILIANS); result.person is their id. Given an id and a
+## person {name, voice, home ("" for a new address)}, they are added as asked.
+## call_wanted {call} adds a call other modules worded: a call as from
+## CallGenerator without id, week or phones, with the lines said in script.
 
 const SETUP_PATH := "res://content/city/setup.json"
 const TOPICS_PATH := "res://content/city/call_topics.json"
@@ -56,7 +61,8 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"corner_taken", func(p: Dictionary): _on_corner_taken(ctx, p))
 	ctx.bus.subscribe(&"gang_paid", func(p: Dictionary): _pay(ctx, state(ctx), p.gang, p.kind, int(p.amount)))
 	ctx.bus.subscribe(&"recruit_enforcer", func(p: Dictionary): _recruit(ctx, p.gang, "enforcer", _leader_of(ctx, p.gang), ""))
-	ctx.bus.subscribe(&"outsider_wanted", func(p: Dictionary): p.result.person = _add_outsider(ctx, p.gang, p.rank))
+	ctx.bus.subscribe(&"outsider_wanted", func(p: Dictionary): p.result.person = _add_outsider(ctx, p))
+	ctx.bus.subscribe(&"call_wanted", func(p: Dictionary): _add_call(ctx, p.call))
 	ctx.bus.subscribe(&"recruit_corner_crew", func(p: Dictionary): _recruit_crew(ctx, p.gang, p.place, p.lieutenant))
 
 
@@ -262,16 +268,32 @@ func _recruit(ctx: GameContext, gang_id: String, role: String, boss: String, wor
 
 
 ## Adds someone who lives around a gang without being in it (an addict who
-## buys from it): no boss, no post, no pay. Returns the new id.
-func _add_outsider(ctx: GameContext, gang_id: String, rank: String) -> String:
+## buys from it, family, a witness): no boss, no post, no pay. Returns the new id.
+func _add_outsider(ctx: GameContext, p: Dictionary) -> String:
 	var s := state(ctx)
-	var person := GangBuilder.recruit(Content.load_json("%s/%s.json" % [GANGS_DIR, gang_id]), s.people, rank, "", rng(ctx))
+	var gang_file: Dictionary = Content.load_json("%s/%s.json" % [GANGS_DIR, p.gang])
+	var person := {}
+	var new_id: String = p.get("id", "")
+	if p.has("person"):
+		person = {"alias": "", "boss": "", "runs": "", "works": "", "smarts": 0.5, "car": "", "gang": p.gang, "rank": p.rank}.merged(p.person)
+		if person.home == "":
+			person.home = GangBuilder.new_address(gang_file, rng(ctx))
+	else:
+		person = GangBuilder.recruit(gang_file, s.people, p.rank, "", rng(ctx))
+	if new_id == "":
+		new_id = "%s_%d" % [p.rank, s.next_recruit]
+		s.next_recruit += 1
 	person.phone = _new_phone(rng(ctx), _phones_in_use(s))
 	person.status = "active"
-	var new_id := "%s_%d" % [rank, s.next_recruit]
-	s.next_recruit += 1
 	s.people[new_id] = person
 	return new_id
+
+
+func _add_call(ctx: GameContext, call: Dictionary) -> void:
+	var s := state(ctx)
+	s.calls.append(call.merged({"id": "w%d_c%d" % [ctx.state.week, s.next_call], "week": ctx.state.week,
+		"from_phone": s.people[call.from].phone, "to_phone": s.people[call.to].phone}))
+	s.next_call += 1
 
 
 func _leader_of(ctx: GameContext, gang_id: String) -> String:

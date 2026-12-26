@@ -66,14 +66,17 @@ func _give_missing_ties(ctx: GameContext) -> void:
 	var ids: Array = _city(ctx).people.keys()
 	ids.sort()
 	for person_id: String in ids:
-		if _city(ctx).people[person_id].rank != "addict" and not InformantQueries.section(ctx).ties.has(person_id):
+		if not _city(ctx).people[person_id].rank in GangBuilder.CIVILIANS and not InformantQueries.section(ctx).ties.has(person_id):
 			_give_ties(ctx, person_id)
 
 
 func _give_ties(ctx: GameContext, person_id: String) -> void:
 	var d := InformantQueries.data()
 	var r := rng(ctx)
-	InformantQueries.section(ctx).ties[person_id] = {"family": r.randi_range(0, d.family.size() - 1),
+	# corner kids have no partner or children of their own
+	var young: bool = _city(ctx).people[person_id].rank in d.young
+	var family: Array = range(d.family.size()).filter(func(i): return not young or not d.family[i].get("needs", "") in ["partner", "kid"])
+	InformantQueries.section(ctx).ties[person_id] = {"family": family[r.randi_range(0, family.size() - 1)],
 		"money": r.randi_range(0, d.money.size() - 1), "temper": r.randi_range(0, d.temper.size() - 1), "never": r.randf()}
 
 

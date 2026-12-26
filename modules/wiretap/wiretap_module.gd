@@ -42,7 +42,7 @@ extends GameModule
 ##   next_intercept
 ##
 ## Events published: place_heard {place, source} (a place named on a call
-## the unit heard), name_heard {name, call} (a street name said on one), tap_started {phone, person}, tap_granted {person, weeks, judge},
+## the unit heard), call_heard {call (as in city_sim), owner (whose phone was tapped)}, name_heard {name, call} (a street name said on one), tap_started {phone, person}, tap_granted {person, weeks, judge},
 ## tap_refused {person, pc}, tap_ended {phone, person}, intercepts_ready {week, count}.
 
 const JOBS: Array[String] = ["tap_warrant", "monitor_wire"]
@@ -113,6 +113,7 @@ func _on_intercept(ctx: GameContext) -> void:
 				unheard[str(week)] = int(unheard.get(str(week), 0)) + 1
 				continue
 			s.intercepts.append(_intercept(ctx, city, c, phone))
+			ctx.bus.publish(&"call_heard", {"call": c, "owner": c.from if c.from_phone == phone else c.to})
 			for m: String in c.mentions:
 				if city.places.has(m):
 					ctx.bus.publish(&"place_heard", {"place": m, "source": "wire"})
@@ -184,6 +185,8 @@ func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: St
 ## The conversation as lines, caller first, alternating. Adds the id of anyone
 ## named in it to people.
 func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator, people: Array) -> Array:
+	if c.has("script"):
+		return c.script.duplicate()
 	if c.get("line", "") != "":
 		var replies: Array = rules().replies
 		return [c.line, replies[r.randi_range(0, replies.size() - 1)]]
