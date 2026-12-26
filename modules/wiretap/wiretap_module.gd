@@ -189,7 +189,7 @@ func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator, people: 
 		return c.script.duplicate()
 	if c.get("line", "") != "":
 		var replies: Array = rules().replies
-		return [c.line, replies[r.randi_range(0, replies.size() - 1)]]
+		return [c.line, GameRng.pick(replies, r)]
 	var place := ""
 	var person := ""
 	var person_id := ""
@@ -204,7 +204,7 @@ func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator, people: 
 		return (place != "" or not joined.contains("{place}")) and (person != "" or not joined.contains("{person}")))
 	if options.is_empty():
 		options = _routine.chatter
-	var pick: Array = options[r.randi_range(0, options.size() - 1)]
+	var pick: Array = GameRng.pick(options, r)
 	if " ".join(pick).contains("{person}"):
 		people.append(person_id)
 	return pick.map(func(t: String): return t.replace("{place}", place).replace("{person}", person))

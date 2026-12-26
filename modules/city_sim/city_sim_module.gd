@@ -337,7 +337,7 @@ func _on_gang_action(ctx: GameContext, p: Dictionary) -> void:
 	if lines.is_empty():
 		return
 	var r := rng(ctx)
-	var line: Dictionary = lines[r.randi_range(0, lines.size() - 1)]
+	var line: Dictionary = GameRng.pick(lines, r)
 	var minute: int = p.minute
 	if action.has("before"):
 		minute -= r.randi_range(action.before[0], action.before[1])

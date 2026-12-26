@@ -9,7 +9,8 @@ extends GameModule
 ## budget_at_100) through the "weekly_funds" pipeline.
 ##
 ## Command sets goals, one at a time: met by the deadline, satisfaction goes up;
-## missed, it goes down. Events: goal_set {goal}, goal_ended {goal, met}.
+## missed, it goes down. Events: goal_set {goal}, goal_ended {goal, met}, and
+## request_set {request}, request_ended {request, met} for showy requests.
 ##
 ## State section "command":
 ##   satisfaction  0-100
@@ -18,16 +19,13 @@ extends GameModule
 ##   goals_done    [{id, text, week, met}]
 ##   request       a showy request that may hurt the case {id, text, place, set_week, due_week}, or {}
 ##   requests_done [{id, text, week, met}]
-## Events: request_set {request}, request_ended {request, met}.
-##   next_goal_week
-
-const RULES_PATH := "res://content/command/command.json"
+##   next_goal_week  the first week a new goal can be set
 
 var _rules: Dictionary = {}
 
 
 func register(ctx: GameContext) -> void:
-	_rules = Content.load_json(RULES_PATH)
+	_rules = CommandQueries.rules()
 	for event: String in _rules.changes:
 		ctx.bus.subscribe(StringName(event), func(p: Dictionary):
 			if _counts(ctx, event, p):
@@ -139,7 +137,6 @@ func _maybe_offer(ctx: GameContext) -> void:
 	var quality := float(state(ctx).satisfaction) / 100.0
 	if rng(ctx).randf() < quality * float(_rules.max_offer_chance):
 		ctx.bus.publish(&"officer_offered", {"quality": quality})
-
 
 
 func _request_rule(request_id: String) -> Dictionary:

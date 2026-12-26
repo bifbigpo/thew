@@ -147,7 +147,7 @@ static func _places_of_kind(city: Dictionary, kind: String, gang: String) -> Arr
 static func _random_of(items: Array, rng: RandomNumberGenerator) -> Array:
 	if items.is_empty():
 		return []
-	return [items[rng.randi_range(0, items.size() - 1)]]
+	return [GameRng.pick(items, rng)]
 
 
 ## Active gang members in a fixed order, so the same seed always gives the same calls.

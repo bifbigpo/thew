@@ -30,8 +30,6 @@ const TABS := ["suspects", "locations", "evidence", "crimes", "reports"]
 const LIST_W := 150
 const REPORT_LIST_W := 70
 const ROW := 13
-static var LINK := GamePalette.snap(Color("7a1424"))       # links to other files
-static var LINK_HOT := GamePalette.snap(Color("b8404e"))
 const PEOPLE_W := 176     # the people to talk to beside a scene report
 const EVIDENCE_H := 76   # the evidence tab's sheet with the picture
 const PC_LINES := 4   # evidence lines under the PC score before "+N MORE"
@@ -159,17 +157,6 @@ static func place_link(k: Dictionary, place_id: String) -> Array:
 	return [String(places[place_id].get("name", "?")), {"tab": "locations", "id": place_id}]
 
 
-## The key of a piece of evidence (the same id the cork board gives its card).
-static func evidence_key(e: Dictionary) -> String:
-	return "ev/%d" % absi(hash(var_to_str(e)))
-
-
-## The key of a crime (the same id the cork board gives its card).
-static func crime_key(k: Dictionary, c: Dictionary) -> String:
-	var id := String(c.get("id", ""))
-	return "crime/" + (id if id != "" else str(k.get("incidents", []).find(c)))
-
-
 ## The place id of a crime, also for crimes logged with only a place name.
 static func crime_place(k: Dictionary, c: Dictionary) -> String:
 	var places: Dictionary = k.get("places", {})
@@ -183,7 +170,7 @@ static func crime_place(k: Dictionary, c: Dictionary) -> String:
 
 ## Segments for a crime: "MURDER of <victim>", each part linked where it can be.
 static func crime_segs(k: Dictionary, c: Dictionary) -> Array:
-	var segs: Array = [[String(c.get("kind", "crime")).replace("_", " "), {"tab": "crimes", "id": crime_key(k, c)}]]
+	var segs: Array = [[String(c.get("kind", "crime")).replace("_", " "), {"tab": "crimes", "id": KnowledgeQueries.crime_key(k, c)}]]
 	if c.has("victim_name"):
 		segs.append([" of ", null])
 		var v := person_link(k, String(c.get("victim", "")))
@@ -233,7 +220,6 @@ static func people_at(k: Dictionary, place_id: String) -> Array:
 
 ## Crimes the unit knows happened at a place.
 static func crimes_at(k: Dictionary, place_id: String) -> Array:
-	var name := String(k.get("places", {}).get(place_id, {}).get("name", ""))
 	var out: Array = []
 	for c: Variant in k.get("incidents", []):
 		if c is Dictionary and crime_place(k, c) == place_id:
@@ -248,13 +234,13 @@ static func place_history(k: Dictionary, place_id: String) -> Array:
 	for e: Dictionary in k.get("places", {}).get(place_id, {}).get("evidence", []):
 		if people.values().any(func(p): return p.get("evidence", []).has(e)):
 			continue  # on a person too: listed below, with their name
-		var segs: Array = [[BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": evidence_key(e)}],
+		var segs: Array = [[BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": KnowledgeQueries.evidence_key(e)}],
 			[": %s (%s)" % [e.get("detail", ""), e.get("source", "")], null]]
 		out.append({"week": int(e.get("week", 0)), "text": seg_text(segs), "segs": segs})
 	for id: String in people:
 		for e: Dictionary in people[id].get("evidence", []):
 			if String(e.get("place", "")) == place_id:
-				var segs: Array = [[BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": evidence_key(e)}],
+				var segs: Array = [[BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": KnowledgeQueries.evidence_key(e)}],
 					[", ", null], person_link(k, id), [": %s" % e.get("detail", ""), null]]
 				out.append({"week": int(e.get("week", 0)), "text": seg_text(segs), "segs": segs})
 	for c: Dictionary in crimes_at(k, place_id):
@@ -275,7 +261,7 @@ static func history(k: Dictionary, person_id: String) -> Array:
 		var line := "%s: %s (%s)" % [c.replace("_", " "), v, f.get("source", "")]
 		out.append({"week": int(f.get("week", 0)), "text": line, "segs": [[line, null]]})
 	for e: Dictionary in p.get("evidence", []):
-		var segs: Array = [["evidence: ", null], [BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": evidence_key(e)}]]
+		var segs: Array = [["evidence: ", null], [BoardScreen.evidence_title(String(e.get("kind", ""))), {"tab": "evidence", "id": KnowledgeQueries.evidence_key(e)}]]
 		var at := place_link(k, String(e.get("place", "")))
 		if not at.is_empty():
 			segs.append([" at ", null])
@@ -420,7 +406,7 @@ func _draw_suspects(r: Rect2) -> void:
 		elif row.has_point(_hover):
 			draw_rect(row, GamePalette.snap(Color("e8e2cc")))
 		var name := KnowledgeQueries.display_name(k, id).to_upper()
-		UiStyle.text(self, row.position + Vector2(4, 2), _fit(name, 18), _ink(), false)
+		UiStyle.text(self, row.position + Vector2(4, 2), UiStyle.fit(name, 18), _ink(), false)
 		if KnowledgeQueries.has_probable_cause(k, id):
 			UiStyle.text(self, Vector2(row.end.x - 16, row.position.y + 2), "PC", UiStyle.RED_DARK, false)
 		if Game.ctx.has_module(&"informants") and InformantQueries.active(Game.ctx, id):
@@ -491,11 +477,11 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 		UiStyle.text(self, Vector2(x, y), label, dim, false)
 		var f: Dictionary = k.people[id].facts[c]
 		var shown := "%s  (WK %d, %s)" % [v.to_upper(), int(f.get("week", 0)), String(f.get("source", "")).to_upper()]
-		UiStyle.text(self, Vector2(x + 72, y), _fit(shown, chars - 12), ink, false)
+		UiStyle.text(self, Vector2(x + 72, y), UiStyle.fit(shown, chars - 12), ink, false)
 		y += 12
 	if not missing.is_empty():
 		UiStyle.text(self, Vector2(x, y), "UNKNOWN", dim, false)
-		UiStyle.text(self, Vector2(x + 72, y), _fit_px(", ".join(missing).to_upper(), r.end.x - 6 - x - 72), dim, false)
+		UiStyle.text(self, Vector2(x + 72, y), UiStyle.fit_px(", ".join(missing).to_upper(), r.end.x - 6 - x - 72), dim, false)
 		y += 12
 	var loyalty := InformantQueries.loyalty(Game.ctx, id) if Game.ctx.has_module(&"informants") else {}
 	if not loyalty.is_empty():
@@ -619,7 +605,7 @@ func _draw_actions(id: String, x: float, y: float, end: float, ink: Color, dim: 
 		if _job_button(Rect2(x + (i % 4) * (w + 3), y + (i / 4) * 16, w, 13), j, ink) and _note == "":
 			hint = _job_hint(j)
 	y += ceilf(jobs.size() / 4.0) * 16
-	UiStyle.text(self, Vector2(x, y), _fit_px(hint.to_upper() if hint != "" else "A PRESS FILLS THE NEXT FREE SHIFT SPACE", end - x), ink if hint != "" else dim, false)
+	UiStyle.text(self, Vector2(x, y), UiStyle.fit_px(hint.to_upper() if hint != "" else "A PRESS FILLS THE NEXT FREE SHIFT SPACE", end - x), ink if hint != "" else dim, false)
 	y += 13
 	draw_rect(Rect2(x, y, end - x, 1), dim)
 	return y + 4
@@ -660,15 +646,6 @@ func _button(r: Rect2, label: String, col: Color, on: bool) -> bool:
 	return hot
 
 
-## Cuts text to a width in pixels.
-static func _fit_px(s: String, width: float) -> String:
-	if UiStyle.text_width(s) <= width:
-		return s
-	while s.length() > 1 and UiStyle.text_width(s + ".") > width:
-		s = s.left(s.length() - 1)
-	return s + "."
-
-
 ## The name the player matched to them (click to undo) and what their role
 ## clues point to. Returns where the next row goes.
 func _draw_roles(id: String, x: float, y: float, end: float, ink: Color, dim: Color) -> float:
@@ -678,7 +655,7 @@ func _draw_roles(id: String, x: float, y: float, end: float, ink: Color, dim: Co
 		var said := "\"%s\"? " % name.to_upper()
 		UiStyle.text(self, Vector2(x + 72, y), said, ink, false)
 		var undo := Rect2(x + 72 + UiStyle.text_width(said) + 4, y - 1, UiStyle.text_width("NOT THEM"), 12)
-		var col := LINK_HOT if undo.has_point(_hover) else LINK
+		var col := UiStyle.LINK_HOT if undo.has_point(_hover) else UiStyle.LINK
 		UiStyle.text(self, undo.position + Vector2(0, 1), "NOT THEM", col, false)
 		draw_rect(Rect2(undo.position.x, y + UiStyle.CAP + 1, undo.size.x, 1), col)
 		_hits.append({"rect": undo, "kind": "unmatch", "id": name})
@@ -686,7 +663,7 @@ func _draw_roles(id: String, x: float, y: float, end: float, ink: Color, dim: Co
 	var line := role_line(Game.ctx, id)
 	if line != "":
 		UiStyle.text(self, Vector2(x, y), "ROLE CLUES", dim, false)
-		UiStyle.text(self, Vector2(x + 72, y), _fit(line, int((end - x - 72) / 6)), ink, false)
+		UiStyle.text(self, Vector2(x + 72, y), UiStyle.fit(line, int((end - x - 72) / 6)), ink, false)
 		y += 12
 	return y
 
@@ -725,7 +702,7 @@ func _draw_family(id: String, family: Array, r: Rect2) -> void:
 		if hint == "":
 			hint = said
 		y += 16
-	UiStyle.text(self, Vector2(r.position.x, y), _fit_px(hint.to_upper(), r.size.x), _ink(), false)
+	UiStyle.text(self, Vector2(r.position.x, y), UiStyle.fit_px(hint.to_upper(), r.size.x), _ink(), false)
 
 
 ## A relative's name, what they are to the person, and TALK. Returns the hint
@@ -740,7 +717,7 @@ func _draw_relative(id: String, f: Dictionary, r: Rect2) -> String:
 		return ""
 	if UiStyle.text_width(name.to_upper()) > width:   # first name only
 		name = "%s (%s" % [name.get_slice(" ", 0), name.get_slice("(", 1)]
-	UiStyle.text(self, r.position + Vector2(0, 2), _fit_px(name.to_upper(), width), _ink(), false)
+	UiStyle.text(self, r.position + Vector2(0, 2), UiStyle.fit_px(name.to_upper(), width), _ink(), false)
 	if f.kind == "kid":
 		return ""
 	var j := target_job(ctx, "talk_family", f.id, "TALK")
@@ -779,12 +756,12 @@ func _draw_people_to_talk_to(r: Rect2, crime: Dictionary) -> void:
 			y += 13
 		for id: String in ids:
 			var witness: Dictionary = WitnessQueries.section(ctx)[id]
-			UiStyle.text(self, Vector2(x, y), _fit_px(WitnessQueries.name_of(ctx, id).to_upper(), w), _ink(), false)
+			UiStyle.text(self, Vector2(x, y), UiStyle.fit_px(WitnessQueries.name_of(ctx, id).to_upper(), w), _ink(), false)
 			y += 11
-			UiStyle.text(self, Vector2(x, y), _fit_px(String(witness.seen_as).to_upper(), w), _ink_dim(), false)
+			UiStyle.text(self, Vector2(x, y), UiStyle.fit_px(String(witness.seen_as).to_upper(), w), _ink_dim(), false)
 			y += 11
 			var status := WitnessQueries.status_text(ctx, id)
-			UiStyle.text(self, Vector2(x, y), _fit_px(status.to_upper(), w), _ink() if WitnessQueries.can_protect(ctx, id) else UiStyle.RED_DARK, false)
+			UiStyle.text(self, Vector2(x, y), UiStyle.fit_px(status.to_upper(), w), _ink() if WitnessQueries.can_protect(ctx, id) else UiStyle.RED_DARK, false)
 			y += 12
 			if WitnessQueries.can_protect(ctx, id):
 				var half := floorf((w - 3) / 2)
@@ -810,7 +787,7 @@ func _draw_people_to_talk_to(r: Rect2, crime: Dictionary) -> void:
 				hint = said
 			y += 16
 	y = r.end.y - 34
-	for line in StaffScreen.wrap_lines(hint.to_upper(), int(w), 3):
+	for line in UiStyle.wrap_lines(hint.to_upper(), int(w), 3):
 		UiStyle.text(self, Vector2(x, y), line, _ink(), false)
 		y += 11
 
@@ -837,7 +814,7 @@ func _stamps(id: String, k: Dictionary) -> Array[String]:
 		if slot != "":
 			for s in BoardChart.slots():
 				if s.id == slot:
-					out.append(_fit(String(s.get("label", BoardChart.tier_label(s.tier))), 15))
+					out.append(UiStyle.fit(String(s.get("label", BoardChart.tier_label(s.tier))), 15))
 	return out
 
 
@@ -860,7 +837,7 @@ func _draw_locations(r: Rect2) -> void:
 			draw_rect(row, GamePalette.snap(Color("e0c070")))
 		elif row.has_point(_hover):
 			draw_rect(row, GamePalette.snap(Color("e8e2cc")))
-		UiStyle.text(self, row.position + Vector2(4, 2), _fit(String(places[id].get("name", "?")).to_upper(), 18), _ink(), false)
+		UiStyle.text(self, row.position + Vector2(4, 2), UiStyle.fit(String(places[id].get("name", "?")).to_upper(), 18), _ink(), false)
 		if KnowledgeQueries.place_probable_cause(k, id) >= need:
 			UiStyle.text(self, Vector2(row.end.x - 16, row.position.y + 2), "PC", UiStyle.RED_DARK, false)
 		_hits.append({"rect": row, "kind": "place", "id": id})
@@ -911,7 +888,7 @@ func _draw_location_file(r: Rect2, k: Dictionary, id: String) -> void:
 		if row[1] is Array:
 			_rich(Vector2(x + 56, y), row[1], r.end.x - 6 - (x + 56), col)
 		else:
-			UiStyle.text(self, Vector2(x + 56, y), _fit(String(row[1]), chars - 10), col, false)
+			UiStyle.text(self, Vector2(x + 56, y), UiStyle.fit(String(row[1]), chars - 10), col, false)
 		y += 12
 	y += 3
 	draw_rect(Rect2(x, y, r.end.x - x - 6, 1), dim)
@@ -947,14 +924,14 @@ func _draw_evidence(r: Rect2) -> void:
 			var at := place_link(k, String(e.get("place", "")))
 			if not at.is_empty():
 				who.append_array([[", ", null], at])
-			seen[evidence_key(e)] = true
-			rows.append({"key": evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
+			seen[KnowledgeQueries.evidence_key(e)] = true
+			rows.append({"key": KnowledgeQueries.evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
 				"notes": _evidence_notes(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
 				who, String(e.get("detail", ""))]})
 	for id: String in places:
 		for e: Dictionary in places[id].get("evidence", []):
-			if not seen.has(evidence_key(e)):
-				rows.append({"key": evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
+			if not seen.has(KnowledgeQueries.evidence_key(e)):
+				rows.append({"key": KnowledgeQueries.evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
 					"notes": _evidence_notes(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
 					[place_link(k, id)], String(e.get("detail", ""))]})
 	var items: Dictionary = k.get("items", {})
@@ -987,7 +964,7 @@ func _draw_scene(r: Rect2, report: Dictionary) -> void:
 	var c := KnowledgeQueries.incident(k, report.crime)
 	var bar := Rect2(r.position, Vector2(r.size.x, 14))
 	_paper(bar)
-	_rich(bar.position + Vector2(6, 3), [["< all crimes", {"tab": "crimes", "id": crime_key(k, c)}]], 200, _ink())
+	_rich(bar.position + Vector2(6, 3), [["< all crimes", {"tab": "crimes", "id": KnowledgeQueries.crime_key(k, c)}]], 200, _ink())
 	var by := "WRITTEN BY %s, WEEK %d" % [String(report.officer).to_upper(), int(report.week)]
 	UiStyle.text(self, Vector2(bar.end.x - UiStyle.text_width(by) - 6, bar.position.y + 3), by, _ink_dim(), false)
 	var pad := Rect2(r.position + Vector2(0, 18), r.size - Vector2(0, 18))
@@ -1020,7 +997,7 @@ func _draw_crimes(r: Rect2) -> void:
 		var written := not SceneQueries.report(Game.ctx, String(c.get("id", ""))).is_empty()
 		var at := place_link(k, crime_place(k, c))
 		var victim := person_link(k, String(c.get("victim", "")))
-		rows.append({"key": crime_key(k, c), "cells": [int(c.get("week", 0)), String(c.get("kind", "crime")),
+		rows.append({"key": KnowledgeQueries.crime_key(k, c), "cells": [int(c.get("week", 0)), String(c.get("kind", "crime")),
 			[at] if not at.is_empty() else String(c.get("place_name", "")),
 			[["victim ", null], victim if not victim.is_empty() else [String(c.get("victim_name", "unknown")), null],
 				[", " if written else (", scene searched" if c.get("searched", false) else ""), null],
@@ -1092,7 +1069,7 @@ func _draw_evidence_sheet(r: Rect2, row: Dictionary) -> void:
 	_rich(Vector2(x, y), where if where is Array else [[where, null]], width, _ink_dim())
 	y += 14
 	for note: String in row.notes:
-		for line in BoardScreen._wrap(note.to_upper(), int(width / 6), 3):
+		for line in UiStyle.wrap_lines(note.to_upper(), int(width), 3):
 			if y + UiStyle.CAP > r.end.y - 2:
 				return
 			UiStyle.text(self, Vector2(x, y), line, _ink(), false)
@@ -1147,7 +1124,7 @@ func _table(r: Rect2, heading: String, cols: Array, widths: Array, rows: Array, 
 			if row[i] is Array:
 				_rich(Vector2(xs[i], y), row[i], w, ink)
 			else:
-				UiStyle.text(self, Vector2(xs[i], y), _fit(str(row[i]).to_upper(), maxi(1, int(w / 6))), ink, false)
+				UiStyle.text(self, Vector2(xs[i], y), UiStyle.fit(str(row[i]).to_upper(), maxi(1, int(w / 6))), ink, false)
 		if pick != "":   # after the row's own links, so those win a click
 			_hits.append({"rect": line, "kind": pick, "id": rows[ri].key})
 		y += 13
@@ -1176,7 +1153,7 @@ func _rich(pos: Vector2, segs: Array, max_w: float, col: Color) -> void:
 		if link is Dictionary:
 			var hit := Rect2(x, pos.y - 1, w + 1, 12)
 			var hot := hit.has_point(_hover)
-			var lc := LINK_HOT if hot else LINK
+			var lc := UiStyle.LINK_HOT if hot else UiStyle.LINK
 			UiStyle.text(self, Vector2(x, pos.y), t, lc, false)
 			draw_rect(Rect2(x, pos.y + UiStyle.CAP + 1, w, 1), lc)
 			_hits.append({"rect": hit, "kind": "link", "tab": link.tab, "id": link.id})
@@ -1185,7 +1162,3 @@ func _rich(pos: Vector2, segs: Array, max_w: float, col: Color) -> void:
 		x += w + 1
 		if cut or x >= end:
 			break
-
-
-static func _fit(s: String, chars: int) -> String:
-	return s if s.length() <= chars else s.left(maxi(chars - 1, 1)) + "."

@@ -54,13 +54,13 @@ static func write(crime: Dictionary, city: Dictionary, r: RandomNumberGenerator)
 				lines = d.look_plain
 		words.witness = people.pop_at(r.randi_range(0, people.size() - 1))
 		clues.append({"kind": kind, "value": words[kind], "witness": words.witness})
-		witnesses.append(_pick(lines, r).format(words))
+		witnesses.append(GameRng.pick(lines, r).format(words))
 	if witnesses.is_empty():
-		witnesses.append(_pick(d.nobody, r))
+		witnesses.append(GameRng.pick(d.nobody, r))
 	return {
-		"scene": _pick(d.setting[when], r),
-		"victim": _pick(d.victim.get(victim.rank, d.victim.other), r).format(words),
-		"how": _sentence_case(_pick(d.drive_by if car != "" else d.on_foot, r), words),
+		"scene": GameRng.pick(d.setting[when], r),
+		"victim": GameRng.pick(d.victim.get(victim.rank, d.victim.other), r).format(words),
+		"how": _sentence_case(GameRng.pick(d.drive_by if car != "" else d.on_foot, r), words),
 		"witnesses": witnesses, "clues": clues,
 	}
 
@@ -84,7 +84,7 @@ static func _car_for(city: Dictionary, shooter_id: String, r: RandomNumberGenera
 		var them: Dictionary = city.people[p]
 		return them.gang == shooter.gang and them.car != "" and them.status == "active" and not them.rank in GangBuilder.OUTSIDERS)
 	ids.sort()
-	return "" if ids.is_empty() else city.people[_pick(ids, r)].car
+	return "" if ids.is_empty() else city.people[GameRng.pick(ids, r)].car
 
 
 ## What a witness remembers: man or woman, and up to `most` things that show
@@ -97,7 +97,3 @@ static func _look(shooter_id: String, name: String, most: int, r: RandomNumberGe
 		said.append(features.pop_at(r.randi_range(0, features.size() - 1)))
 	var who: String = "a woman" if look.sex == "f" else "a man"
 	return {"text": who + (" with " + " and ".join(said) if not said.is_empty() else ""), "plain": said.is_empty()}
-
-
-static func _pick(list: Array, r: RandomNumberGenerator) -> Variant:
-	return list[r.randi_range(0, list.size() - 1)]

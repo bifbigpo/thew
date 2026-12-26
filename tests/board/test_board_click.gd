@@ -41,8 +41,8 @@ func test_links_match_board_ids() -> void:
 	var board_ids := {}
 	for item in BoardScreen.items(k):
 		board_ids[item.id] = true
-	check(board_ids.has(FilesScreen.evidence_key(e)), "evidence rows use the board's card id")
-	check(board_ids.has(FilesScreen.crime_key(k, k.incidents[0])), "crime rows use the board's card id")
+	check(board_ids.has(KnowledgeQueries.evidence_key(e)), "evidence rows use the board's card id")
+	check(board_ids.has(KnowledgeQueries.crime_key(k, k.incidents[0])), "crime rows use the board's card id")
 	check_eq(FilesScreen.crime_place(k, k.incidents[0]), "c1", "a crime logged by place name finds its place")
 	var segs := FilesScreen.crime_segs(k, k.incidents[0])
 	check_eq(segs[2][1], {"tab": "suspects", "id": "p"}, "a known victim links to their file")

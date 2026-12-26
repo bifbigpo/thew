@@ -134,7 +134,7 @@ static func crop(size: int) -> Rect2:
 # ---------------------------------------------------------------- helpers
 
 func _pick(from: Array) -> Variant:
-	return from[_rng.randi_range(0, from.size() - 1)]
+	return GameRng.pick(from, _rng)
 
 
 ## The given trait, or `rolled`. Rolling happens either way, so fixing one

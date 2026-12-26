@@ -33,7 +33,7 @@ const INFO_CLASSES: Array[String] = ["street_name", "photo", "role", "name", "ho
 
 
 func register(ctx: GameContext) -> void:
-	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _on_fact(ctx, p))
+	ctx.bus.subscribe(&"fact_learned", func(p: Dictionary): _add_fact(ctx, p))
 	ctx.bus.subscribe(&"evidence_found", func(p: Dictionary): _on_evidence(ctx, p))
 	ctx.bus.subscribe(&"statement_withdrawn", func(p: Dictionary): _on_withdrawn(ctx, p))
 	ctx.bus.subscribe(&"numbers_learned", func(p: Dictionary): _on_numbers(ctx, p))
@@ -77,10 +77,6 @@ func new_game(ctx: GameContext) -> void:
 		var runs: String = city.people[person_id].runs
 		if runs != "":
 			_ensure_place(s, city, runs)
-
-
-func _on_fact(ctx: GameContext, fact: Dictionary) -> void:
-	_add_fact(ctx, fact)
 
 
 func _add_fact(ctx: GameContext, fact: Dictionary) -> void:

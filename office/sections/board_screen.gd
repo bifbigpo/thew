@@ -296,7 +296,7 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 		lists.append(places[place_id].get("evidence", []))
 	for list: Array in lists:
 		for e: Dictionary in list:
-			var id := "ev/%d" % absi(hash(var_to_str(e)))
+			var id := KnowledgeQueries.evidence_key(e)
 			if seen.has(id):
 				continue
 			seen[id] = true
@@ -340,7 +340,7 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 			where = String(places[where].name)
 		var crime_id := String(c.get("id", ""))
 		var victim := String(c.get("victim_name", ""))
-		out.append({"id": "crime/" + (crime_id if crime_id != "" else str(i)), "kind": "crime", "title": kind.replace("_", " "),
+		out.append({"id": KnowledgeQueries.crime_key(k, c), "kind": "crime", "title": kind.replace("_", " "),
 			"line": where if where != "" else "WEEK %d" % int(c.get("week", 0)),
 			"detail": String(c.get("detail", "%s%s, %s, WEEK %d" % [kind, (" of " + victim) if victim != "" else "", where, int(c.get("week", 0))]))})
 	return out
@@ -381,7 +381,7 @@ static func murder_columns(k: Dictionary, links: Array) -> Array[Dictionary]:
 		if String(c.get("kind", "")) != "murder":
 			continue
 		var crime_id := String(c.get("id", ""))
-		var card := "crime/" + (crime_id if crime_id != "" else str(i))
+		var card := KnowledgeQueries.crime_key(k, c)
 		var evidence: Array = []
 		var things: Dictionary = k.get("items", {})
 		var thing_ids := things.keys()

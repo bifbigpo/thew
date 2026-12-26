@@ -9,13 +9,10 @@ extends CloseupScreen
 const LT_SEED := 7707
 const LT_TRAITS := {"sex": "m", "age": "old", "outfit": "shirt_tie", "hair": "short", "hat": "none"}
 
-var _hover := Vector2(-1, -1)
-
 
 func _ready() -> void:
 	super()
 	title = "LIEUTENANT'S OFFICE"
-	mouse_filter = Control.MOUSE_FILTER_PASS
 	refresh()
 
 
@@ -110,10 +107,9 @@ func _order_card(r: Rect2, heading: String, order: Dictionary, urgent: bool) -> 
 	var weeks_left := int(order.get("due_week", 0)) - Game.ctx.state.week
 	UiStyle.text(self, Vector2(r.end.x - 6 - UiStyle.text_width(due), r.position.y + 2),
 		due, UiStyle.AMBER if weeks_left <= 1 else UiStyle.LIGHT, false)
-	var chars := int((r.size.x - 12) / 6)
-	var lines := _wrap(String(order.get("text", "")).to_upper(), chars)
+	var lines := UiStyle.wrap_lines(String(order.get("text", "")).to_upper(), int(r.size.x) - 12, 2)
 	var y := r.position.y + 17
-	for line in lines.slice(0, 2):
+	for line in lines:
 		UiStyle.text(self, Vector2(r.position.x + 6, y), line, ink, false)
 		y += 12
 	if order.has("needed"):
@@ -149,9 +145,7 @@ func _ledger(r: Rect2, cmd: Dictionary) -> void:
 		if y + 12 > r.end.y - 2:
 			break
 		UiStyle.text(self, Vector2(r.position.x + 6, y), "WK %d" % e.week, UiStyle.TEXT_DIM, false)
-		var t := String(e.text).to_upper()
-		if t.length() > chars:
-			t = t.left(chars - 1) + "."
+		var t := UiStyle.fit(String(e.text).to_upper(), chars)
 		UiStyle.text(self, Vector2(r.position.x + 42, y), t, UiStyle.GREEN if e.good else UiStyle.RED, false)
 		y += 12
 
@@ -160,22 +154,6 @@ static func _reason(r: String) -> String:
 	var words := {"suspect_charged": "a suspect charged", "murder": "a murder by the target gang",
 		"stash_raided": "a stash house raided"}
 	return words.get(r, r.replace("_", " "))
-
-
-static func _wrap(s: String, chars: int) -> Array[String]:
-	var out: Array[String] = []
-	var line := ""
-	for w in s.split(" ", false):
-		if line == "":
-			line = w
-		elif (line + " " + w).length() <= chars:
-			line += " " + w
-		else:
-			out.append(line)
-			line = w
-	if line != "":
-		out.append(line)
-	return out
 
 
 func _mood_col(mood: String) -> Color:

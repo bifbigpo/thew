@@ -72,13 +72,6 @@ func _ready() -> void:
 	_refresh()
 
 
-func _closeup(title: String, placeholder: String) -> CloseupScreen:
-	var c := CloseupScreen.new()
-	c.title = title
-	c.placeholder = placeholder
-	return c
-
-
 func _add_section(id: StringName, node: Control) -> void:
 	node.position = Vector2.ZERO
 	node.size = _view.size
@@ -100,10 +93,6 @@ func show_section(id: StringName) -> void:
 	if _strip:
 		_strip.selected = id
 		_strip.queue_redraw()
-
-
-func current_section() -> StringName:
-	return _current
 
 
 func _on_end_week() -> void:

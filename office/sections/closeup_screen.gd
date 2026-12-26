@@ -3,6 +3,8 @@ extends Control
 ## Base for a section's close-up: a framed panel with a title bar. Sections
 ## that have no close-up yet show a placeholder line.
 
+const POPUP_ROW := 13   # row height of the lists that open on a click
+
 var title := ""
 var subtitle := ""
 var placeholder := ""
@@ -36,3 +38,13 @@ func _draw() -> void:
 		UiStyle.text(self, Vector2(panel.end.x - 6 - UiStyle.text_width(subtitle), panel.position.y + 5), subtitle, UiStyle.TEXT_DIM)
 	if placeholder != "":
 		UiStyle.text_centered(self, panel, panel.get_center().y - 4, placeholder, UiStyle.TEXT_DIM)
+
+
+## The option under a point of an open popup list, or -1. The popup is
+## {rect, options, rows (per column), col_w}: options run down each column.
+static func popup_index(popup: Dictionary, p: Vector2) -> int:
+	var r: Rect2 = popup.rect
+	var row := floori((p.y - r.position.y - 15) / POPUP_ROW)
+	if row < 0 or row >= int(popup.rows):
+		return -1
+	return int((p.x - r.position.x) / int(popup.col_w)) * int(popup.rows) + row

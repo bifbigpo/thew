@@ -76,7 +76,7 @@ func _give_ties(ctx: GameContext, person_id: String) -> void:
 	# corner kids have no partner or children of their own
 	var young: bool = _city(ctx).people[person_id].rank in d.young
 	var family: Array = range(d.family.size()).filter(func(i): return not young or not d.family[i].get("needs", "") in ["partner", "kid"])
-	InformantQueries.section(ctx).ties[person_id] = {"family": family[r.randi_range(0, family.size() - 1)],
+	InformantQueries.section(ctx).ties[person_id] = {"family": GameRng.pick(family, r),
 		"money": r.randi_range(0, d.money.size() - 1), "temper": r.randi_range(0, d.temper.size() - 1), "never": r.randf()}
 
 

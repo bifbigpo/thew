@@ -77,8 +77,8 @@ func _on_offer(ctx: GameContext, quality: float) -> void:
 	for o: Dictionary in s.officers.values() + s.candidates:
 		taken[o.name] = true
 	for attempt in 20:
-		name = "Det. %s %s" % [h.first_names[r.randi_range(0, h.first_names.size() - 1)],
-			h.last_names[r.randi_range(0, h.last_names.size() - 1)]]
+		name = "Det. %s %s" % [GameRng.pick(h.first_names, r),
+			GameRng.pick(h.last_names, r)]
 		if not taken.has(name):
 			break
 	var skills := {}
@@ -86,8 +86,8 @@ func _on_offer(ctx: GameContext, quality: float) -> void:
 		skills[skill] = clampi(r.randi_range(1, 5) + int(round(quality * float(h.quality_skill_bonus) * r.randf())), 1, 5)
 	var c := {
 		"id": "officer_%d" % s.next_officer, "name": name, "skills": skills,
-		"personality": h.personalities[r.randi_range(0, h.personalities.size() - 1)],
-		"flaw": h.flaws[r.randi_range(0, h.flaws.size() - 1)] if r.randf() < float(h.flaw_chance) * (1.0 - quality) else "",
+		"personality": GameRng.pick(h.personalities, r),
+		"flaw": GameRng.pick(h.flaws, r) if r.randf() < float(h.flaw_chance) * (1.0 - quality) else "",
 		"experience": int(round(quality * float(h.max_experience) * r.randf())),
 		"expires_week": ctx.state.week + int(h.offer_weeks),
 		"shift": String(StaffSchedule.data().default_shift),

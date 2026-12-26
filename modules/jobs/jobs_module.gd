@@ -234,14 +234,14 @@ func _do_follow(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 		leads.append("home")
 	if leads.is_empty():
 		return "Followed %s all week. Nothing new." % who
-	match leads[r.randi_range(0, leads.size() - 1)]:
+	match GameRng.pick(leads, r):
 		"stash":
 			var name: String = city.places[stash].name
 			ctx.bus.publish(&"evidence_found", {"kind": "stash_traffic", "place": stash,
 				"detail": "Followed %s here; they left with a bag" % who, "source": source})
 			return "Followed %s to %s. Looks like a stash house." % [who, name]
 		"meet":
-			var other: String = partners[r.randi_range(0, partners.size() - 1)]
+			var other: String = GameRng.pick(partners, r)
 			ctx.bus.publish(&"fact_learned", {"person": other, "class": "photo",
 				"value": "Photographed meeting %s, week %d" % [who, ctx.state.week], "source": source})
 			return "Followed %s to a meet and photographed who they met." % who
@@ -290,7 +290,6 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 	if person.status != "active":
 		return "Couldn't find them on the street."
 	var source := "arrest, %s" % _officer_name(ctx, w.officer)
-	state(ctx).custody[w.target] = {"week": ctx.state.week}
 	ctx.bus.publish(&"person_arrested", {"person": w.target})
 	ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "name", "value": person.name, "source": source})
 	ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "phone", "value": person.phone, "source": "seized phone"})

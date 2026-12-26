@@ -97,11 +97,11 @@ func test_diary_cells_and_blocks_line_up() -> void:
 
 
 func test_targets_wrap_to_fit_a_job_box() -> void:
-	var lines := StaffScreen.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 4)
+	var lines := UiStyle.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 4)
 	check(lines.size() >= 2, "wrapped: %s" % [lines])
 	for l in lines:
 		check(UiStyle.text_width(l) <= 54, "%s fits" % l)
-	var cut := StaffScreen.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 1)
+	var cut := UiStyle.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 1)
 	check_eq(cut.size(), 1, "one line when there's room for one")
 	check(cut[0].ends_with("."), "cut short with a full stop")
-	check(StaffScreen.wrap_lines("", 54, 3).is_empty(), "nothing for no target")
+	check(UiStyle.wrap_lines("", 54, 3).is_empty(), "nothing for no target")

@@ -144,17 +144,17 @@ func _add_relative(ctx: GameContext, kind: String, of: Array, lives_with: String
 	if kind == "partner":
 		var others: Array = city.people.keys()
 		others.sort()
-		last = city.people[others[r.randi_range(0, others.size() - 1)]].name.get_slice(" ", 1)
+		last = city.people[GameRng.pick(others, r)].name.get_slice(" ", 1)
 	var names: Array = d.women if women else d.men
 	var name := ""
 	var tries := 0
 	while name == "" or (tries < 40 and city.people.values().any(func(p): return p.name == name)):
-		name = "%s %s" % [names[r.randi_range(0, names.size() - 1)], last]
+		name = "%s %s" % [GameRng.pick(names, r), last]
 		tries += 1
 	var id := "rel_%d" % s.get_or_add("next_relative", 1)
 	s.next_relative += 1
 	ctx.bus.publish(&"outsider_wanted", {"id": id, "gang": member.gang, "rank": "family", "result": {}, "person": {
-		"name": name, "voice": d.voices[r.randi_range(0, d.voices.size() - 1)],
+		"name": name, "voice": GameRng.pick(d.voices, r),
 		"home": city.people[lives_with].home if lives_with != "" else ""}})
 	s.relatives[id] = {"kind": kind, "of": of.duplicate(), "lives_with": lives_with, "visits": 0, "told": []}
 
@@ -214,7 +214,7 @@ func _family_calls(ctx: GameContext) -> void:
 		var person: Dictionary = city.people[m]
 		if person.status != "active" or r.randf() >= float(d.leader_call_chance if person.rank == "leader" else d.call_chance):
 			continue
-		var relative: String = callers[m][r.randi_range(0, callers[m].size() - 1)]
+		var relative: String = GameRng.pick(callers[m], r)
 		var said := _script(ctx, m, relative)
 		ctx.bus.publish(&"call_wanted", {"call": {"day": r.randi_range(1, 7), "minute": r.randi_range(480, 1380),
 			"from": relative, "to": m, "topic": "family", "pertinent": false, "mentions": said.mentions,
@@ -228,12 +228,12 @@ func _script(ctx: GameContext, member: String, relative: String) -> Dictionary:
 	var r := rng(ctx)
 	var kind: String = FamilyQueries.section(ctx).relatives[relative].kind
 	var words := {"name": city.people[member].name.get_slice(" ", 0)}
-	var opening: Array = _pick(d.story[kind], r)
+	var opening: Array = GameRng.pick(d.story[kind], r)
 	var out := {"lines": opening, "mentions": []}
 	if r.randf() < float(d.clue_chance):
 		var options := _clues(ctx, member)
 		if not options.is_empty():
-			var clue: Dictionary = _pick(options, r)
+			var clue: Dictionary = GameRng.pick(options, r)
 			words.merge(clue.words)
 			# their greeting first, so it's plain who is ringing
 			out.lines = opening.slice(0, 2) + clue.lines
@@ -251,19 +251,19 @@ func _clues(ctx: GameContext, member: String) -> Array:
 	var out := []
 	var roles: Array = d.role.filter(func(l): return me.rank in l.roles)
 	if not roles.is_empty():
-		out.append({"lines": _pick(roles, r).lines, "words": {}, "mentions": []})
+		out.append({"lines": GameRng.pick(roles, r).lines, "words": {}, "mentions": []})
 	var place := _haunt(city, member)
 	if place != "":
-		out.append({"lines": _pick(d.location, r), "words": {"place": city.places[place].name}, "mentions": [place]})
+		out.append({"lines": GameRng.pick(d.location, r), "words": {"place": city.places[place].name}, "mentions": [place]})
 	for hit: Dictionary in ctx.state.section(&"gang_war").get("hits", []):
 		if hit.week != ctx.state.week or not hit.killed:
 			continue
 		if hit.enforcer == member:
-			out.append({"lines": _pick(d.activity.killed, r), "mentions": [hit.place],
+			out.append({"lines": GameRng.pick(d.activity.killed, r), "mentions": [hit.place],
 				"words": {"day": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][int(hit.day) - 1],
 					"place": city.places[hit.place].name}})
 		elif city.people[hit.victim].gang == me.gang and not city.people[hit.victim].rank in GangBuilder.CIVILIANS and hit.gang != me.gang:
-			out.append({"lines": _pick(d.activity.lost, r), "words": {"victim": city.people[hit.victim].name.get_slice(" ", 0)}, "mentions": []})
+			out.append({"lines": GameRng.pick(d.activity.lost, r), "words": {"victim": city.people[hit.victim].name.get_slice(" ", 0)}, "mentions": []})
 	return out
 
 
@@ -295,7 +295,7 @@ func _talk(ctx: GameContext, p: Dictionary) -> String:
 		+ float(d.talk.per_visit) * int(record.visits) + (float(d.talk.grieving) if not murder.is_empty() else 0.0)
 	record.visits = int(record.visits) + 1
 	if rng(ctx).randf() >= minf(chance, float(d.talk.max)):
-		return "%s %s." % [who, _pick(d.refusals, rng(ctx))]
+		return "%s %s." % [who, GameRng.pick(d.refusals, rng(ctx))]
 	var source := "%s, via %s" % [who, p.officer_name]
 	var said := _tell_murder(ctx, murder, record, source) if not murder.is_empty() else _tell_life(ctx, member, record, source)
 	return "%s talked, but had nothing more to tell." % who if said == "" else "%s talked. %s" % [who, said]
@@ -359,10 +359,6 @@ func _tell_murder(ctx: GameContext, murder: Dictionary, record: Dictionary, sour
 			ctx.bus.publish(&"fact_learned", {"person": boss, "class": "street_name", "value": name, "source": source})
 		return "Says %s worked for someone called %s." % [first, name]
 	return ""
-
-
-static func _pick(list: Array, r: RandomNumberGenerator) -> Variant:
-	return list[r.randi_range(0, list.size() - 1)]
 
 
 func _k(ctx: GameContext) -> Dictionary:
