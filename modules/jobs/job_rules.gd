@@ -36,6 +36,8 @@ static func check(ctx: GameContext, job_id: String, target: String) -> String:
 				return "The unit doesn't know that place."
 			if not knowledge.places[target].kind in j.place_kinds:
 				return "%s can't be done at a %s." % [j.name, knowledge.places[target].kind.replace("_", " ")]
+			if KnowledgeQueries.is_raided(knowledge.places[target]):
+				return "The unit raided it, and the gang has moved out."
 		"person":
 			if not knowledge.people.has(target):
 				return "The unit doesn't know that person."

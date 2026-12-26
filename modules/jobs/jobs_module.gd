@@ -34,14 +34,15 @@ extends GameModule
 ##                 phone called or was called by in recent weeks, with counts.
 ##
 ## A job marked "module" in jobs.json belongs to that module: the job is
-## announced with run_job {officer, officer_name, job, target, summary} and the
-## module fills in summary. It can add checks on the "job_check" pipeline
+## announced with run_job {officer, officer_name, job, target, summary, paid} and
+## the module fills in summary, and sets paid to false if no money changed hands. It can add checks on the "job_check" pipeline
 ## (value: the reason it can't be done, "" if it can; context {job, target}).
 ##
 ## Each officer's actions sit on the weekly schedule (StaffSchedule) and are
 ## resolved in time order, so an earlier job's findings count for a later one.
 ## An officer short of sleep works at the schedule's tired effect.
-## Jobs with a money_cost publish money_spent when they succeed; the budget
+## Jobs with a money_cost publish money_spent when they succeed and someone was
+## there to pay; the budget
 ## module, if on, records it, and JobCommands.plan checks there is money.
 ##
 ## State section "jobs":
@@ -130,13 +131,14 @@ func _resolve(ctx: GameContext) -> void:
 			result.success = true
 			if w.job.has("module"):
 				var run := {"officer": w.officer, "officer_name": officer.name, "job": w.job.id,
-					"target": w.target, "summary": ""}
+					"target": w.target, "summary": "", "paid": true}
 				ctx.bus.publish(&"run_job", run)
 				result.summary = run.summary if run.summary != "" else "Nothing came of it."
+				w.paid = run.paid
 			else:
 				result.summary = call("_do_" + w.job.id, ctx, w, buys)
 			var money := JobRules.cost(ctx, w.job.id, w.target)
-			if money > 0 and not result.summary.begins_with("Nobody"):
+			if money > 0 and w.get("paid", true):
 				ctx.bus.publish(&"money_spent", {"amount": money, "reason": w.job.name})
 		results.append(result)
 	state(ctx).last_results = results
@@ -147,6 +149,7 @@ func _do_hand_to_hand(ctx: GameContext, w: Dictionary, buys: Dictionary) -> Stri
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var sellers := _sellers_at(city, w.target)
 	if sellers.is_empty():
+		w.paid = false
 		return "Nobody is selling at %s right now." % city.places[w.target].name
 	var source := "hand-to-hand, %s" % _officer_name(ctx, w.officer)
 	ctx.bus.publish(&"evidence_found", {"kind": "buy", "place": w.target,

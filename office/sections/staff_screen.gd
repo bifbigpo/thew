@@ -48,12 +48,19 @@ func _ready() -> void:
 func refresh() -> void:
 	subtitle = ""
 	placeholder = ""
+	# whatever was half done belongs to the plan as it was
+	_popup = {}
+	_carry = {}
+	_drag = {}
+	_confirm_dismiss = false
 	if not Game.ctx.has_module(&"staff"):
 		placeholder = "Staff module is switched off."
 	else:
 		var ids := _officer_ids()
 		if not ids.has(_selected):
 			_selected = ids[0] if not ids.is_empty() else ""
+		if _selected == "":
+			_mode = "hire"   # an empty squad can only hire
 		subtitle = "WEEK %d PLAN" % Game.ctx.state.week
 	queue_redraw()
 
@@ -332,7 +339,7 @@ func _act(h: Dictionary) -> void:
 			if _status == "":
 				_status = "The office has a coffee machine. Tired officers lose less."
 		"hire":
-			_mode = "plan" if _mode == "hire" else "hire"
+			_mode = "plan" if _mode == "hire" and _selected != "" else "hire"
 			_status = ""
 			_carry = {}
 		"hire_candidate":
@@ -410,7 +417,7 @@ func _draw() -> void:
 	super()
 	_hits.clear()
 	_hint = ""
-	if not Game.ctx.has_module(&"staff") or _selected == "":
+	if not Game.ctx.has_module(&"staff"):
 		return
 	var r := content_rect()
 	_draw_roster(Rect2(r.position, Vector2(ROSTER_W, r.size.y - 14)))

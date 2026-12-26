@@ -312,7 +312,7 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 	for place_id: String in place_ids:
 		var p: Dictionary = places[place_id]
 		var place_title := String(p.get("kind", "place")).replace("_", " ")
-		if p.get("abandoned", false):
+		if KnowledgeQueries.is_raided(p):
 			place_title = "abandoned"
 		out.append({"id": "place/" + place_id, "kind": "place", "title": place_title,
 			"line": String(p.get("name", "")), "detail": "%s: %s%s" % [p.get("kind", "place"), p.get("name", ""),

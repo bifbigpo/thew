@@ -84,8 +84,7 @@ func new_game(ctx: GameContext) -> void:
 			"recruit_cost": int(gang.get("recruit_cost", 0)), "enforcer_cost": int(gang.get("enforcer_cost", 0)),
 			"max_enforcers": int(gang.structure.enforcers[1]), "prefix": gang.get("id_prefix", ""),
 			"weekly_costs": gang.get("weekly_costs", {}).duplicate(true),
-			"comms_style": gang.get("comms_style", "lazy"), "cautious_until": 0,
-			"stash_value": int(gang.get("stash_value", 800))}
+			"comms_style": gang.get("comms_style", "lazy"), "cautious_until": 0}
 		var built := GangBuilder.build(gang, rng(ctx), used)
 		s.places.merge(built.places)
 		var ids: Array = built.people.keys()
@@ -360,9 +359,9 @@ func _on_gang_action(ctx: GameContext, p: Dictionary) -> void:
 func _on_stash_raided(ctx: GameContext, p: Dictionary) -> void:
 	var s := state(ctx)
 	var gang: Dictionary = s.gangs[p.gang]
-	gang.money -= int(gang.stash_value)
-	s.spending.append({"week": p.week, "gang": p.gang, "kind": "stash seized", "amount": int(gang.stash_value)})
-	gang.cautious_until = p.week + int(Content.load_json("res://content/raids/raids.json").get("caution_weeks", 3))
+	gang.money -= int(p.seized)
+	s.spending.append({"week": p.week, "gang": p.gang, "kind": "stash seized", "amount": int(p.seized)})
+	gang.cautious_until = p.week + int(p.caution_weeks)
 	# The gang moves the stash (Liam, 2026-12-19): a new house, same runner.
 	var old: Dictionary = s.places[p.place]
 	var n := 2

@@ -198,9 +198,8 @@ static func location_ids(k: Dictionary) -> Array:
 
 
 static func place_kind(place: Dictionary) -> String:
-	if place.get("abandoned", false):
-		return "abandoned " + String(place.get("kind", "place")).replace("_", " ")
-	return String(place.get("kind", "place")).replace("_", " ")
+	var kind := String(place.get("kind", "place")).replace("_", " ")
+	return "abandoned " + kind if KnowledgeQueries.is_raided(place) else kind
 
 
 ## People the unit has tied to a place through evidence there.
@@ -227,6 +226,20 @@ static func crimes_at(k: Dictionary, place_id: String) -> Array:
 	return out
 
 
+## Rows in week order, keeping the order given within a week (sort_custom
+## doesn't). week_of says which week a row is from.
+static func by_week(rows: Array, week_of: Callable) -> Array:
+	var weeks := {}
+	for row: Dictionary in rows:
+		weeks.get_or_add(int(week_of.call(row)), []).append(row)
+	var order := weeks.keys()
+	order.sort()
+	var out: Array = []
+	for week: int in order:
+		out.append_array(weeks[week])
+	return out
+
+
 ## Everything learned at a place, oldest first. Each: {week, text}
 static func place_history(k: Dictionary, place_id: String) -> Array:
 	var out: Array = []
@@ -246,8 +259,7 @@ static func place_history(k: Dictionary, place_id: String) -> Array:
 	for c: Dictionary in crimes_at(k, place_id):
 		var segs := crime_segs(k, c)
 		out.append({"week": int(c.get("week", 0)), "text": seg_text(segs), "segs": segs})
-	out.sort_custom(func(a, b): return a.week < b.week)
-	return out
+	return by_week(out, func(row): return row.week)
 
 
 ## Everything learned about a person, oldest first: facts and evidence.
@@ -268,8 +280,7 @@ static func history(k: Dictionary, person_id: String) -> Array:
 			segs.append(at)
 		segs.append([", %s (%s)" % [e.get("detail", ""), e.get("source", "")], null])
 		out.append({"week": int(e.get("week", 0)), "text": seg_text(segs), "segs": segs})
-	out.sort_custom(func(a, b): return a.week < b.week)
-	return out
+	return by_week(out, func(row): return row.week)
 
 
 # ---------------------------------------------------------------- input
@@ -509,7 +520,7 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	var hist := history(k, id)
 	if Game.ctx.has_module(&"roles"):
 		hist.append_array(role_history(Game.ctx, id))
-		hist.sort_custom(func(a, b): return a.week < b.week)
+		hist = by_week(hist, func(row): return row.week)
 	hist.reverse()  # newest at the top
 	_page_scroll = clampi(_page_scroll, 0, maxi(0, hist.size() - 1))
 	for i in range(_page_scroll, hist.size()):
@@ -947,7 +958,8 @@ func _draw_evidence(r: Rect2) -> void:
 			notes.append("no tests run yet")
 		rows.append({"key": "item/" + id, "picture": EvidencePictures.for_item(id, it), "notes": notes, "cells": [int(it.get("week", 0)), String(it.get("label", "item")), String(it.get("where", "")),
 			", ".join(tags) if not tags.is_empty() else "no tests run yet"]})
-	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
+	rows = by_week(rows, func(row): return row.cells[0])
+	rows.reverse()  # newest at the top
 	if not rows.is_empty() and not rows.any(func(row): return row.key == _focus):
 		_focus = rows[0].key
 	_table(list, "EVIDENCE (%d)" % rows.size(), ["WK", "WHAT", "WHO / WHERE", "DETAIL"], [24, 92, 120, 0], rows, "evidence")
@@ -1002,7 +1014,8 @@ func _draw_crimes(r: Rect2) -> void:
 			[["victim ", null], victim if not victim.is_empty() else [String(c.get("victim_name", "unknown")), null],
 				[", " if written else (", scene searched" if c.get("searched", false) else ""), null],
 				["scene report", {"tab": "scene", "id": String(c.get("id", ""))}] if written else []]]})
-	rows.sort_custom(func(a, b): return a.cells[0] > b.cells[0])
+	rows = by_week(rows, func(row): return row.cells[0])
+	rows.reverse()  # newest at the top
 	_table(r, "CRIMES (%d)" % rows.size(), ["WK", "CRIME", "WHERE", "DETAIL"], [24, 60, 150, 0], rows)
 
 

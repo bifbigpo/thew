@@ -188,6 +188,6 @@ func _unraided_stash(ctx: GameContext) -> String:
 	var ids: Array = places.keys()
 	ids.sort()
 	for p: String in ids:
-		if places[p].kind == "stash_house" and not places[p].evidence.any(func(e): return e.kind == "raided"):
+		if places[p].kind == "stash_house" and not KnowledgeQueries.is_raided(places[p]):
 			return p
 	return ""

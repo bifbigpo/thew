@@ -61,11 +61,11 @@ skipped with a warning.
 
 | Module | What it does |
 | --- | --- |
-| `city_sim` | The gangs in the city (the target and its rivals, listed in `content/city/setup.json`), each generated from the structure and name pools in `content/gangs/` (leader, right hand, enforcers, captains, lieutenants, stash runners, and five-person corner crews), with phones. Jailed corner bosses and lieutenants are replaced from below from `content/gangs/`, and the calls it makes each week from `content/city/call_topics.json`. Things a gang really does (`gang_action` events) become calls worded from `content/city/lingo.json` in the gang's `comms_style` (smart, lazy or dumb), or no call |
+| `city_sim` | The gangs in the city (the target and its rivals, listed in `content/city/setup.json`), each generated from the structure and name pools in `content/gangs/` (leader, right hand, enforcers, captains, lieutenants, stash runners, and five-person corner crews), with phones. Jailed corner bosses and lieutenants are replaced from below, and the calls the gangs make each week come from `content/city/call_topics.json`. Things a gang really does (`gang_action` events) become calls worded from `content/city/lingo.json` in the gang's `comms_style` (smart, lazy or dumb), or no call |
 | `gang_war` | Wars between gangs (`wars` in `content/city/setup.json`): leaders authorise hits by enforcers on a rival corner, emptied corners change hands and are restaffed, aggressive leaders hire muscle, and a side that loses 40% of its corners gives up. Off means no war |
 | `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. A weekly schedule (`content/staff/schedule.json`, `StaffSchedule`): a day shift (08-18) or night shift (20-06, +10% pay) on weekdays, jobs placed on a midnight-to-midnight diary, hours off shift paid as overtime at 1.5x, and jobs done short of sleep (under 8 hours off in the 24 before) at 70% effect, 85% with an office coffee machine. Traits in `content/staff/traits.json` (driven: one free overtime hour a day). Hiring (`content/staff/hiring.json`): candidates offered by command, limited team slots, `StaffCommands.hire` / `dismiss`, and every officer's weekly wage paid from the budget |
 | `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
-| `jobs` | Gives each job its hours and resolves the week's jobs in time order:  hand-to-hands, photos, stop and ID, following suspects, arrests (then charge, with charges the DA picks from the evidence in `content/jobs/charges.json`, or release), asking narcotics (about the gang or a known person), record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
+| `jobs` | Gives each job its hours and resolves the week's jobs in time order: hand-to-hands, photos, stop and ID, following suspects, arrests (then charge, with charges the DA picks from the evidence in `content/jobs/charges.json`, or release), asking narcotics (about the gang or a known person), record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
 | `budget` | The unit's money (`content/budget/budget.json`): weekly funds, and spending recorded from `money_spent` events. Off means nothing costs money |
 | `evidence` | Physical evidence with hidden tags (`content/evidence/evidence.json`): enforcers' guns carry their prints and crimes, murders can leave casings or the gun at the scene, and shooters dump guns by smarts (ocean, drain, or keep). Adds the jobs visit the scene, search for the weapon, lab prints, print match and ballistics. Off means no evidence and those jobs are refused |
 | `scene_reports` | The report an officer writes when they visit a murder scene (`content/scenes/scenes.json`): the street, the victim, how it was done, witnesses and what was recovered. The clues are true: the shooter's looks match their photo, the voice matches the wire, the car is one the gang owns. Opened from CRIMES in the case files, the murder's card on the board or the sergeant's notes. Off means no reports |
@@ -74,7 +74,7 @@ skipped with a warning.
 | `informants` | Turning people into sources (`content/informants/informants.json`): a loyalty score for every gang member, worn down by family, money, temper, charges and evidence; the flip job on anyone held (facing murder they give up who ordered it and still go to prison, otherwise they become an informant); addict informants found on a corner and paid; meetings about one topic or everything; and gangs that find out and kill them (dumb, lazy) or make them disappear (smart). Off means nobody talks |
 | `families` | Gang members' families (`content/families/families.json`): everyone has some of a mother, father, partner, siblings and kids (corner kids only parents and siblings), and some members are brothers or cousins. Calls with family are story or give away something true (a role, a place, a killing). The unit finds relatives on the wire, at a suspect's address, or as a murder victim's next of kin, and the "Talk to family" job gets one true detail at a time. Off means no families |
 | `witnesses` | People who saw a murder (`content/witnesses/witnesses.json`), named from the scene report. "Win over a witness" gets a statement against the shooter (+2 probable cause). While the shooter is free the gang may threaten an unprotected witness, who then takes it back, or have them killed; protection costs $100 a week. Off means nobody to go back to |
-| `command` | The chain of command (`content/command/command.json`): satisfaction 0-100 moved by events (charges up, murders down), weekly officer offers that come more often and better the happier command is, goals that raise or cut satisfaction, and weekly funds scaled by satisfaction (-50% to +50%). The staff module turns offers into candidates. Off means no offers Command also sometimes asks for a showy stash raid that may hurt the case |
+| `command` | The chain of command (`content/command/command.json`): satisfaction 0-100 moved by events (charges up, murders down), weekly officer offers that come more often and better the happier command is, goals that raise or cut satisfaction, and weekly funds scaled by satisfaction (-50% to +50%). The staff module turns offers into candidates. Command also sometimes asks for a showy stash raid that may hurt the case. Off means no offers |
 | `raids` | Stash house raids (`content/raids/raids.json`): probable cause on a place from photos of stash traffic, then pole cameras and trash pulls, a search warrant, and the raid, which seizes the stash, arrests the runner and makes the gang talk more carefully for a few weeks. Off means no raids |
 | `weekly_report` | The sergeant's notes on each week: what each officer's actions came to, the player's own moves (charges, releases, taps, hires), murders reported, the wire, command and money. Pops up after End Week (`office/report_popup.gd`) and is kept, every week, in the case files' REPORTS tab. Listens only, so any other module can be off. Off means no notes |
 | `debug_log` | Example module that prints each phase. Off by default |
@@ -139,11 +139,12 @@ lieutenant's face follows its mood, with a satisfaction bar, the current goal
 and any request from upstairs, and a ledger of what moved its mood.
 
 The case files (`office/sections/files_screen.gd`) are a manila folder with
-three tabs: suspects (each known person's file: photo, PC, custody and tap
+five tabs: suspects (each known person's file: photo, PC, custody and tap
 stamps, every detail class with the week and source it came from, and a
-history), evidence (everything collected; click a row for its picture and what
-it shows), and crimes
-(incidents the unit knows of). Everything comes from the knowledge state, so
+history), locations (every known place, its probable cause and who was seen
+there), evidence (everything collected; click a row for its picture and what
+it shows), crimes (incidents the unit knows of, with scene reports) and
+reports (the sergeant's notes on each week). Everything comes from the knowledge state, so
 the files only show what the unit has learned.
 
 The wire room (`office/sections/wire_screen.gd`) is a computer screen:
@@ -180,12 +181,11 @@ portraits snap to it automatically. After redrawing any art in Python, snap
 it with `python3 tools/art/apply_palette.py <image.png>...`. To rebuild the
 palette itself from sample art: `python3 tools/art/build_palette.py <images>`.
 
-The game shows the art through a graded copy of the palette, picked by
-`GamePalette.VARIANT` (now `""`, the base colours; `"grime"` and `"neon"` are also there).
+The game shows the art through a graded copy of the palette, picked in the
+options menu (`GamePalette.VARIANTS`: standard, grime and neon).
 Each base colour is swapped for the entry at the same index, so art stays
 drawn in the base palette and a new look is one swatch. Make one with
-`python3 tools/art/grade_palette.py grime`; set `VARIANT` to `""` for the
-base colours.
+`python3 tools/art/grade_palette.py <name>` and add it to `VARIANTS`.
 
 To screenshot the office
 screens (needs a display, for example xvfb-run):

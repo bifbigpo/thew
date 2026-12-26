@@ -129,14 +129,7 @@ func _ledger(r: Rect2, cmd: Dictionary) -> void:
 	UiStyle.frame(self, r, UiStyle.EDGE)
 	UiStyle.text(self, r.position + Vector2(6, 4), "WHAT COMMAND THINKS OF YOU", UiStyle.TEXT_DIM, false)
 	var y := r.position.y + 18
-	var entries: Array = []
-	for h: Dictionary in cmd.get("history", []):
-		entries.append({"week": int(h.get("week", 0)), "text": "%+d  %s" % [int(h.get("change", 0)), _reason(String(h.get("reason", "")))], "good": int(h.get("change", 0)) >= 0})
-	for g: Dictionary in cmd.get("goals_done", []):
-		entries.append({"week": int(g.get("week", 0)), "text": "%s: %s" % ["MET" if g.get("met", false) else "MISSED", String(g.get("text", ""))], "good": g.get("met", false)})
-	for q: Dictionary in cmd.get("requests_done", []):
-		entries.append({"week": int(q.get("week", 0)), "text": "%s: %s" % ["DONE" if q.get("met", false) else "IGNORED", String(q.get("text", ""))], "good": q.get("met", false)})
-	entries.sort_custom(func(a, b): return a.week > b.week)
+	var entries := ledger(cmd)
 	if entries.is_empty():
 		UiStyle.text(self, Vector2(r.position.x + 6, y), "NOTHING YET. IT'S EARLY DAYS.", UiStyle.TEXT_DIM, false)
 		return
@@ -148,6 +141,17 @@ func _ledger(r: Rect2, cmd: Dictionary) -> void:
 		var t := UiStyle.fit(String(e.text).to_upper(), chars)
 		UiStyle.text(self, Vector2(r.position.x + 42, y), t, UiStyle.GREEN if e.good else UiStyle.RED, false)
 		y += 12
+
+
+## Everything that moved command's mood, newest first: [{week, text, good}].
+## Goals and requests are in the history too, so nothing is listed twice.
+static func ledger(cmd: Dictionary) -> Array:
+	var out: Array = []
+	for h: Dictionary in cmd.get("history", []):
+		var change := int(h.get("change", 0))
+		out.append({"week": int(h.get("week", 0)), "text": "%+d  %s" % [change, _reason(String(h.get("reason", "")))], "good": change >= 0})
+	out.reverse()
+	return out
 
 
 static func _reason(r: String) -> String:

@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays a captain's tap for a few weeks, tags role clues and saves shots of the
 ## wire, board, files and staff screens to /tmp. Needs a display:
 ##   xvfb-run -a godot --rendering-driver opengl3 --script res://tools/roles_screenshots.gd
-const SEED := 2   # a game where the enforcer's name comes up on the wire
+const SEED := 3   # a game where the enforcer's name comes up on the wire
 var frames := 0
 var office: Control
 var ctx: GameContext

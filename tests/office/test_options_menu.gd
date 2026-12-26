@@ -111,3 +111,14 @@ func test_palette_switch_recolours_and_persists() -> void:
 	Settings.set_value("graphics", "palette", before)
 	GamePalette.set_variant(before)
 	menu.free()
+
+
+func test_links_follow_the_palette() -> void:
+	var before: String = GamePalette.variant
+	GamePalette.set_variant("")
+	var standard := UiStyle.LINK
+	GamePalette.set_variant("neon")
+	check_eq(UiStyle.LINK, GamePalette.snap(Color("7a1424")), "links are drawn in the shown palette")
+	GamePalette.set_variant("")
+	check_eq(UiStyle.LINK, standard, "and back")
+	GamePalette.set_variant(before)

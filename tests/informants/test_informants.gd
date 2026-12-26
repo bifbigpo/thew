@@ -183,3 +183,21 @@ func test_informant_jobs_show_on_the_file_and_the_staff_screen() -> void:
 	ctx.end_week()
 	var results: Array = ctx.state.section(&"jobs").last_results
 	check(results.any(func(r): return r.job == "debrief_informant" and r.success), "%s" % [results])
+
+
+func test_an_addict_who_does_not_show_is_not_paid() -> void:
+	JobRules._data = JobRules.data().duplicate(true)
+	JobRules._data.base_chance = 1.0
+	JobRules._data.max_chance = 1.0
+	var ctx := _game()
+	_run(ctx, "find_informant", CORNER)
+	var addict: String = InformantQueries.all_active(ctx)[0]
+	var target := InformantQueries.target(addict, InformantQueries.ALL)
+	check_eq(JobCommands.plan(ctx, "ruiz", "debrief_informant", target), "", "plan the meeting")
+	_city(ctx).people[addict].status = "jailed"
+	ctx.end_week()
+	var result: Dictionary = ctx.state.section(&"jobs").last_results[0]
+	check(result.summary.contains("didn't show"), "nobody there: %s" % result.summary)
+	var name: String = JobRules.job("debrief_informant").name
+	check(not ctx.state.section(&"budget").ledger.any(func(e): return e.reason == name), "so nobody is paid")
+	JobRules._data = {}

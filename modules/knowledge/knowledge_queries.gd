@@ -78,6 +78,11 @@ static func _pc_parts(evidence: Array) -> Array[Dictionary]:
 	return out
 
 
+## The unit has raided this place, so the gang has left it.
+static func is_raided(place: Dictionary) -> bool:
+	return place.get("evidence", []).any(func(e): return e.kind == "raided")
+
+
 ## Enough evidence for an arrest or a subpoena.
 static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
 	return probable_cause(knowledge, person_id) >= int(pc_rules().threshold)

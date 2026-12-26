@@ -12,8 +12,8 @@ extends GameModule
 ##   trash_pull       needs place PC. Finds baggies and residue at trash_find_chance.
 ##   search_warrant   needs warrant_threshold points on the place.
 ##   execute_warrant  needs a warrant. Seizes the stash, arrests whoever runs it,
-##                    and publishes stash_raided {place, gang, week}: the gang loses
-##                    the stash and goes cautious for caution_weeks (city_sim).
+##                    and publishes stash_raided {place, gang, week, seized, caution_weeks}: the
+##                    gang loses the stash (stash_value) and goes cautious (city_sim).
 ##
 ## State section "raids":
 ##   cameras   place -> last week the camera runs
@@ -98,7 +98,8 @@ func _do_execute_warrant(ctx: GameContext, p: Dictionary) -> String:
 	s.warrants.erase(p.target)
 	var runner := _runner(ctx, p.target)
 	var source := "raid, %s" % p.officer_name
-	ctx.bus.publish(&"stash_raided", {"place": p.target, "gang": city.places[p.target].gang, "week": ctx.state.week})
+	ctx.bus.publish(&"stash_raided", {"place": p.target, "gang": city.places[p.target].gang, "week": ctx.state.week,
+		"seized": int(rules().stash_value), "caution_weeks": int(rules().caution_weeks)})
 	ctx.bus.publish(&"evidence_found", {"kind": "raided", "place": p.target, "detail": "Raided; stash seized", "source": source})
 	s.raids.append({"week": ctx.state.week, "place": p.target, "arrested": runner})
 	if runner == "":
