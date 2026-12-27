@@ -368,3 +368,32 @@ func test_wire_evidence_survives_save_and_load() -> void:
 	WiretapEvidence.sync(other)
 	check_eq(_pc(other, LT), pc, "same score, still thrown out")
 	DirAccess.remove_absolute("user://wire_test.json")
+
+
+## Liam, 2026-12-27: each turn the wire is monitored brings another set.
+func test_every_monitored_week_brings_a_new_set_even_when_tired() -> void:
+	for seed_value in 6:
+		var ctx := GameContext.create(ModuleLoader.read_enabled())
+		ctx.new_game(seed_value + 1)
+		_tap(ctx, LT)
+		for n in 3:
+			_city(ctx).people[LT].status = "active"   # whatever the war does
+			ctx.state.section(&"knowledge").incidents.clear()
+			# straight after a very long day, so the officer is tired
+			var staff := ctx.state.section(&"staff")
+			staff.assignments["ruiz"] = [{"job": "stop_and_id", "target": "corner_1_1_1", "hours": 20, "day": 1, "start": 0},
+				{"job": "monitor_wire", "target": LT, "hours": 10, "day": 1, "start": 20}]
+			check(StaffSchedule.is_tired(staff.officers.ruiz, staff.assignments.ruiz, staff.assignments.ruiz[1]), "tired")
+			var week: int = ctx.state.week
+			ctx.end_week()
+			var got := WiretapQueries.intercepts_for_week(_w(ctx), week)
+			check(got.size() >= 5 and got.size() <= 10, "seed %d week %d: %d heard" % [seed_value + 1, week, got.size()])
+
+
+func test_a_phone_goes_silent_when_its_owner_is_held() -> void:
+	var ctx := GameContext.create(ModuleLoader.read_enabled())
+	ctx.new_game(3)
+	_tap(ctx, LT)
+	check_eq(JobRules.check(ctx, "monitor_wire", LT), "", "can be monitored")
+	ctx.bus.publish(&"person_arrested", {"person": LT})
+	check(JobRules.check(ctx, "monitor_wire", LT).contains("silent"), "and says why not once they're held")

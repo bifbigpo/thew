@@ -10,7 +10,9 @@ extends GameModule
 ## Jobs (jobs.json, "module": "wiretap"), on a known person:
 ##   tap_warrant   writes the affidavit; see WiretapWarrants. Takes the week.
 ##   monitor_wire  an officer sits on the person's live taps this week. A live
-##                 tap nobody monitors records nothing that week.
+##                 tap nobody monitors records nothing that week. Every week
+##                 monitored brings a new set of calls (Liam, 2026-12-27): it
+##                 can't fail, unless they are locked up or dead.
 ## Each live tap costs weekly_cost a week from the budget (money_spent). A tap
 ## ends after the last week its warrant runs; the judge's length is final.
 ## Rules in content/wiretap/wiretap.json; wording in content/wiretap/routine.json
@@ -89,6 +91,9 @@ func _check(ctx: GameContext, reason: Variant, c: Dictionary) -> Variant:
 		"monitor_wire":
 			if WiretapQueries.live_taps_of(state(ctx), c.target, ctx.state.week).is_empty():
 				return "There's no live tap on them this week."
+			var gone := ChargeRules.off_street(ctx, c.target)
+			if gone != "":
+				return "Their phone is silent. " + gone
 	return reason
 
 

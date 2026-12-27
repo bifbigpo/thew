@@ -120,7 +120,7 @@ func _resolve(ctx: GameContext) -> void:
 			"tired": w.effect < 1.0}
 		if problem != "":
 			result.summary = problem
-		elif rng(ctx).randf() >= JobRules.chance(officer, w.job) * w.effect:
+		elif not w.job.get("never_fails", false) and rng(ctx).randf() >= JobRules.chance(officer, w.job) * w.effect:
 			result.summary = "Came back with nothing, too tired to see straight." if w.effect < 1.0 else "Came back with nothing."
 		else:
 			result.success = true
