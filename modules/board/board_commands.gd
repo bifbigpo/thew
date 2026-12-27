@@ -80,9 +80,14 @@ static func place_role(ctx: GameContext, person_id: String, role: String) -> boo
 		free = fits.filter(func(slot): return not ctx.has_module(&"roles") or RolesQueries.confirmed(ctx, in_slot(ctx, slot)) != role)
 	if free.is_empty():
 		return false
-	# out of any wrong slot first, so nobody is swapped into it
+	return settle(ctx, free[0], person_id)
+
+
+## Puts someone in a slot that is theirs by right. Whoever was there comes
+## loose; they aren't swapped into the slot this person leaves.
+static func settle(ctx: GameContext, slot_id: String, person_id: String) -> bool:
 	_s(ctx).slots.erase(slot_of(ctx, person_id))
-	return place(ctx, free[0], person_id)
+	return place(ctx, slot_id, person_id)
 
 
 ## Takes a card out of the chart and leaves it loose at pos.

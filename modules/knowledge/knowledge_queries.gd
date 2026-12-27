@@ -13,6 +13,33 @@ static func fact(knowledge: Dictionary, person_id: String, info_class: String) -
 	return str(knowledge.people[person_id].facts[info_class].value)
 
 
+## How the files word the jobs seen on the street, as "<job> at <place>".
+const POST_NAMES := {
+	"corner_boss": "Corner boss", "money_taker": "Takes the money and signals",
+	"runner": "Fetches from the street stash", "lookout": "Lookout",
+	"stash_runner": "Runs the stash house",
+}
+
+
+## The role on someone's file: {role (rank id), place (id, or "" if the file
+## doesn't say where)}, or {} if it isn't known.
+static func role_of(knowledge: Dictionary, person_id: String) -> Dictionary:
+	var value := fact(knowledge, person_id, "role")
+	if value == "":
+		return {}
+	var place := ""
+	for place_id: String in knowledge.places:
+		var at := " at " + String(knowledge.places[place_id].name)
+		if value.ends_with(at):
+			place = place_id
+			value = value.trim_suffix(at)
+			break
+	for rank: String in POST_NAMES:
+		if value == POST_NAMES[rank]:
+			return {"role": rank, "place": place}
+	return {"role": value.to_lower().replace(" ", "_"), "place": place}
+
+
 ## A photo identifies someone well enough to follow or listen to them.
 static func is_identified(knowledge: Dictionary, person_id: String) -> bool:
 	return knows(knowledge, person_id, "photo")

@@ -123,6 +123,7 @@ right-click a string to cut it. Yellow NAME HEARD cards under the suspects are
 names from the wire with no face yet: drop one on a suspect to match them. Drag empty cork or use the wheel to look
 around. The `board` module keeps slots, card positions and strings
 (`BoardCommands`); placements are the player's guess and never checked.
+PLACE KNOWN ROLES (`BoardRoles`) fills the chart with everyone whose role is on file.
 
 The squad screen (`office/sections/staff_screen.gd`) plans the week: pick an
 officer to see their week as a diary (Monday to Sunday, midnight to

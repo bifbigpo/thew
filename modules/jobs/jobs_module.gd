@@ -53,11 +53,6 @@ extends GameModule
 ##                 the gang "bailed" them or they are "jailed"
 
 const RECORD_ORDER: Array[String] = ["home", "car", "property"]
-const ROLE_NAMES := {
-	"corner_boss": "Corner boss", "money_taker": "Takes the money and signals",
-	"runner": "Fetches from the street stash", "lookout": "Lookout",
-	"stash_runner": "Runs the stash house",
-}
 
 
 func register(ctx: GameContext) -> void:
@@ -177,7 +172,7 @@ func _do_photos(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 		var person: Dictionary = city.people[person_id]
 		if person.works == w.target or person.runs == w.target:
 			ctx.bus.publish(&"fact_learned", {"person": person_id, "class": "role",
-				"value": "%s at %s" % [ROLE_NAMES.get(person.rank, person.rank), place_name], "source": source})
+				"value": "%s at %s" % [KnowledgeQueries.POST_NAMES.get(person.rank, person.rank), place_name], "source": source})
 	# A buy is caught on camera when the photos were being taken while it
 	# happened. One photographed-buy record per seller per corner per week.
 	var caught := false
