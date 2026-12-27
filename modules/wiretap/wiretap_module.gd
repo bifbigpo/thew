@@ -26,9 +26,12 @@ extends GameModule
 ##               person: the knowledge person id the warrant named. status: active, ended.
 ##               Active from started_week (the week after the paperwork).
 ##   monitored   person -> last week an officer monitored their taps
-##   intercepts  [{id, week, day, minute, medium, duration_seconds, tap_phone, other_phone, direction,
+##   intercepts  [{id, week, day, minute, pertinent, medium, duration_seconds, tap_phone, other_phone, direction,
 ##                voices {a, b}, speakers {a, b}, lines [{speaker, text, phrase_ids}], phrases [{id, text, options}],
 ##                names [street names said on the call], decoded {phrase_id -> option index}, attributed {a, b}, attributed_by_hand {a, b}, read}]
+##               pertinent: about business, so it can be evidence (WiretapEvidence).
+##               thrown_out {a, b}: the player's reading of the call when the DA
+##               rejected it as evidence against that side.
 ##               medium: "call", or "text" for a text exchange (no voices, no length).
 ##               Speaker a is always the tapped phone. direction: "out" when the
 ##               tapped phone made the call, "in" when it received it. speakers
@@ -42,16 +45,16 @@ extends GameModule
 ##               unless the player named that call's voice by hand (Liam, 2026-12-20).
 ##   next_intercept
 ##
-## Events published: place_heard {place, source} (a place named on a call
+## evidence_reviewed {person, note}: the unit is acting on its evidence
+## against someone; this module has the DA check their calls and adds to note what the player is told.
+## Events published: evidence_found and evidence_dropped {call} (WiretapEvidence), place_heard {place, source} (a place named on a call
 ## the unit heard), call_heard {call (as in city_sim), owner (whose phone was tapped)}, name_heard {name, call} (a street name said on one), tap_started {phone, person}, tap_granted {person, weeks, judge},
 ## tap_refused {person, pc}, tap_ended {phone, person}, intercepts_ready {week, count}.
 
 const JOBS: Array[String] = ["tap_warrant", "monitor_wire"]
 const ROUTINE_PATH := "res://content/wiretap/routine.json"
-const CODES_PATH := "res://content/wiretap/codes.json"
 
 var _routine: Dictionary = {}
-var _codes: Dictionary = {}
 var _said: Array = []   # routine wording already used this week, so calls don't repeat
 
 
@@ -61,9 +64,9 @@ func rules() -> Dictionary:
 
 func register(ctx: GameContext) -> void:
 	_routine = Content.load_json(ROUTINE_PATH).topics
-	_codes = Content.load_json(CODES_PATH).codes
 	ctx.turns.add_handler(TurnRunner.INTERCEPT, id, _on_intercept)
 	ctx.bus.subscribe(&"run_job", func(p: Dictionary): _on_run_job(ctx, p))
+	ctx.bus.subscribe(&"evidence_reviewed", func(p: Dictionary): p.note += WiretapEvidence.review_note(WiretapEvidence.review(ctx, p.person)))
 	ctx.pipelines.add_filter(&"job_check", id, func(reason: Variant, c: Dictionary): return _check(ctx, reason, c))
 
 
@@ -170,6 +173,7 @@ func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: St
 	var span: Array = rules().duration_seconds["pertinent" if c.pertinent else "chatter"]
 	var entry := {
 		"id": "i%d" % s.next_intercept, "week": c.week, "day": c.day, "minute": c.minute,
+		"pertinent": c.pertinent,
 		"medium": "text" if texted else "call",
 		"duration_seconds": 0 if texted else r.randi_range(int(span[0]), int(span[1])),
 		"tap_phone": tap_phone, "other_phone": c.to_phone if tapped_called else c.from_phone,
@@ -219,8 +223,8 @@ func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator, people: 
 
 ## The true meaning of a coded phrase among decoys, shuffled.
 func _options(phrase: String, r: RandomNumberGenerator) -> Array:
-	var truth: String = _codes.get(phrase.to_lower(), "")
-	var pool: Array = _codes.values().filter(func(m): return m != truth)
+	var truth: String = WiretapEvidence.codes().get(phrase.to_lower(), "")
+	var pool: Array = WiretapEvidence.codes().values().filter(func(m): return m != truth)
 	pool.sort()
 	var out := [truth] if truth != "" else []
 	while out.size() < int(rules().decoy_options) + 1 and not pool.is_empty():

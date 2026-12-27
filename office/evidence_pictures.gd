@@ -28,6 +28,7 @@ const BY_KIND := {
 	"witness": "tip",
 	"family_word": "tip",
 	"ordered_hit": "tip",
+	"wire_call": "tip",
 }
 
 

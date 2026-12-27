@@ -255,6 +255,26 @@ static func relative_voice(ctx: GameContext, c: Dictionary, side: String) -> Str
 	return FamilyQueries.voice(ctx, String(c.get("speakers", {}).get(side, ""))) if ctx.has_module(&"families") else ""
 
 
+## Whether a business call counts as evidence, and what it still needs. "" for
+## small talk. Never says whether the player's reading is right.
+static func evidence_line(ctx: GameContext, c: Dictionary) -> String:
+	if not c.get("pertinent", false):
+		return ""
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	var against := WiretapEvidence.sides(c).map(func(s): return KnowledgeQueries.display_name(knowledge, c.attributed[s]).to_upper())
+	if not against.is_empty():
+		return "EVIDENCE AGAINST " + " AND ".join(against)
+	if ["a", "b"].any(func(s): return c.attributed[s] != "" and WiretapEvidence.is_thrown_out(c, s)):
+		return "THE DA THREW THIS OUT. SOMETHING DOESN'T ADD UP"
+	var needs: Array[String] = []
+	var words := WiretapEvidence.undecoded(c)
+	if words > 0:
+		needs.append("DECODE %d WORD%s" % [words, "" if words == 1 else "S"])
+	if c.attributed.a == "" and c.attributed.b == "":
+		needs.append("NAME A VOICE")
+	return "NOT EVIDENCE YET: " + (", ".join(needs) if not needs.is_empty() else "OPEN IT FROM THE LIST")
+
+
 static func _clue_text(ctx: GameContext, clue: Dictionary) -> String:
 	return "%s = %s" % [RolesQueries.subject_name(ctx, RolesQueries.resolve(ctx, clue.subject)), RolesRules.role_name(clue.role)]
 
@@ -481,6 +501,10 @@ func _draw_transcript(r: Rect2) -> void:
 		_t(Vector2(bx, y), label, UiStyle.AMBER if who == "WHO?" else UiStyle.TEXT, false)
 		if family == "":   # family names itself: nothing to pick
 			_hits.append({"rect": br, "kind": "voice", "side": side})
+		y += 14
+	var standing := evidence_line(Game.ctx, c)
+	if standing != "":
+		_t(Vector2(x, y), standing.left(int((r.size.x - 10) / CH)), UiStyle.TEXT if WiretapEvidence.sides(c).is_empty() else UiStyle.AMBER, false)
 		y += 14
 	draw_rect(Rect2(r.position.x + 2, y + 1, r.size.x - 4, 1), UiStyle.EDGE)
 	y += 4

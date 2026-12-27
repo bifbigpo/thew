@@ -70,8 +70,13 @@ static func place_probable_cause_parts(knowledge: Dictionary, place_id: String) 
 static func _pc_parts(evidence: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var points: Dictionary = pc_rules().points
+	var most: Dictionary = pc_rules().get("max_points", {})
+	var so_far := {}   # kind -> points, for kinds with a ceiling
 	for e: Dictionary in evidence:
 		var n := int(points.get(e.kind, 0))
+		if most.has(e.kind):
+			n = mini(n, int(most[e.kind]) - int(so_far.get(e.kind, 0)))
+			so_far[e.kind] = int(so_far.get(e.kind, 0)) + n
 		if n != 0:
 			out.append({"kind": String(e.kind), "points": n, "week": int(e.get("week", 0)), "detail": String(e.get("detail", "")),
 				"key": evidence_key(e)})

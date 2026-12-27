@@ -300,6 +300,8 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 			if seen.has(id):
 				continue
 			seen[id] = true
+			if e.get("kind", "") == WiretapEvidence.KIND:
+				continue   # there are too many for the board: they stay in the case files
 			var where := ""
 			if e.get("place", "") != "" and places.has(e.place):
 				where = String(places[e.place].name)

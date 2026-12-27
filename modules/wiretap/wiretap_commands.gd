@@ -14,6 +14,8 @@ static func decode(ctx: GameContext, intercept_id: String, phrase_id: String, op
 			if option_index < 0 or option_index >= p.options.size():
 				return "No such option."
 			i.decoded[phrase_id] = option_index
+			i.read = true
+			WiretapEvidence.sync(ctx)
 			return ""
 	return "No such phrase."
 
@@ -32,15 +34,18 @@ static func attribute(ctx: GameContext, intercept_id: String, side: String, pers
 	if person_id != "" and not ctx.state.section(&"knowledge").people.has(person_id):
 		return "The unit doesn't know that person."
 	i.attributed[side] = person_id
+	i.read = true
 	i.get_or_add("attributed_by_hand", {})[side] = true
 	var voice := String(i.get("speakers", {}).get(side, ""))
 	if voice == "":
+		WiretapEvidence.sync(ctx)
 		return ""
 	wire.get_or_add("voice_ids", {})[voice] = person_id
 	for other: Dictionary in wire.intercepts:
 		for s: String in ["a", "b"]:
 			if String(other.get("speakers", {}).get(s, "")) == voice and not other.get("attributed_by_hand", {}).get(s, false):
 				other.attributed[s] = person_id
+	WiretapEvidence.sync(ctx)
 	return ""
 
 
@@ -48,5 +53,7 @@ static func mark_read(ctx: GameContext, intercept_id: String) -> String:
 	var i := WiretapQueries.intercept(ctx.state.section(&"wiretap"), intercept_id)
 	if i.is_empty():
 		return "No such intercept."
-	i.read = true
+	if not i.read:
+		i.read = true
+		WiretapEvidence.sync(ctx)
 	return ""

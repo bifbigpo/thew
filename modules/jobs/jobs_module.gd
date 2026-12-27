@@ -292,6 +292,10 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 	var person: Dictionary = city.people[w.target]
 	if person.status != "active":
 		return "Couldn't find them on the street."
+	var thrown_out := _da_review(ctx, w.target)
+	if not KnowledgeQueries.has_probable_cause(ctx.state.section(&"knowledge"), w.target):
+		w.paid = false
+		return thrown_out + "Not enough left to arrest them."
 	var source := "arrest, %s" % _officer_name(ctx, w.officer)
 	ctx.bus.publish(&"person_arrested", {"person": w.target})
 	ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "name", "value": person.name, "source": source})
@@ -300,7 +304,7 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 		"contacts": _contacts(city, person.phone, ctx.state.week), "source": "seized phone"})
 	ctx.bus.publish(&"evidence_found", {"kind": "arrest", "person": w.target,
 		"detail": "Arrested", "source": source})
-	return "Arrested %s and seized their phone. Charge them or let them go from their file." % person.name
+	return thrown_out + "Arrested %s and seized their phone. Charge them or let them go from their file." % person.name
 
 
 func _do_ask_narcotics(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
@@ -367,10 +371,22 @@ func _do_phone_records(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> St
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var knowledge: Dictionary = ctx.state.section(&"knowledge")
 	var phone := KnowledgeQueries.fact(knowledge, w.target, "phone")
+	var thrown_out := _da_review(ctx, w.target)
+	if not KnowledgeQueries.has_probable_cause(knowledge, w.target):
+		w.paid = false
+		return thrown_out + "Not enough left for a subpoena."
 	var contacts := _contacts(city, phone, ctx.state.week)
 	ctx.bus.publish(&"numbers_learned", {"phone": phone, "contacts": contacts,
 		"source": "subpoena, %s" % _officer_name(ctx, w.officer)})
-	return "Subpoena on %s's phone: %d numbers in contact." % [KnowledgeQueries.display_name(knowledge, w.target), contacts.size()]
+	return thrown_out + "Subpoena on %s's phone: %d numbers in contact." % [KnowledgeQueries.display_name(knowledge, w.target), contacts.size()]
+
+
+## The DA looks over the evidence before the unit acts on it, and may throw
+## some out (evidence_reviewed). Returns what to tell the player, or "".
+func _da_review(ctx: GameContext, person_id: String) -> String:
+	var review := {"person": person_id, "note": ""}
+	ctx.bus.publish(&"evidence_reviewed", review)
+	return review.note
 
 
 ## Numbers a phone called or was called by in recent weeks, with counts.
