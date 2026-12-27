@@ -2,7 +2,7 @@ class_name WireScreen
 extends CloseupScreen
 ## The wire room close-up: a computer screen. Intercepted calls are listed on
 ## the left (day, time, an arrow for made or taken, other number, length; a
-## dot for unread). Naming a voice names it on every call it's heard on. The chosen
+## dot for unread; TEXT instead of a length for text messages). Naming a voice names it on every call it's heard on. The chosen
 ## call's transcript is on the right, with each voice's description. Coded
 ## words are highlighted: click one to pick what it means from a list, and the
 ## pick is written over the word like a handwritten note. Click WHO? beside a
@@ -121,6 +121,10 @@ static func wrap_text(text: String, chars: int) -> Array:
 
 static func clock(minute: int) -> String:
 	return "%02d:%02d" % [(minute / 60) % 24, minute % 60]
+
+
+static func is_text(c: Dictionary) -> bool:
+	return c.get("medium", "call") == "text"
 
 
 static func length_text(seconds: int) -> String:
@@ -431,7 +435,7 @@ func _draw_list(r: Rect2) -> void:
 		var ax := row.position.x + 9 + when.length() * CH
 		_draw_arrow(Vector2(ax, row.position.y + 4), WiretapQueries.direction(c) == "out")
 		_t(Vector2(ax + 2 * CH, row.position.y + 2), "%s %s" % [String(c.other_phone),
-			length_text(int(c.get("duration_seconds", 0)))], col, false)
+			"TEXT" if is_text(c) else length_text(int(c.get("duration_seconds", 0)))], col, false)
 		_hits.append({"rect": row, "kind": "call", "id": c.id})
 		y += LIST_ROW
 
@@ -446,8 +450,9 @@ func _draw_transcript(r: Rect2) -> void:
 	var x := r.position.x + 5
 	var y := r.position.y + 4
 	var outgoing := WiretapQueries.direction(c) == "out"
-	var head := "CALL %s  %s %s  %s" % [String(c.id).to_upper(), DAYS[clampi(int(c.day) - 1, 0, 6)],
-		clock(int(c.minute)), length_text(int(c.get("duration_seconds", 0)))]
+	var texted := is_text(c)
+	var head := "%s %s  %s %s  %s" % ["TEXT" if texted else "CALL", String(c.id).to_upper(), DAYS[clampi(int(c.day) - 1, 0, 6)],
+		clock(int(c.minute)), "" if texted else length_text(int(c.get("duration_seconds", 0)))]
 	_t(Vector2(x, y), head, UiStyle.ACCENT, false)
 	var dir_text := "OUTGOING" if outgoing else "INCOMING"
 	var dx := r.end.x - 6 - _tw(dir_text)
@@ -458,13 +463,15 @@ func _draw_transcript(r: Rect2) -> void:
 	var tap: Dictionary = _wire().get("taps", {}).get(c.tap_phone, {})
 	if not tap.is_empty():
 		tap_label = " (TAP ON %s)" % String(tap.get("label", "")).to_upper()
-	var who_called := "A %s%s CALLED B %s" if outgoing else "A %s%s WAS CALLED BY B %s"
+	var verb := "TEXTED" if texted else "CALLED"
+	var who_called := ("A %s%s " + verb + " B %s") if outgoing else ("A %s%s WAS " + verb + " BY B %s")
 	_t(Vector2(x, y), who_called % [c.tap_phone, tap_label, c.other_phone], UiStyle.TEXT_DIM, false)
 	y += 15
 	# voices
 	for side in ["a", "b"]:
 		var desc := String(c.get("voices", {}).get(side, "")).to_upper()
-		_t(Vector2(x, y), "VOICE %s: %s" % [side.to_upper(), desc], _voice_col(side), false)
+		var speaker := "PHONE %s: TEXT, NO VOICE" % side.to_upper() if texted else "VOICE %s: %s" % [side.to_upper(), desc]
+		_t(Vector2(x, y), speaker, _voice_col(side), false)
 		var family := relative_voice(Game.ctx, c, side)
 		var who := family.to_upper() if family != "" else _name(String(c.get("attributed", {}).get(side, "")))
 		var label := who

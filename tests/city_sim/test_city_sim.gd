@@ -111,6 +111,34 @@ func test_weeks_mix_pertinent_calls_and_chatter() -> void:
 	check(pertinent > 0 and pertinent < city.calls.size(), "%d of %d pertinent" % [pertinent, city.calls.size()])
 
 
+## Liam, 2026-12-27: 5-10 calls or messages a week on a phone, 1-5 of them evidence.
+func test_every_phone_is_busy_and_the_style_sets_how_much_is_evidence() -> void:
+	var average := {}
+	for style: String in CityQueries.STYLES:
+		var ctx := GameContext.create(PackedStringArray(["city_sim", "gang_war", "knowledge", "families"]))
+		ctx.new_game(11)
+		var city := _city(ctx)
+		for g: String in city.gangs:
+			city.gangs[g].comms_style = style
+		var evidence_total := 0
+		var phones := 0
+		for n in 4:
+			var active := CallGenerator.active_ids(city)
+			ctx.end_week()
+			var calls := CityQueries.calls_in_week(city, ctx.state.week - 1)
+			for p: String in active:
+				if city.people[p].rank == "leader" or city.people[p].status != "active":
+					continue
+				var mine := calls.filter(func(c): return p in [c.from, c.to])
+				var evidence: int = mine.filter(func(c): return c.pertinent).size()
+				check(mine.size() >= 5 and mine.size() <= 10, "%s %s week %d: %d calls" % [style, p, n + 1, mine.size()])
+				check(evidence >= 1 and evidence <= 5, "%s %s week %d: %d evidence" % [style, p, n + 1, evidence])
+				evidence_total += evidence
+				phones += 1
+		average[style] = float(evidence_total) / phones
+	check(average.dumb > average.lazy + 0.5 and average.lazy > average.smart + 0.5, "sloppier gangs give more away: %s" % average)
+
+
 func test_calls_link_the_starting_lieutenant_to_others() -> void:
 	var city := _city(_game(5, 4))
 	var lt: String = city.starting_intel.people[0]

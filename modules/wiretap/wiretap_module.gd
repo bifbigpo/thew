@@ -26,9 +26,10 @@ extends GameModule
 ##               person: the knowledge person id the warrant named. status: active, ended.
 ##               Active from started_week (the week after the paperwork).
 ##   monitored   person -> last week an officer monitored their taps
-##   intercepts  [{id, week, day, minute, duration_seconds, tap_phone, other_phone, direction,
+##   intercepts  [{id, week, day, minute, medium, duration_seconds, tap_phone, other_phone, direction,
 ##                voices {a, b}, speakers {a, b}, lines [{speaker, text, phrase_ids}], phrases [{id, text, options}],
 ##                names [street names said on the call], decoded {phrase_id -> option index}, attributed {a, b}, attributed_by_hand {a, b}, read}]
+##               medium: "call", or "text" for a text exchange (no voices, no length).
 ##               Speaker a is always the tapped phone. direction: "out" when the
 ##               tapped phone made the call, "in" when it received it. speakers
 ##               holds the sim's people behind each voice; screens never show it,
@@ -51,6 +52,7 @@ const CODES_PATH := "res://content/wiretap/codes.json"
 
 var _routine: Dictionary = {}
 var _codes: Dictionary = {}
+var _said: Array = []   # routine wording already used this week, so calls don't repeat
 
 
 func rules() -> Dictionary:
@@ -103,6 +105,7 @@ func _on_intercept(ctx: GameContext) -> void:
 	var calls := CityQueries.calls_in_week(city, week)
 	calls.sort_custom(func(a, b): return [a.day, a.minute] < [b.day, b.minute])
 	var count := 0
+	_said.clear()
 	for c: Dictionary in calls:
 		for phone: String in [c.from_phone, c.to_phone]:
 			if not WiretapQueries.is_live(s, phone, week):
@@ -163,13 +166,15 @@ func _intercept(ctx: GameContext, city: Dictionary, c: Dictionary, tap_phone: St
 			phrases.append({"id": phrase_id, "text": m.get_string(1), "options": _options(m.get_string(1), r)})
 			ids.append(phrase_id)
 		lines.append({"speaker": caller_side if i % 2 == 0 else other_side, "text": text, "phrase_ids": ids})
+	var texted: bool = c.get("medium", "call") == "text"
 	var span: Array = rules().duration_seconds["pertinent" if c.pertinent else "chatter"]
 	var entry := {
 		"id": "i%d" % s.next_intercept, "week": c.week, "day": c.day, "minute": c.minute,
-		"duration_seconds": r.randi_range(int(span[0]), int(span[1])),
+		"medium": "text" if texted else "call",
+		"duration_seconds": 0 if texted else r.randi_range(int(span[0]), int(span[1])),
 		"tap_phone": tap_phone, "other_phone": c.to_phone if tapped_called else c.from_phone,
 		"direction": "out" if tapped_called else "in",
-		"voices": {"a": city.people[a_person].voice, "b": city.people[b_person].voice},
+		"voices": {"a": "", "b": ""} if texted else {"a": city.people[a_person].voice, "b": city.people[b_person].voice},
 		"speakers": {"a": a_person, "b": b_person},
 		"lines": lines, "phrases": phrases, "names": names, "decoded": {}, "read": false,
 		"attributed": {"a": String(s.get("voice_ids", {}).get(a_person, "")),
@@ -204,7 +209,9 @@ func _script(city: Dictionary, c: Dictionary, r: RandomNumberGenerator, people: 
 		return (place != "" or not joined.contains("{place}")) and (person != "" or not joined.contains("{person}")))
 	if options.is_empty():
 		options = _routine.chatter
-	var pick: Array = GameRng.pick(options, r)
+	var fresh := options.filter(func(ex): return not ex in _said)
+	var pick: Array = GameRng.pick(options if fresh.is_empty() else fresh, r)
+	_said.append(pick)
 	if " ".join(pick).contains("{person}"):
 		people.append(person_id)
 	return pick.map(func(t: String): return t.replace("{place}", place).replace("{person}", person))

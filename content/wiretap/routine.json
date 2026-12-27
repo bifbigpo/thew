@@ -4,49 +4,101 @@
 		"re_up": [
 			["Running low on [cookies] at {place}.", "[The cake] coming tonight."],
 			["Need [new shoes] down {place}.", "I'll send the boy round."],
-			["We out at {place}. Need [the cake].", "Give it an hour."]
+			["We out at {place}. Need [the cake].", "Give it an hour."],
+			["{place} is dry. When's [the cake] landing?", "Tonight. Late."],
+			["How many [cookies] you got left?", "Enough till Friday.", "I'll send more."],
+			["Them [new shoes] sold out by noon.", "Told you they would."]
 		],
 		"stash_move": [
 			["Moving everything out of [the shop] Thursday.", "Where to?", "Tell you face to face."],
-			["[The shop] at {place} is hot. Clean it out.", "Done by tonight."]
+			["[The shop] at {place} is hot. Clean it out.", "Done by tonight."],
+			["Need you to count what's in [the shop].", "Again?", "Again."],
+			["Take two bags out of [the shop] and hold them.", "Hold them where?", "You know where."],
+			["Don't go by {place} this week. Too much [heat].", "Understood."]
 		],
 		"meeting": [
 			["[A party] at {place}, ten o'clock.", "I'll be there."],
-			["[The old man] wants you at [the usual place].", "What for?", "Just come."]
+			["[The old man] wants you at [the usual place].", "What for?", "Just come."],
+			["Be at [the usual place] at nine.", "Who else is coming?", "Just you."],
+			["{place}, tomorrow. Leave your phone at home.", "Alright."],
+			["[A party] tonight. Everybody comes.", "Even me?", "Everybody."]
 		],
 		"plans": [
 			["We need more [tickets] this month.", "I'm on it."],
-			["Time to open another [store].", "Where at?", "Not on the phone."]
+			["Time to open another [store].", "Where at?", "Not on the phone."],
+			["That new [store] doing numbers?", "Better than the last one."],
+			["Too much [heat] on us. Slow it down.", "For how long?", "Till I say."]
 		],
 		"other_gangs": [
 			["[The other team] been round {place}.", "Keep eyes on them."],
-			["Saw {person} from [the other team] last night.", "Where at?", "Don't worry about it."]
+			["Saw {person} from [the other team] last night.", "Where at?", "Don't worry about it."],
+			["[The other team] dropped their price.", "So we wait them out."],
+			["{person} is trying to take one of our [stores].", "Let him try."]
 		],
 		"violence": [
 			["Get [cousin] ready. Might need him.", "He stays ready."],
-			["{person} been talking. Might need to [fix the car].", "Say the word."]
+			["{person} been talking. Might need to [fix the car].", "Say the word."],
+			["[Cousin] is back in town.", "Good. Keep him close."],
+			["{person} needs a talking to.", "Talking, or [talking]?", "Just talking. For now."]
 		],
 		"beef": [
 			["{person} been short on [tickets] again.", "I'll talk to him."],
-			["Me and {person} gonna have a problem.", "Not over the phone, man."]
+			["Me and {person} gonna have a problem.", "Not over the phone, man."],
+			["{person} is telling people I owe him.", "Do you?", "That ain't the point."],
+			["Keep {person} away from me.", "Sort it out between you."]
 		],
 		"legal": [
 			["Any news on that thing downtown?", "It's moving slow. Slow is good."],
-			["One of ours is in [school]. Get him out.", "I'll make a call in the morning."]
+			["One of ours is in [school]. Get him out.", "I'll make a call in the morning."],
+			["They got one of the young ones. He's scared.", "Tell him to say nothing."],
+			["How much to make it go away?", "It doesn't go away. It gets smaller."]
 		],
 		"money": [
 			["Got more [tickets] than I can carry.", "Bring half. Half next week."],
-			["Is it ready yet?", "Friday. Don't rush me."]
+			["Is it ready yet?", "Friday. Don't rush me."],
+			["Need [the laundry] done by Monday.", "That's a big load.", "That's why I pay you."],
+			["Them [tickets] can't sit in the house.", "Bring them Thursday."]
 		],
 		"supply": [
 			["When's [the cake] coming?", "When the last one's paid for."],
-			["Need double next month.", "Double costs. You know that."]
+			["Need double next month.", "Double costs. You know that."],
+			["The last [cake] was light.", "It was right when it left me."],
+			["Same order as before?", "Same again."]
 		],
 		"chatter": [
 			["You watch the game?", "Nah, missed it.", "Man, you missed out."],
 			["Where you at?", "At my mum's.", "Call me later."],
 			["You got a charger I can borrow?", "Yeah, come by."],
-			["What you eating?", "Chicken. Why?", "Bring me some."]
+			["What you eating?", "Chicken. Why?", "Bring me some."],
+			["You up?", "Barely.", "Get up, it's two o'clock."],
+			["Happy birthday, old man.", "Don't remind me."],
+			["You still got my jacket?", "What jacket?", "Man, come on."],
+			["That new barber any good?", "Look at my head. What do you think?"],
+			["My car won't start again.", "Told you not to buy it."],
+			["You coming out Saturday?", "Can't. Got the kids."],
+			["She's still not talking to me.", "You did forget her birthday."],
+			["It's freezing out here.", "So put a coat on."],
+			["Lend me twenty till Friday?", "You still owe me from last Friday."],
+			["Did you see that goal?", "I was asleep.", "How?"],
+			["What's that place with the good wings?", "By the station. Closes at ten."],
+			["My back is killing me.", "You're getting old."],
+			["You left your keys here.", "I've been looking all morning!"],
+			["New phone, who's this?", "Very funny."],
+			["You watch that show yet?", "Two episodes. Don't tell me."],
+			["Bus is late again.", "Walk then."]
+		],
+		"count": [
+			["Got the [tickets] from {place}.", "All of it?", "Every bit."],
+			["{place} came up short tonight.", "How short?", "Two hundred."],
+			["Come [pick up the laundry] from {place}.", "Ten minutes."],
+			["Good day at {place}. Best this month.", "Keep the [tickets] off the street."]
+		],
+		"street": [
+			["[Heat] at {place}. Two in a car.", "Everybody walk."],
+			["You see that van by {place}?", "Yeah. Been there all day."],
+			["Who's on {place} tomorrow?", "Me and you."],
+			["Bring me five more [cookies]. Got people waiting.", "Coming."],
+			["All clear at {place}?", "All clear."]
 		]
 	}
 }

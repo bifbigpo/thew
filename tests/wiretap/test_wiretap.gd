@@ -105,8 +105,9 @@ func test_every_monitored_call_becomes_an_intercept() -> void:
 	for i: Dictionary in got:
 		check_eq(i.tap_phone, phone, "speaker a is the tapped phone")
 		check(i.lines.size() >= 2, "a conversation")
-		check(i.duration_seconds > 0, "duration")
-		check(i.voices.a != "" and i.voices.b != "", "voices")
+		var texted: bool = i.medium == "text"
+		check_eq(i.duration_seconds == 0, texted, "a call has a length, a text doesn't")
+		check_eq(i.voices.a == "" and i.voices.b == "", texted, "a call has voices, a text doesn't")
 		for line: Dictionary in i.lines:
 			check(not line.text.contains("{"), "placeholders filled: " + line.text)
 		for p: Dictionary in i.phrases:
