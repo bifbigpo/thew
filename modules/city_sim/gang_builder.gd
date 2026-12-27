@@ -175,4 +175,4 @@ class _Builder:
 		return n
 
 	func _pick(list: Array) -> Variant:
-		return list[_rng.randi_range(0, list.size() - 1)]
+		return GameRng.pick(list, _rng)

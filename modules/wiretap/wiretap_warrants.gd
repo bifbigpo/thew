@@ -77,7 +77,7 @@ static func file(ctx: GameContext, person_id: String, r: RandomNumberGenerator) 
 		ctx.bus.publish(&"tap_refused", {"person": person_id, "pc": pc})
 		return {"granted": false, "summary": "%s The DA turned down the affidavit on %s: %d points of probable cause is too thin." % [
 			exhaustion, name, pc]}
-	var judge: Dictionary = judges()[r.randi_range(0, judges().size() - 1)]
+	var judge: Dictionary = GameRng.pick(judges(), r)
 	var strength := maxi(pc - int(rules.da_sure_pc), 0)
 	var weeks := maxi(int(rules.base_weeks) + strength + int(judge.weeks), int(rules.min_weeks))
 	var start := week + 1

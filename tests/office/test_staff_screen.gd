@@ -97,11 +97,31 @@ func test_diary_cells_and_blocks_line_up() -> void:
 
 
 func test_targets_wrap_to_fit_a_job_box() -> void:
-	var lines := StaffScreen.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 4)
+	var lines := UiStyle.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 4)
 	check(lines.size() >= 2, "wrapped: %s" % [lines])
 	for l in lines:
 		check(UiStyle.text_width(l) <= 54, "%s fits" % l)
-	var cut := StaffScreen.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 1)
+	var cut := UiStyle.wrap_lines("MAST COURT AND ANCHOR STREET", 54, 1)
 	check_eq(cut.size(), 1, "one line when there's room for one")
 	check(cut[0].ends_with("."), "cut short with a full stop")
-	check(StaffScreen.wrap_lines("", 54, 3).is_empty(), "nothing for no target")
+	check(UiStyle.wrap_lines("", 54, 3).is_empty(), "nothing for no target")
+
+
+func test_an_empty_squad_can_still_hire_and_a_new_week_drops_half_done_moves() -> void:
+	var old := Game.ctx
+	var ctx := _game()
+	Game.ctx = ctx
+	var screen := StaffScreen.new()
+	screen.size = Vector2(640, 288)
+	screen.refresh()
+	screen._confirm_dismiss = true
+	screen._carry = {"job": "photos", "target": "", "hours": 2}
+	screen.refresh()
+	check(not screen._confirm_dismiss and screen._carry.is_empty(), "nothing armed after the week ends")
+	ctx.state.section(&"staff").officers.clear()
+	screen.refresh()
+	check_eq(screen._mode, "hire", "with nobody left the hiring page shows")
+	screen._act({"kind": "hire"})
+	check_eq(screen._mode, "hire", "and stays")
+	screen.free()
+	Game.ctx = old

@@ -106,8 +106,8 @@ func _attack(ctx: GameContext, war: Dictionary, gang_id: String, rival: String) 
 	var victims := _people_on(city, target) if target != "" else []
 	var able: bool = boss != "" and not enforcers.is_empty() and not victims.is_empty() and gang.money >= cost
 	if able and r.randf() < HitOdds.chance(rules, gang, _pressure(ctx, gang_id)):
-		var enforcer: String = enforcers[r.randi_range(0, enforcers.size() - 1)]
-		var victim: String = victims[r.randi_range(0, victims.size() - 1)]
+		var enforcer: String = GameRng.pick(enforcers, r)
+		var victim: String = GameRng.pick(victims, r)
 		_hit(ctx, gang_id, rival, boss, enforcer, victim, target, r)
 		if cost > 0:
 			ctx.bus.publish(&"gang_paid", {"gang": gang_id, "kind": "hit", "amount": cost})
@@ -151,7 +151,7 @@ func _kill_wanted(ctx: GameContext) -> void:
 		if city.people[victim].status != "active" or boss in ["", victim] or enforcers.is_empty() or city.gangs[w.gang].money < cost:
 			continue
 		var r := rng(ctx)
-		var enforcer: String = enforcers[r.randi_range(0, enforcers.size() - 1)]
+		var enforcer: String = GameRng.pick(enforcers, r)
 		_hit(ctx, w.gang, "", boss, enforcer, victim, w.place, r, true)
 		ctx.bus.publish(&"gang_paid", {"gang": w.gang, "kind": "hit", "amount": cost})
 		state(ctx).get_or_add("resting", {})[enforcer] = ctx.state.week + int(_rules().get("enforcer_rest_weeks", 0))

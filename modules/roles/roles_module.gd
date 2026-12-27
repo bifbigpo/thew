@@ -121,11 +121,11 @@ func _slip(ctx: GameContext, script: Array, c: Dictionary) -> Array:
 	var roles: Array = by_role.keys()
 	var weights: Array = roles.map(func(role): return float(rules.role_weights.get(role, 1)))
 	var role: String = roles[r.rand_weighted(PackedFloat32Array(weights))]
-	var pick: Dictionary = by_role[role][r.randi_range(0, by_role[role].size() - 1)]
+	var pick: Dictionary = GameRng.pick(by_role[role], r)
 	var fits: Array = rules[pick.kind].filter(func(l): return role in l.roles)
 	if fits.is_empty():
 		return script
-	var lines: Array = fits[r.randi_range(0, fits.size() - 1)].lines
+	var lines: Array = GameRng.pick(fits, r).lines
 	if pick.kind == "about":
 		c.people.append(pick.person)
 		var alias: String = c.city.people[pick.person].alias

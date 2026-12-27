@@ -76,7 +76,7 @@ func _give_ties(ctx: GameContext, person_id: String) -> void:
 	# corner kids have no partner or children of their own
 	var young: bool = _city(ctx).people[person_id].rank in d.young
 	var family: Array = range(d.family.size()).filter(func(i): return not young or not d.family[i].get("needs", "") in ["partner", "kid"])
-	InformantQueries.section(ctx).ties[person_id] = {"family": family[r.randi_range(0, family.size() - 1)],
+	InformantQueries.section(ctx).ties[person_id] = {"family": GameRng.pick(family, r),
 		"money": r.randi_range(0, d.money.size() - 1), "temper": r.randi_range(0, d.temper.size() - 1), "never": r.randf()}
 
 
@@ -174,6 +174,7 @@ func _do_find_informant(ctx: GameContext, p: Dictionary) -> String:
 	ctx.bus.publish(&"outsider_wanted", wanted)
 	var found: String = wanted.result.get("person", "")
 	if found == "":
+		p.paid = false
 		return "Nobody at %s would talk." % place.name
 	_name(ctx, found, "found at %s, %s" % [place.name, p.officer_name])
 	InformantQueries.section(ctx).informants[found] = {"kind": "addict", "place": p.target, "week": ctx.state.week,
@@ -183,21 +184,22 @@ func _do_find_informant(ctx: GameContext, p: Dictionary) -> String:
 
 func _do_ask_informant(ctx: GameContext, p: Dictionary) -> String:
 	var t := InformantQueries.parse(p.target)
-	return _meet(ctx, t.person, [t.topic], p.officer_name)
+	return _meet(ctx, p, t.person, [t.topic])
 
 
 func _do_debrief_informant(ctx: GameContext, p: Dictionary) -> String:
 	var person: String = InformantQueries.parse(p.target).person
-	return _meet(ctx, person, InformantQueries.topics(ctx, person).map(func(t): return t.id), p.officer_name)
+	return _meet(ctx, p, person, InformantQueries.topics(ctx, person).map(func(t): return t.id))
 
 
-func _meet(ctx: GameContext, person_id: String, topics: Array, officer_name: String) -> String:
+func _meet(ctx: GameContext, p: Dictionary, person_id: String, topics: Array) -> String:
 	var who := _who(ctx, person_id)
 	var record := InformantQueries.informant(ctx, person_id)
 	if _city(ctx).people[person_id].status != "active":
+		p.paid = false
 		return "%s didn't show." % who
 	record.asked = int(record.asked) + topics.size()
-	var source := "%s, informant, via %s" % [who, officer_name]
+	var source := "%s, informant, via %s" % [who, p.officer_name]
 	var said := []
 	for topic: String in topics:
 		var answer: String = call("_tell_" + topic, ctx, person_id, record, source)
@@ -334,7 +336,9 @@ func _gangs_notice(ctx: GameContext) -> void:
 			ctx.bus.publish(&"person_killed", {"person": person_id})
 			_lose(ctx, person_id, "missing")
 		else:
-			ctx.bus.publish(&"hit_wanted", {"gang": person.gang, "victim": person_id, "place": _haunt(city, person_id, record)})
+			var place := _haunt(city, person_id, record)
+			if place != "":   # a gang with no corners left has nowhere to do it
+				ctx.bus.publish(&"hit_wanted", {"gang": person.gang, "victim": person_id, "place": place})
 
 
 func _lose(ctx: GameContext, person_id: String, how: String) -> void:

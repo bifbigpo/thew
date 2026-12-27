@@ -132,7 +132,7 @@ func _demo_board() -> void:
 	ctx.bus.publish(&"evidence_found", {"kind": "photographed_buy", "person": ids[4], "place": place,
 		"detail": "Photographed selling to an undercover officer", "source": "demo"})
 	ctx.bus.publish(&"evidence_found", {"kind": "buy", "place": place, "detail": "Bought product on the corner", "source": "demo"})
-	k["incidents"] = [{"kind": "murder", "place": place, "week": 1, "detail": "Man shot dead on the corner"}]
+	ctx.bus.publish(&"murder", {"crime": "demo", "victim": ids[6], "place": place, "week": 1})
 	var slots := ["leader", "right_hand", "captain_1", "lt_1_1", "cb_1_1_1", "crew_1_1_1_1", "crew_1_1_1_2"]
 	for i in slots.size():
 		BoardCommands.place(ctx, slots[i], ids[i])

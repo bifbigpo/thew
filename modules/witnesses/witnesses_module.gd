@@ -59,10 +59,10 @@ func _name_witnesses(ctx: GameContext, crime_id: String) -> void:
 		var woman: bool = clue.witness in d.women or (not clue.witness in d.men and r.randf() < 0.5)
 		var name := ""
 		while name == "" or _city(ctx).people.values().any(func(p): return p.name == name):
-			name = "%s %s" % [_pick(d.first_f if woman else d.first_m, r), _pick(d.last, r)]
+			name = "%s %s" % [GameRng.pick(d.first_f if woman else d.first_m, r), GameRng.pick(d.last, r)]
 		var new_id := "wit_%d" % (s.size() + 1)
 		ctx.bus.publish(&"outsider_wanted", {"id": new_id, "gang": gang, "rank": "witness", "result": {},
-			"person": {"name": name, "voice": _pick(d.voices, r), "home": ""}})
+			"person": {"name": name, "voice": GameRng.pick(d.voices, r), "home": ""}})
 		s[new_id] = {"crime": crime_id, "seen_as": clue.witness, "saw": clue.kind, "status": "wary", "visits": 0, "protected": false}
 
 
@@ -73,7 +73,7 @@ func _win_over(ctx: GameContext, p: Dictionary) -> String:
 	var chance := WitnessQueries.win_chance(ctx, p.target, officer)
 	w.visits = int(w.visits) + 1
 	if rng(ctx).randf() >= chance:
-		return "%s %s." % [name, _pick(WitnessQueries.data().refusals, rng(ctx))]
+		return "%s %s." % [name, GameRng.pick(WitnessQueries.data().refusals, rng(ctx))]
 	w.status = "won"
 	var shooter := _shooter(ctx, w.crime)
 	var knowledge: Dictionary = ctx.state.section(&"knowledge")
@@ -133,10 +133,6 @@ func _lose(ctx: GameContext, witness: String, status: String, how: String) -> vo
 
 func _shooter(ctx: GameContext, crime_id: String) -> String:
 	return ctx.state.section(&"evidence").crimes[crime_id].shooter
-
-
-static func _pick(list: Array, r: RandomNumberGenerator) -> Variant:
-	return list[r.randi_range(0, list.size() - 1)]
 
 
 func _city(ctx: GameContext) -> Dictionary:

@@ -5,7 +5,9 @@ extends Control
 ## Later, enabled modules can add their own screens (ModuleDef.screens).
 
 const STRIP_H := 72
+const STRIP_EVENTS: Array[StringName] = [&"budget_changed", &"command_mood_changed"]
 
+var _bus: EventBus
 var _strip: ControlStrip
 var _options: OptionsMenu
 var _report: ReportPopup
@@ -70,13 +72,16 @@ func _ready() -> void:
 
 	show_section(resume)
 	_refresh()
+	# Money and mood also move mid-week (a coffee machine, a charge).
+	_bus = Game.ctx.bus
+	for event: StringName in STRIP_EVENTS:
+		_bus.subscribe(event, _refresh_strip)
 
 
-func _closeup(title: String, placeholder: String) -> CloseupScreen:
-	var c := CloseupScreen.new()
-	c.title = title
-	c.placeholder = placeholder
-	return c
+## The bus outlives this scene, so stop listening with it.
+func _exit_tree() -> void:
+	for event: StringName in STRIP_EVENTS:
+		_bus.unsubscribe(event, _refresh_strip)
 
 
 func _add_section(id: StringName, node: Control) -> void:
@@ -102,10 +107,6 @@ func show_section(id: StringName) -> void:
 		_strip.queue_redraw()
 
 
-func current_section() -> StringName:
-	return _current
-
-
 func _on_end_week() -> void:
 	var ended: int = Game.ctx.state.week
 	Game.ctx.end_week()
@@ -118,14 +119,18 @@ func report_popup() -> ReportPopup:
 
 
 func _refresh() -> void:
+	_refresh_strip()
+	if _sections[_current].has_method("refresh"):
+		_sections[_current].refresh()
+
+
+func _refresh_strip(_event := {}) -> void:
 	_strip.week = Game.ctx.state.week
 	_strip.money = ("$" + _thousands(int(Game.ctx.state.section(&"budget").get("balance", 0)))) if Game.ctx.has_module(&"budget") else ""
 	var heat: Variant = Game.ctx.state.section(&"heat").get("value") if Game.ctx.has_module(&"heat") else null
 	_strip.heat = str(heat) if heat != null else ""
 	_strip.boss = CommandQueries.mood(int(Game.ctx.state.section(&"command").get("satisfaction", 50))) if Game.ctx.has_module(&"command") else ""
 	_strip.queue_redraw()
-	if _sections[_current].has_method("refresh"):
-		_sections[_current].refresh()
 
 
 static func _thousands(n: int) -> String:

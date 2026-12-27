@@ -29,3 +29,13 @@ func test_a_job_button_plans_and_a_second_press_takes_it_off() -> void:
 	check(not JobCommands.planned(ctx, "ask_narcotics", "lt_1_1").is_empty(), "on the schedule")
 	FilesScreen.press_job(ctx, "ask_narcotics", "lt_1_1")
 	check(JobCommands.planned(ctx, "ask_narcotics", "lt_1_1").is_empty(), "off again")
+
+
+func test_rows_of_one_week_keep_their_order() -> void:
+	var rows := []
+	for i in 60:
+		rows.append({"week": 3 - i % 3, "n": i})
+	var out := FilesScreen.by_week(rows, func(row): return row.week)
+	check_eq(out.size(), 60, "all there")
+	for i in range(1, out.size()):
+		check(out[i - 1].week < out[i].week or (out[i - 1].week == out[i].week and out[i - 1].n < out[i].n), "row %d in order" % i)

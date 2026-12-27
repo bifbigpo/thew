@@ -20,6 +20,11 @@ func stream(module_id: StringName) -> RandomNumberGenerator:
 	return _streams[module_id]
 
 
+## One entry of a list, picked evenly.
+static func pick(list: Array, r: RandomNumberGenerator) -> Variant:
+	return list[r.randi_range(0, list.size() - 1)]
+
+
 func to_dict() -> Dictionary:
 	var states := {}
 	for id: StringName in _streams:

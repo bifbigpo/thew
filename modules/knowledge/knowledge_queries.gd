@@ -40,13 +40,16 @@ static func pc_rules() -> Dictionary:
 ## The probable cause score on a person: the points of every piece of
 ## evidence the unit holds on them.
 static func probable_cause(knowledge: Dictionary, person_id: String) -> int:
-	if not knowledge.people.has(person_id):
-		return 0
-	var points: Dictionary = pc_rules().points
-	var total := 0
-	for e: Dictionary in knowledge.people[person_id].evidence:
-		total += int(points.get(e.kind, 0))
-	return total
+	return _score(probable_cause_parts(knowledge, person_id))
+
+
+## The probable cause score on a place: points of every piece of evidence on it.
+static func place_probable_cause(knowledge: Dictionary, place_id: String) -> int:
+	return _score(place_probable_cause_parts(knowledge, place_id))
+
+
+static func _score(parts: Array[Dictionary]) -> int:
+	return parts.reduce(func(total: int, part: Dictionary): return total + part.points, 0)
 
 
 ## What makes up a person's probable cause score: each piece of evidence that
@@ -71,32 +74,18 @@ static func _pc_parts(evidence: Array) -> Array[Dictionary]:
 		var n := int(points.get(e.kind, 0))
 		if n != 0:
 			out.append({"kind": String(e.kind), "points": n, "week": int(e.get("week", 0)), "detail": String(e.get("detail", "")),
-				"key": "ev/%d" % absi(hash(var_to_str(e)))})
+				"key": evidence_key(e)})
 	return out
 
 
-## The probable cause score on a place: points of every piece of evidence on it.
-static func place_probable_cause(knowledge: Dictionary, place_id: String) -> int:
-	if not knowledge.places.has(place_id):
-		return 0
-	var points: Dictionary = pc_rules().points
-	var total := 0
-	for e: Dictionary in knowledge.places[place_id].evidence:
-		total += int(points.get(e.kind, 0))
-	return total
+## The unit has raided this place, so the gang has left it.
+static func is_raided(place: Dictionary) -> bool:
+	return place.get("evidence", []).any(func(e): return e.kind == "raided")
 
 
 ## Enough evidence for an arrest or a subpoena.
 static func has_probable_cause(knowledge: Dictionary, person_id: String) -> bool:
 	return probable_cause(knowledge, person_id) >= int(pc_rules().threshold)
-
-
-## The known person whose phone this is, or "".
-static func person_with_phone(knowledge: Dictionary, phone: String) -> String:
-	for person_id: String in knowledge.people:
-		if fact(knowledge, person_id, "phone") == phone:
-			return person_id
-	return ""
 
 
 ## Prints are on file for anyone the unit has arrested.
@@ -115,3 +104,14 @@ static func incident(knowledge: Dictionary, incident_id: String) -> Dictionary:
 		if i.id == incident_id and incident_id != "":
 			return i
 	return {}
+
+
+## The key of a piece of evidence: its card on the board, its row in the files.
+static func evidence_key(e: Dictionary) -> String:
+	return "ev/%d" % absi(hash(var_to_str(e)))
+
+
+## The key of a crime, used the same way.
+static func crime_key(knowledge: Dictionary, crime: Dictionary) -> String:
+	var id := String(crime.get("id", ""))
+	return "crime/" + (id if id != "" else str(knowledge.get("incidents", []).find(crime)))

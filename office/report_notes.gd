@@ -8,16 +8,21 @@ extends RefCounted
 const LINE := 13   # the pad's ruled line spacing; one row of text per line
 const HEADINGS := {"street": "ON THE STREET", "wire": "THE WIRE", "desk": "THE DESK"}
 
-static var PAD := GamePalette.snap(Color("f4e8a4"))
-static var PAD_EDGE := GamePalette.snap(Color("b8a050"))
-static var RULE := GamePalette.snap(Color("a8c0d8"))
-static var MARGIN := GamePalette.snap(Color("d05060"))
-static var INK := GamePalette.snap(Color("1a2050"))
-static var INK_DIM := GamePalette.snap(Color("5a5a78"))
-static var INK_BAD := GamePalette.snap(Color("9e1430"))
+static var PAD: Color
+static var PAD_EDGE: Color
+static var RULE: Color
+static var MARGIN: Color
+static var INK: Color
+static var INK_DIM: Color
+static var INK_BAD: Color
 
 
-static func refresh_colours() -> void:
+static func _static_init() -> void:
+	refresh()
+
+
+## Snaps the colours to the palette, again after the variant changes.
+static func refresh() -> void:
 	PAD = GamePalette.snap(Color("f4e8a4"))
 	PAD_EDGE = GamePalette.snap(Color("b8a050"))
 	RULE = GamePalette.snap(Color("a8c0d8"))
@@ -228,7 +233,7 @@ static func draw_pad(ci: CanvasItem, r: Rect2, title: String, rows_in: Array, fi
 			var link: Variant = w.get("link")
 			if link is Dictionary:
 				var hit := Rect2(pos.x, pos.y - 1, ww + 1, 12)
-				var lc := FilesScreen.LINK_HOT if hit.has_point(hover) else FilesScreen.LINK
+				var lc := UiStyle.LINK_HOT if hit.has_point(hover) else UiStyle.LINK
 				UiStyle.text(ci, pos, w.text, lc, false, font)
 				# underline joins words of the same link
 				var joined: bool = wi + 1 < words.size() and words[wi + 1].get("link") is Dictionary and words[wi + 1].link == link \

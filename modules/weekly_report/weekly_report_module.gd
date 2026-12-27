@@ -179,11 +179,9 @@ func _murders(ctx: GameContext, week: int) -> Array:
 		var victim := String(i.get("victim_name", ""))
 		var where := String(i.get("place_name", ""))
 		var kind := String(i.get("kind", "crime")).capitalize()
-		var id := String(i.get("id", ""))
-		var key := "crime/" + (id if id != "" else str(k.incidents.find(i)))   # as the case files key it
 		out.append({"text": "%s reported%s.%s" % [kind, (" at " + where) if where != "" else "",
 			(" Victim: %s." % victim) if victim != "" else ""],
-			"links": [[kind, {"tab": "crimes", "id": key}]]})
+			"links": [[kind, {"tab": "crimes", "id": KnowledgeQueries.crime_key(k, i)}]]})
 	return out
 
 

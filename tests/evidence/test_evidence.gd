@@ -196,3 +196,19 @@ func test_probable_cause_is_a_score() -> void:
 	check_eq(KnowledgeQueries.probable_cause(k, SHOOTER), 7, "gun prints +5")
 	check(KnowledgeQueries.has_probable_cause(k, SHOOTER), "at or over 5")
 	_done()
+
+
+func test_matching_the_same_prints_again_is_not_new_evidence() -> void:
+	var ctx := _game(MODULES, {"casings_chance": 0.0, "gun_dropped_chance": 0.0}, _keep_guns())
+	_shoot(ctx, "crime_1")
+	ctx.bus.publish(&"evidence_found", {"kind": "arrest", "person": SHOOTER, "detail": "Arrested", "source": "test"})
+	ctx.bus.publish(&"person_arrested", {"person": SHOOTER})
+	var gun: String = _k(ctx).items.keys()[0]
+	var pc := []
+	for n in 2:
+		for job in ["lab_prints", "print_match"]:
+			ctx.bus.publish(&"run_job", {"officer": "x", "officer_name": "Test", "job": job, "target": gun, "summary": ""})
+		pc.append(KnowledgeQueries.probable_cause(_k(ctx), SHOOTER))
+	check(_k(ctx).people[SHOOTER].evidence.any(func(e): return e.kind == "prints_on_gun"), "the match is evidence")
+	check_eq(pc[1], pc[0], "the second match adds nothing")
+	_done()

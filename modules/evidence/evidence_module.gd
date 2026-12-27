@@ -227,7 +227,11 @@ func _do_print_match(ctx: GameContext, p: Dictionary) -> String:
 			continue
 		var name := KnowledgeQueries.display_name(knowledge, person_id)
 		names.append(name)
-		ctx.bus.publish(&"evidence_found", {"kind": "prints_on_" + item.kind, "person": person_id,
+		var kind: String = "prints_on_" + item.kind
+		# Matching the same prints again (say, once another set is on file) is not new evidence.
+		if knowledge.people[person_id].evidence.any(func(e): return e.kind == kind and e.get("item", "") == p.target):
+			continue
+		ctx.bus.publish(&"evidence_found", {"kind": kind, "person": person_id,
 			"detail": "Prints on %s" % label, "source": source, "item": p.target})
 	var unmatched: int = item.prints.size() - names.size()
 	var value := ""

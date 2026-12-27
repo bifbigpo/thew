@@ -20,7 +20,6 @@ extends CloseupScreen
 const LOOKS_PATH := "res://content/portraits/officers.json"
 const ROSTER_W := 150
 const ROSTER_ROW := 58
-const POPUP_ROW := 13
 const HOUR_H := 8           # diary pixels per hour
 const GUTTER := 16          # hour labels left of the diary
 
@@ -49,12 +48,19 @@ func _ready() -> void:
 func refresh() -> void:
 	subtitle = ""
 	placeholder = ""
+	# whatever was half done belongs to the plan as it was
+	_popup = {}
+	_carry = {}
+	_drag = {}
+	_confirm_dismiss = false
 	if not Game.ctx.has_module(&"staff"):
 		placeholder = "Staff module is switched off."
 	else:
 		var ids := _officer_ids()
 		if not ids.has(_selected):
 			_selected = ids[0] if not ids.is_empty() else ""
+		if _selected == "":
+			_mode = "hire"   # an empty squad can only hire
 		subtitle = "WEEK %d PLAN" % Game.ctx.state.week
 	queue_redraw()
 
@@ -201,41 +207,6 @@ static func target_name(ctx: GameContext, action: Dictionary) -> String:
 	return t
 
 
-## Splits text into at most max_lines lines no wider than width pixels; the
-## last line is cut short with a full stop if the text runs on.
-static func wrap_lines(text: String, width: int, max_lines: int) -> Array[String]:
-	var out: Array[String] = []
-	if text == "" or max_lines <= 0:
-		return out
-	var line := ""
-	var words := text.split(" ", false)
-	var i := 0
-	while i < words.size():
-		var next: String = words[i] if line == "" else line + " " + words[i]
-		if UiStyle.text_width(next) <= width:
-			line = next
-			i += 1
-			continue
-		if line == "":   # one word too wide: cut it
-			line = words[i]
-			while line.length() > 1 and UiStyle.text_width(line) > width:
-				line = line.left(line.length() - 1)
-			i += 1
-		out.append(line)
-		line = ""
-		if out.size() == max_lines:
-			break
-	if line != "" and out.size() < max_lines:
-		out.append(line)
-	if i < words.size() and not out.is_empty():
-		# out of lines: fill the last one with as much of the rest as fits
-		var last := out[out.size() - 1] + " " + " ".join(words.slice(i))
-		while last.length() > 1 and UiStyle.text_width(last + ".") > width:
-			last = last.left(last.length() - 1)
-		out[out.size() - 1] = last.strip_edges() + "."
-	return out
-
-
 ## How an action reads in the plan list.
 static func action_label(ctx: GameContext, action: Dictionary) -> String:
 	var j := JobRules.job(action.job)
@@ -368,7 +339,7 @@ func _act(h: Dictionary) -> void:
 			if _status == "":
 				_status = "The office has a coffee machine. Tired officers lose less."
 		"hire":
-			_mode = "plan" if _mode == "hire" else "hire"
+			_mode = "plan" if _mode == "hire" and _selected != "" else "hire"
 			_status = ""
 			_carry = {}
 		"hire_candidate":
@@ -440,24 +411,13 @@ func _open_popup(anchor: Rect2, heading: String, options: Array, pick: Callable,
 		"rows": rows, "col_w": w, "cell": cell}
 
 
-## The option under a point of an open popup, or -1.
-static func popup_index(popup: Dictionary, p: Vector2) -> int:
-	var r: Rect2 = popup.rect
-	var row := int(floor((p.y - r.position.y - 15) / POPUP_ROW))
-	var col := int((p.x - r.position.x) / int(popup.get("col_w", r.size.x)))
-	var rows := int(popup.get("rows", popup.options.size()))
-	if row < 0 or row >= rows:
-		return -1
-	return col * rows + row
-
-
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
 	super()
 	_hits.clear()
 	_hint = ""
-	if not Game.ctx.has_module(&"staff") or _selected == "":
+	if not Game.ctx.has_module(&"staff"):
 		return
 	var r := content_rect()
 	_draw_roster(Rect2(r.position, Vector2(ROSTER_W, r.size.y - 14)))
@@ -491,7 +451,7 @@ func _draw_roster(r: Rect2) -> void:
 		var parts := String(o.get("name", id)).to_upper().split(" ")
 		var name_line := " ".join(parts.slice(1)) if parts.size() > 1 else parts[0]
 		var tx := face.end.x + 6
-		UiStyle.text(self, Vector2(tx, row.position.y + 3), _fit(name_line, int((row.end.x - tx) / 6)), UiStyle.TEXT, false)
+		UiStyle.text(self, Vector2(tx, row.position.y + 3), UiStyle.fit(name_line, int((row.end.x - tx) / 6)), UiStyle.TEXT, false)
 		var actions: Array = _staff().assignments.get(id, [])
 		var on := StaffSchedule.shift_hours(o)
 		var busy := StaffSchedule.busy_hours(actions)
@@ -674,14 +634,14 @@ func _draw_block(cal: Rect2, o: Dictionary, a: Dictionary, tired: bool, hot: boo
 		UiStyle.frame(self, br, UiStyle.RED if tired else (UiStyle.EDGE_HI if hot else UiStyle.ACCENT))
 		if k == 0 and br.size.y >= 11:
 			var label := String(j.get("short", a.job))
-			UiStyle.text(self, br.position + Vector2(4, 1), _fit(label, int((br.size.x - 6) / 6)), UiStyle.TEXT if not moving else UiStyle.TEXT_DIM, false)
+			UiStyle.text(self, br.position + Vector2(4, 1), UiStyle.fit(label, int((br.size.x - 6) / 6)), UiStyle.TEXT if not moving else UiStyle.TEXT_DIM, false)
 			if br.size.y >= 22:
 				var second := "%dH%s" % [int(a.get("hours", 1)), " ZZ" if tired else ""]
 				if br.size.y < 31:   # too short for a target line: put it after the hours
-					second = _fit(second + " " + target_name(Game.ctx, a).to_upper(), int((br.size.x - 6) / 6))
+					second = UiStyle.fit(second + " " + target_name(Game.ctx, a).to_upper(), int((br.size.x - 6) / 6))
 				UiStyle.text(self, br.position + Vector2(4, 11), second, UiStyle.RED if tired else UiStyle.TEXT_DIM, false)
 			# the target underneath, wrapped over whatever lines the block has room for
-			var lines: Array[String] = wrap_lines(target_name(Game.ctx, a).to_upper(), int(br.size.x) - 6, int((br.size.y - 21) / 10))
+			var lines: Array[String] = UiStyle.wrap_lines(target_name(Game.ctx, a).to_upper(), int(br.size.x) - 6, int((br.size.y - 21) / 10))
 			for n in lines.size():
 				UiStyle.text(self, br.position + Vector2(4, 21 + n * 10), lines[n], UiStyle.EDGE_HI if not moving else UiStyle.TEXT_DIM, false)
 
@@ -837,10 +797,6 @@ func _draw_popup() -> void:
 				hint = String(o.reason)
 		var chars := int((col_w - 10) / 6)
 		var label := String(o.label).to_upper()
-		UiStyle.text(self, row.position + Vector2(7, 2), label if UiStyle.text_width(label) <= col_w - 10 else _fit(label, chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
+		UiStyle.text(self, row.position + Vector2(7, 2), label if UiStyle.text_width(label) <= col_w - 10 else UiStyle.fit(label, chars), UiStyle.TEXT if o.enabled else UiStyle.EDGE, false)
 	if hint != "":
 		_status = hint
-
-
-static func _fit(s: String, chars: int) -> String:
-	return s if s.length() <= chars else s.left(maxi(chars - 1, 1)) + "."

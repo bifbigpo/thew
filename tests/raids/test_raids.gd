@@ -94,3 +94,22 @@ func test_command_asks_for_a_raid_and_rewards_it() -> void:
 	check(c.request.is_empty(), "request closed")
 	check_eq(c.requests_done[-1].met, true, "met")
 	_done()
+
+
+func test_a_raided_house_cannot_be_raided_again() -> void:
+	var ctx := _game()
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var money: int = city.gangs.harbour_boys.money
+	var warrants: Dictionary = ctx.get_module(&"raids").state(ctx).warrants
+	warrants[STASH] = ctx.state.week
+	var raid := {"officer": "ruiz", "officer_name": "Test", "job": "execute_warrant", "target": STASH, "summary": ""}
+	ctx.bus.publish(&"run_job", raid)
+	check_eq(city.gangs.harbour_boys.money, money - int(ctx.get_module(&"raids").rules().stash_value), "loses the stash_value in raids.json")
+	warrants[STASH] = ctx.state.week   # a warrant left over in an older save
+	for job in ["photos", "pole_camera", "trash_pull", "search_warrant", "execute_warrant"]:
+		check(JobRules.check(ctx, job, STASH).contains("raided"), "%s refused at an empty house" % job)
+	var place: Dictionary = ctx.state.section(&"knowledge").places[STASH]
+	check_eq(FilesScreen.place_kind(place), "abandoned stash house", "the files say so")
+	var cards := BoardScreen.items(ctx.state.section(&"knowledge")).filter(func(i): return i.id == "place/" + STASH)
+	check_eq(cards[0].title, "abandoned", "and the board")
+	_done()

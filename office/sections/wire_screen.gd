@@ -16,7 +16,6 @@ const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 const CH := UiStyle.MONO_W   # every character of Wiretap Mono is this wide
 const LIST_W := 168
 const LIST_ROW := 13
-const POPUP_ROW := 13
 const LINE_H := 25            # transcript row: a note above, the words below
 
 ## Shown when the unit has no tap: how to get one (Liam, 2026-12-19).
@@ -196,8 +195,6 @@ func _act(h: Dictionary) -> void:
 			var side: String = h.side
 			_open_popup(h.rect, "WHO IS VOICE %s?" % side.to_upper(), names,
 				func(i: int): WiretapCommands.attribute(ctx, intercept_id, side, "" if i == 0 else people[i - 1]))
-
-
 		"line":
 			_open_tag(h.rect, h.line)
 
@@ -289,15 +286,6 @@ static func popup_layout(s: Rect2, anchor: Rect2, w: int, n: int) -> Dictionary:
 			pos.y = s.end.y - 2 - sz.y
 	pos.x = clampf(pos.x, s.position.x + 2, s.end.x - sz.x - 2)
 	return {"rect": Rect2(pos.round(), sz), "rows": rows, "col_w": col_w}
-
-
-## The option under a point of an open list, or -1.
-static func popup_index(popup: Dictionary, p: Vector2) -> int:
-	var r: Rect2 = popup.rect
-	var row := floori((p.y - r.position.y - 15) / POPUP_ROW)
-	if row < 0 or row >= int(popup.rows):
-		return -1
-	return int((p.x - r.position.x) / int(popup.col_w)) * int(popup.rows) + row
 
 
 # ---------------------------------------------------------------- drawing
@@ -419,7 +407,6 @@ func _draw_list(r: Rect2) -> void:
 		return
 	var y := r.position.y + 3
 	var last_week := -1
-	var rows := 0
 	for i in range(_list_scroll, list.size()):
 		var c: Dictionary = list[i]
 		if int(c.week) != last_week:
@@ -447,7 +434,6 @@ func _draw_list(r: Rect2) -> void:
 			length_text(int(c.get("duration_seconds", 0)))], col, false)
 		_hits.append({"rect": row, "kind": "call", "id": c.id})
 		y += LIST_ROW
-		rows += 1
 
 
 func _draw_transcript(r: Rect2) -> void:

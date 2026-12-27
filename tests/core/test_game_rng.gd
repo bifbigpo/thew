@@ -25,3 +25,12 @@ func test_saved_streams_continue_where_they_left_off() -> void:
 	var b := GameRng.new()
 	b.load_dict(a.to_dict())
 	check_eq(_draw(b.stream(&"jobs"), 5), _draw(a.stream(&"jobs"), 5), "draws after load")
+
+
+func test_pick_takes_one_entry() -> void:
+	var r := GameRng.new(1).stream(&"a")
+	var seen := {}
+	for i in 100:
+		seen[GameRng.pick(["x", "y", "z"], r)] = true
+	check_eq(seen.size(), 3, "every entry comes up")
+	check_eq(GameRng.pick(["only"], r), "only", "a list of one")
