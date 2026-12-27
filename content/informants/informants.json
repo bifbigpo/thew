@@ -46,7 +46,7 @@
 	"murder_ranks": ["corner_boss", "stash_runner", "enforcer", "lieutenant", "captain", "right_hand"],
 	"_pay_note": "Addicts are paid each time an officer gets something out of a meeting with them. Gang informants talk to stay out of jail and cost nothing.",
 	"addict_pay": {"ask_informant": 30, "debrief_informant": 80},
-	"_found_out_note": "Chance the gang finds out, for each topic asked. Dumb gangs are 50% less likely to realise (Liam). Lazy and dumb gangs kill the informant; smart gangs make them disappear, with no evidence.",
+	"_found_out_note": "Chance the gang finds out, for each topic a gang member is asked (addicts are never found out). Dumb gangs are 50% less likely to realise (Liam). Lazy and dumb gangs kill the informant; smart gangs make them disappear, with no evidence.",
 	"found_out_per_topic": 0.08,
 	"found_out_style": {"dumb": 0.5, "lazy": 1.0, "smart": 1.0}
 }

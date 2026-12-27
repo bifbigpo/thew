@@ -13,7 +13,8 @@ extends GameModule
 ## things, and are paid. Officers meet informants to ask about one topic
 ## (ask_informant) or everything (debrief_informant). They tell the truth.
 ##
-## Every topic asked risks the gang finding out. Dumb gangs are half as likely
+## Every topic a gang member is asked risks the gang finding out. Addicts are
+## left alone (Liam, 2026-12-27: only members who turn are killed). Dumb gangs are half as likely
 ## to. Dumb and lazy gangs have the informant killed (gang_war carries it out,
 ## leaving evidence like any hit); smart gangs make them disappear.
 ##
@@ -322,6 +323,11 @@ func _gangs_notice(ctx: GameContext) -> void:
 	var s := InformantQueries.section(ctx)
 	for person_id: String in InformantQueries.all_active(ctx):
 		var record: Dictionary = s.informants[person_id]
+		if record.kind == "addict":
+			record.asked = 0
+			if s.exposed.erase(person_id):   # a save from when gangs went after addicts
+				ctx.bus.publish(&"hit_called_off", {"victim": person_id})
+			continue
 		var person: Dictionary = city.people[person_id]
 		var style := CityQueries.comms_style(city, person.gang, ctx.state.week)
 		var asked := int(record.asked)
