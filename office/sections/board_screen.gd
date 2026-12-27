@@ -20,6 +20,7 @@ extends CloseupScreen
 ## it by ballistics (scene evidence is shown only here, not on the gang board),
 ## and the suspects the player tied to it with string on the gang board. It
 ## only shows; cards there can't be moved.
+## The third tab is the city map (CityMapView), which handles itself.
 
 ## A card was clicked: tab is "suspects", "locations", "evidence", "crimes" or
 ## "scene" (a murder's scene report);
@@ -37,7 +38,7 @@ const EDGE_SPEED := 4.0
 const MURDER_HINT := "EACH MURDER: EVIDENCE FROM THE SCENE OR BALLISTICS, AND SUSPECTS YOU TIED TO IT ON THE GANG BOARD"
 const MURDER_COL := 84.0
 const MURDER_HEAD := Vector2(76, 98)
-const TABS: Array[String] = ["gang", "murders"]
+const TABS: Array[String] = ["gang", "murders", "map"]
 const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
 ## Zoom levels as shown to the player. The most zoomed-in level draws the board
 ## at its natural size (one board pixel per screen pixel); the others shrink it
@@ -70,7 +71,8 @@ var _panning := false
 var _mouse := Vector2.ZERO        # in canvas coordinates
 var _mouse_view := Vector2.ZERO   # in view (screen) coordinates
 var _press_view := Vector2.ZERO   # where the left button went down, view coordinates
-var _mode := "gang"               # which board: "gang" or "murders"
+var _map: CityMapView
+var _mode := "gang"               # which board: "gang", "murders" or "map"
 var _note := ""                   # why the last name couldn't be matched
 var _press_card := ""             # murders board: card pressed, opened if released in place
 
@@ -86,6 +88,9 @@ func _ready() -> void:
 	_canvas.draw.connect(_draw_canvas)
 	_canvas.gui_input.connect(_on_input)
 	add_child(_canvas)
+	_map = CityMapView.new()
+	_map.file_requested.connect(func(tab: String, id: String): file_requested.emit(tab, id))
+	add_child(_map)
 	resized.connect(_fit_canvas)
 	_fit_canvas()
 	refresh()
@@ -116,6 +121,8 @@ func _fit_canvas() -> void:
 		var r := board_rect()
 		_canvas.position = r.position
 		_canvas.size = r.size
+		_map.position = r.position
+		_map.size = r.size
 		_pan = _clamp_pan(_pan)
 
 
@@ -128,12 +135,15 @@ func refresh() -> void:
 		var gang: String = _knowledge().get("gang_name", "")
 		subtitle = "TARGET: " + (gang.to_upper() if gang != "" else "UNKNOWN GANG")
 	if _canvas:
-		_canvas.visible = _available()
+		_canvas.visible = _available() and _mode != "map"
 		_canvas.queue_redraw()
+		_map.visible = _available() and _mode == "map"
+		if _map.visible:
+			_map.refresh()
 	queue_redraw()
 
 
-## The GANG and MURDERS tabs in the title bar, after the title.
+## The GANG, MURDERS and MAP tabs in the title bar, after the title.
 func tab_rects() -> Dictionary:
 	var x := 8 + 6 + UiStyle.text_width(title) + 12
 	var out := {}
@@ -147,6 +157,8 @@ func tab_rects() -> Dictionary:
 func _tab_label(t: String) -> String:
 	if t == "gang":
 		return "GANG"
+	if t == "map":
+		return "CITY MAP"
 	var n := 0
 	if _available():
 		for c in _knowledge().get("incidents", []):
@@ -229,16 +241,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not _available() or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_TAB:
-		set_mode("murders" if _mode == "gang" else "gang")
+		set_mode(TABS[(TABS.find(_mode) + 1) % TABS.size()])
 		get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_Z or event.keycode == KEY_X:
-		var view := board_rect().size - Vector2(0, BAR_H)
-		zoom_by(-1 if event.keycode == KEY_Z else 1, (view / 2.0).round())
+		var step := -1 if event.keycode == KEY_Z else 1
+		if _mode == "map":
+			_map.zoom_by(step)
+		else:
+			zoom_by(step, ((board_rect().size - Vector2(0, BAR_H)) / 2.0).round())
 		get_viewport().set_input_as_handled()
 
 
-## Switches between the gang board and the murders board.
+## Switches between the gang board, the murders board and the city map.
 func set_mode(mode: String) -> void:
 	if mode == _mode or not mode in TABS:
 		return
@@ -248,9 +263,13 @@ func set_mode(mode: String) -> void:
 	_press_card = ""
 	_panning = false
 	_pan = Vector2.ZERO
-	_update_hover()
-	_canvas.queue_redraw()
-	queue_redraw()
+	refresh()
+	if mode != "map":
+		_update_hover()
+
+
+func city_map() -> CityMapView:
+	return _map
 
 
 func mode() -> String:

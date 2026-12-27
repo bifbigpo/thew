@@ -89,6 +89,9 @@ static func snap_image(img: Image) -> void:
 static func texture(path: String) -> Texture2D:
 	if _textures.has(path):
 		return _textures[path]
+	if variant == "":   # the art is already in these colours
+		_textures[path] = load(path)
+		return _textures[path]
 	var img: Image = (load(path) as Texture2D).get_image()
 	img.convert(Image.FORMAT_RGBA8)
 	snap_image(img)

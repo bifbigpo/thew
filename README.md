@@ -62,7 +62,7 @@ skipped with a warning.
 | Module | What it does |
 | --- | --- |
 | `city_sim` | The gangs in the city (the target and its rivals, listed in `content/city/setup.json`), each generated from the structure and name pools in `content/gangs/` (leader, right hand, enforcers, captains, lieutenants, stash runners, and five-person corner crews), with phones. Jailed corner bosses and lieutenants are replaced from below, and the calls the gangs make each week come from `content/city/call_topics.json`. Things a gang really does (`gang_action` events) become calls worded from `content/city/lingo.json` in the gang's `comms_style` (smart, lazy or dumb), or no call |
-| `gang_war` | Wars between gangs (`wars` in `content/city/setup.json`): leaders authorise hits by enforcers on a rival corner, emptied corners change hands and are restaffed, aggressive leaders hire muscle, and a side that loses 40% of its corners gives up. Off means no war |
+| `gang_war` | Wars between gangs (`wars` in `content/city/setup.json`): leaders authorise hits by enforcers on the rival corner nearest their own, emptied corners change hands and are restaffed, aggressive leaders hire muscle, and a side that loses 40% of its corners gives up. Off means no war |
 | `staff` | The three officers (`content/staff/officers.json`): Focus, Investigation and Street skills, personality, flaw, experience. A weekly schedule (`content/staff/schedule.json`, `StaffSchedule`): a day shift (08-18) or night shift (20-06, +10% pay) on weekdays, jobs placed on a midnight-to-midnight diary, hours off shift paid as overtime at 1.5x, and jobs done short of sleep (under 8 hours off in the 24 before) at 70% effect, 85% with an office coffee machine. Traits in `content/staff/traits.json` (driven: one free overtime hour a day). Hiring (`content/staff/hiring.json`): candidates offered by command, limited team slots, `StaffCommands.hire` / `dismiss`, and every officer's weekly wage paid from the budget |
 | `knowledge` | What the player knows about each person (street name, photo, name, home, car, property, phone, aliases) and the evidence on each person and place, kept apart from the sim's truth. Facts pass through the `intel_fact` pipeline |
 | `jobs` | Gives each job its hours and resolves the week's jobs in time order: hand-to-hands, photos, stop and ID, following suspects, arrests (then charge, with charges the DA picks from the evidence in `content/jobs/charges.json`, or release), asking narcotics (about the gang or a known person), record pulls and phone subpoenas (`content/jobs/jobs.json`), reporting what the unit learns |
@@ -123,6 +123,18 @@ right-click a string to cut it. Yellow NAME HEARD cards under the suspects are
 names from the wire with no face yet: drop one on a suspect to match them. Drag empty cork or use the wheel to look
 around. The `board` module keeps slots, card positions and strings
 (`BoardCommands`); placements are the player's guess and never checked.
+
+The board's CITY MAP tab (`office/sections/city_map_view.gd`) puts what the unit
+knows where it is: corners in the colour of the gang last seen holding them,
+with the crew seen there, stash houses, suspects' homes and murders. Click a
+marker for its card, which has a button for every job that can be done there.
+The city is the same in every game and lives in `content/city/map.json`: a line
+of points per street, the river, the coast and the blocks of flats. `CityMap`
+(`modules/city_sim/city_map.gd`) works out where a place is from its name alone
+("Dock Street and Pier Road", "14 Ferry Road", "Flat 3, Dock House"), so spots
+are never saved. Every street in a gang's name pool must be on the map. The
+pictures, one per zoom level, are drawn from the same file: after changing it run
+`python3 tools/art/city_map.py`. `tools/map_screenshots.gd` takes shots of it.
 
 The squad screen (`office/sections/staff_screen.gd`) plans the week: pick an
 officer to see their week as a diary (Monday to Sunday, midnight to
