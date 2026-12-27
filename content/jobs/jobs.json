@@ -27,7 +27,7 @@
 		{"id": "print_match", "name": "Match prints", "module": "evidence", "short": "MATCH", "skill": "investigation", "target": "item", "hours": 3, "order": 9},
 		{"id": "ballistics", "name": "Ballistics", "module": "evidence", "short": "BALLISTICS", "skill": "investigation", "target": "item", "hours": 5, "order": 10},
 		{"id": "tap_warrant", "name": "Write a wiretap affidavit", "module": "wiretap", "short": "AFFIDAVIT", "skill": "investigation", "target": "person", "hours": 10, "chance": 1.0, "order": 6},
-		{"id": "monitor_wire", "name": "Monitor the wire", "module": "wiretap", "short": "WIRE", "skill": "focus", "target": "person", "hours": 20, "chance": 1.0, "order": 6},
+		{"id": "monitor_wire", "name": "Monitor the wire", "module": "wiretap", "short": "WIRE", "skill": "focus", "target": "person", "hours": 10, "chance": 1.0, "order": 6},
 		{"id": "pole_camera", "name": "Put up a pole camera", "module": "raids", "short": "POLE CAM", "skill": "focus", "target": "place", "place_kinds": ["stash_house"], "hours": 5, "order": 11},
 		{"id": "trash_pull", "name": "Search the garbage", "module": "raids", "short": "TRASH", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "hours": 4, "order": 12},
 		{"id": "search_warrant", "name": "Write a search warrant", "module": "raids", "short": "WARRANT", "skill": "investigation", "target": "place", "place_kinds": ["stash_house"], "hours": 8, "order": 13},
