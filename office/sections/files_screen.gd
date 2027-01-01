@@ -142,6 +142,22 @@ static func suspect_ids(k: Dictionary) -> Array:
 	return ids
 
 
+## How the files head a suspect: with both names known, the alias goes in the
+## middle, as in Darnell "Smoke" Price (Liam, 2027-01-01). width > 0: in a
+## narrower space the first name shrinks to its initial.
+static func full_name(k: Dictionary, person_id: String, width := 0.0) -> String:
+	var name := KnowledgeQueries.fact(k, person_id, "name")
+	var alias := KnowledgeQueries.fact(k, person_id, "street_name")
+	if name == "" or alias == "":
+		return KnowledgeQueries.display_name(k, person_id).to_upper()
+	var first := name.get_slice(" ", 0)
+	var last := name.trim_prefix(first).strip_edges()
+	var full := ('%s "%s" %s' % [first, alias, last]).strip_edges().to_upper()
+	if width > 0.0 and UiStyle.text_width(full) > width:
+		full = ('%s. "%s" %s' % [first.left(1), alias, last]).strip_edges().to_upper()
+	return full
+
+
 # ---------------------------------------------------------------- links
 
 static func person_link(k: Dictionary, person_id: String) -> Array:
@@ -416,12 +432,14 @@ func _draw_suspects(r: Rect2) -> void:
 			draw_rect(row, GamePalette.snap(Color("e0c070")))
 		elif row.has_point(_hover):
 			draw_rect(row, GamePalette.snap(Color("e8e2cc")))
-		var name := KnowledgeQueries.display_name(k, id).to_upper()
-		UiStyle.text(self, row.position + Vector2(4, 2), UiStyle.fit(name, 18), _ink(), false)
+		var room := row.size.x - 8
 		if KnowledgeQueries.has_probable_cause(k, id):
 			UiStyle.text(self, Vector2(row.end.x - 16, row.position.y + 2), "PC", UiStyle.RED_DARK, false)
+			room = row.size.x - 24
 		if Game.ctx.has_module(&"informants") and InformantQueries.active(Game.ctx, id):
 			UiStyle.text(self, Vector2(row.end.x - 30, row.position.y + 2), "CI", _ink_dim(), false)
+			room = row.size.x - 38
+		UiStyle.text(self, row.position + Vector2(4, 2), UiStyle.fit_px(full_name(k, id, room), room), _ink(), false)
 		_hits.append({"rect": row, "kind": "suspect", "id": id})
 		y += ROW
 	if ids.is_empty() or _selected == "":
@@ -475,7 +493,7 @@ func _draw_file(r: Rect2, k: Dictionary, id: String) -> void:
 	# details, each with where it came from
 	var x := photo.end.x + 10
 	var y := r.position.y + 6
-	UiStyle.text(self, Vector2(x, y), KnowledgeQueries.display_name(k, id).to_upper(), ink, false)
+	UiStyle.text(self, Vector2(x, y), full_name(k, id), ink, false)
 	y += 14
 	var chars := int((r.end.x - x - 6) / 6)
 	var missing: Array[String] = []
