@@ -342,7 +342,7 @@ func test_the_da_throws_out_calls_that_were_read_wrong() -> void:
 func test_a_wrong_name_falls_apart_at_the_affidavit() -> void:
 	var got := _heard()
 	var ctx: GameContext = got[0]
-	var other := "captain_1"
+	var other := "right_hand"
 	ctx.bus.publish(&"fact_learned", {"person": other, "class": "phone", "value": _city(ctx).people[other].phone, "source": "test"})
 	WiretapCommands.attribute(ctx, got[1].id, "a", other)   # really the lieutenant
 	for i: Dictionary in _w(ctx).intercepts:

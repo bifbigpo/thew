@@ -251,20 +251,20 @@ func _do_follow(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 ## The stash house a person's crew uses, if following them would lead there.
 func _stash_of(city: Dictionary, person_id: String) -> String:
 	var person: Dictionary = city.people[person_id]
-	var captain := ""
+	var head := ""   # a captain, or the right hand in a gang without captains
 	match person.rank:
 		"stash_runner":
 			return person.runs
-		"captain":
-			captain = person_id
+		"captain", "right_hand":
+			head = person_id
 		"lieutenant":
-			captain = person.boss
+			head = person.boss
 		_:
 			return ""
 	var ids: Array = city.people.keys()
 	ids.sort()
 	for p: String in ids:
-		if city.people[p].rank == "stash_runner" and city.people[p].boss == captain and city.people[p].runs != "":
+		if city.people[p].rank == "stash_runner" and city.people[p].boss == head and city.people[p].runs != "":
 			return city.people[p].runs
 	return ""
 

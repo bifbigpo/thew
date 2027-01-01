@@ -162,7 +162,8 @@ static func linked_people(city: Dictionary, person_id: String) -> Array:
 	return out
 
 
-## A captain's crew is everyone under them; the top level is its own crew.
+## A captain's crew is everyone under them; the top level is its own crew,
+## and so is a whole gang without captains.
 static func crew_of(city: Dictionary, person_id: String) -> String:
 	var current := person_id
 	while current != "":

@@ -21,12 +21,16 @@ func test_gang_has_every_role() -> void:
 
 func test_structure_matches_the_gang_file() -> void:
 	var city := _city(_game(1, 0))
-	var enforcers := CityQueries.people_with_rank(city, "enforcer", city.gang.id).size()
-	check(enforcers >= 3 and enforcers <= 5, "%d enforcers" % enforcers)
+	# Liam, 2027-01-01: three corners, 2 lieutenants, 2 enforcers, a right hand and a boss.
+	var start := {"leader": 1, "right_hand": 1, "enforcer": 2, "captain": 0, "lieutenant": 2, "stash_runner": 1, "corner_boss": 3}
+	for rank: String in start:
+		check_eq(CityQueries.people_with_rank(city, rank, city.gang.id).size(), start[rank], "how many: " + rank)
+	for p in CityQueries.people_with_rank(city, "lieutenant", city.gang.id) + CityQueries.people_with_rank(city, "stash_runner", city.gang.id):
+		check_eq(city.people[p].boss, "right_hand", "%s answers to the right hand" % p)
 	for cap in CityQueries.people_with_rank(city, "captain"):
 		var lts: Array = city.people.keys().filter(func(p): return city.people[p].boss == cap and city.people[p].rank == "lieutenant")
 		var file: Dictionary = Content.load_json("res://content/gangs/%s.json" % city.people[cap].gang)
-		check_eq(lts.size(), int(file.structure.lieutenants_per_captain), "%s's lieutenants" % cap)
+		check_eq(lts.size(), file.structure.corners.size(), "%s's lieutenants" % cap)
 	for lt in CityQueries.people_with_rank(city, "lieutenant"):
 		var corners := CityQueries.corners_of(city, lt)
 		check(corners.size() >= 1 and corners.size() <= 3, "%s runs %d corners" % [lt, corners.size()])
@@ -184,7 +188,7 @@ func test_jailed_lieutenant_is_replaced_by_one_of_their_corner_bosses() -> void:
 	var old_corners := CityQueries.corners_of(city, "lt_1_1")
 	city.people.lt_1_1.status = "jailed"
 	ctx.end_week()
-	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].rank == "lieutenant" and city.people[p].boss == "captain_1" and p != "lt_1_1" and city.people[p].status == "active" and p.begins_with("cb_1_1"))
+	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].rank == "lieutenant" and city.people[p].boss == "right_hand" and p != "lt_1_1" and city.people[p].status == "active" and p.begins_with("cb_1_1"))
 	check_eq(new_lt.size(), 1, "a corner boss promoted")
 	if new_lt.size() == 1:
 		var corners := CityQueries.corners_of(city, new_lt[0])

@@ -12,7 +12,8 @@ extends RefCounted
 ## Ids follow the chain of command, so tests and tools can find people
 ## (a rival gang's ids carry its id_prefix, such as ksc_lt_1_1):
 ##   captain_1, lt_1_2, corner_1_2_1 (place), cb_1_2_1, mt_1_2_1, rn_1_2_1,
-##   lo_1_2_1_1, stash_house_1 (place), stash_1, enforcer_3.
+##   lo_1_2_1_1, stash_house_1 (place), stash_1, enforcer_2. The first number is
+##   the captain's, and is 1 in a gang without captains.
 
 const OUTSIDERS: Array[String] = ["lawyer", "money_man", "supplier"]
 ## Ranks of people who live around a gang without being in it. Their "gang" is
@@ -34,18 +35,19 @@ static func build(gang: Dictionary, rng: RandomNumberGenerator, used: Dictionary
 	for e in rng.randi_range(int(st.enforcers[0]), int(st.enforcers[1])):
 		b.person("enforcer_%d" % (e + 1), "enforcer", "leader", rng.randf_range(0.2, 0.6), false)
 
-	for c in range(1, int(st.captains) + 1):
-		var cap := "captain_%d" % c
-		b.person(cap, "captain", "leader", rng.randf_range(0.5, 0.8), true)
-		for s in range(1, int(st.stash_houses_per_captain) + 1):
-			var house := "stash_house_%d" % c if s == 1 else "stash_house_%d_%d" % [c, s]
-			b.place(house, "stash_house", b.address())
-			var keeper := b.person("stash_%d" % c if s == 1 else "stash_%d_%d" % [c, s], "stash_runner", cap, rng.randf_range(0.4, 0.8), false)
-			keeper.runs = house
-		for l in range(1, int(st.lieutenants_per_captain) + 1):
+	# A crew is a stash house and some lieutenants, each with corners. Every
+	# captain has one; a gang too small for captains has one, under the right hand.
+	for c in range(1, maxi(1, int(st.captains)) + 1):
+		var head := "right_hand"
+		if int(st.captains) > 0:
+			head = "captain_%d" % c
+			b.person(head, "captain", "leader", rng.randf_range(0.5, 0.8), true)
+		b.place("stash_house_%d" % c, "stash_house", b.address())
+		b.person("stash_%d" % c, "stash_runner", head, rng.randf_range(0.4, 0.8), false).runs = "stash_house_%d" % c
+		for l in range(1, st.corners.size() + 1):
 			var lt := "lt_%d_%d" % [c, l]
-			b.person(lt, "lieutenant", cap, rng.randf_range(0.4, 0.7), true)
-			for k in range(1, rng.randi_range(int(st.corners_per_lieutenant[0]), int(st.corners_per_lieutenant[1])) + 1):
+			b.person(lt, "lieutenant", head, rng.randf_range(0.4, 0.7), true)
+			for k in range(1, int(st.corners[l - 1]) + 1):
 				var tag := "%d_%d_%d" % [c, l, k]
 				var corner := "corner_" + tag
 				b.place(corner, "corner", b.corner_name())

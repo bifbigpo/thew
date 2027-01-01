@@ -235,7 +235,7 @@ func _tell_roles(ctx: GameContext, person_id: String, record: Dictionary, source
 	return ""
 
 
-## The stash house their captain's crew uses.
+## The stash house their captain's crew uses, or the gang's if they have no captain.
 func _tell_stash(ctx: GameContext, person_id: String, record: Dictionary, source: String) -> String:
 	var city := _city(ctx)
 	var captain := person_id

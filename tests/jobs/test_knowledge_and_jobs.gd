@@ -174,7 +174,7 @@ func test_skill_and_experience_raise_odds_not_hours() -> void:
 
 func test_rules_refuse_bad_targets() -> void:
 	var ctx := _game()
-	check(JobRules.check(ctx, "hand_to_hand", "corner_2_1_1") != "", "unknown corner refused")
+	check(JobRules.check(ctx, "hand_to_hand", "corner_1_2_1") != "", "unknown corner refused")
 	check(JobRules.check(ctx, "pull_records", "leader") != "", "unknown person refused")
 	check_eq(JobRules.check(ctx, "photos", CORNER), "", "photos at known corner")
 	_done()
@@ -306,10 +306,10 @@ func test_charged_low_rank_stays_in_jail_and_valued_member_is_bailed() -> void:
 	check_eq(JobCommands.charge(ctx, MT), "", "charge")
 	var city := _city(ctx)
 	check_eq(city.people[MT].status, "jailed", "money taker not bailed")
-	ctx.bus.publish(&"person_arrested", {"person": "captain_1"})
-	ctx.state.section(&"jobs").custody["captain_1"] = {"week": ctx.state.week}
-	JobCommands.charge(ctx, "captain_1")
-	check_eq(city.people["captain_1"].status, "active", "captain bailed")
+	ctx.bus.publish(&"person_arrested", {"person": "lt_1_2"})
+	ctx.state.section(&"jobs").custody["lt_1_2"] = {"week": ctx.state.week}
+	JobCommands.charge(ctx, "lt_1_2")
+	check_eq(city.people["lt_1_2"].status, "active", "lieutenant bailed")
 	_done()
 
 
@@ -383,14 +383,14 @@ func test_the_da_picks_charges_from_the_evidence() -> void:
 
 func test_a_charged_suspect_needs_new_evidence_to_be_arrested_again() -> void:
 	var ctx := _game()
-	_caught(ctx, "captain_1")
-	ctx.bus.publish(&"person_arrested", {"person": "captain_1"})
-	check_eq(JobRules.check(ctx, "arrest", "captain_1"), "Already in custody.", "held")
-	JobCommands.charge(ctx, "captain_1")
-	check_eq(ChargeRules.record(ctx, "captain_1").outcome, "bailed", "the gang paid")
-	check(JobRules.check(ctx, "arrest", "captain_1").contains("new evidence"), "not on the same case")
-	_caught(ctx, "captain_1")
-	check_eq(JobRules.check(ctx, "arrest", "captain_1"), "", "new evidence, new arrest")
+	_caught(ctx, "lt_1_2")
+	ctx.bus.publish(&"person_arrested", {"person": "lt_1_2"})
+	check_eq(JobRules.check(ctx, "arrest", "lt_1_2"), "Already in custody.", "held")
+	JobCommands.charge(ctx, "lt_1_2")
+	check_eq(ChargeRules.record(ctx, "lt_1_2").outcome, "bailed", "the gang paid")
+	check(JobRules.check(ctx, "arrest", "lt_1_2").contains("new evidence"), "not on the same case")
+	_caught(ctx, "lt_1_2")
+	check_eq(JobRules.check(ctx, "arrest", "lt_1_2"), "", "new evidence, new arrest")
 	_caught(ctx, MT)
 	ctx.bus.publish(&"person_arrested", {"person": MT})
 	JobCommands.charge(ctx, MT)
