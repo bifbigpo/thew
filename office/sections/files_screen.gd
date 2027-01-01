@@ -931,12 +931,16 @@ func _draw_evidence(r: Rect2) -> void:
 	var seen := {}
 	for id: String in people:
 		for e: Dictionary in people[id].get("evidence", []):
+			var key := KnowledgeQueries.evidence_key(e)
+			if seen.has(key):   # a photo of two people is in both their files
+				seen[key].append_array([[", ", null], person_link(k, id)])
+				continue
 			var who: Array = [person_link(k, id)]
 			var at := place_link(k, String(e.get("place", "")))
 			if not at.is_empty():
 				who.append_array([[", ", null], at])
-			seen[KnowledgeQueries.evidence_key(e)] = true
-			rows.append({"key": KnowledgeQueries.evidence_key(e), "picture": EvidencePictures.for_evidence(k, e),
+			seen[key] = who   # also the row's own list, so others can be added
+			rows.append({"key": key, "picture": EvidencePictures.for_evidence(k, e),
 				"notes": _evidence_notes(e), "cells": [int(e.get("week", 0)), BoardScreen.evidence_title(String(e.get("kind", ""))),
 				who, String(e.get("detail", ""))]})
 	for id: String in places:

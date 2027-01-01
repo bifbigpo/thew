@@ -17,6 +17,8 @@ const BY_KIND := {
 	"buy": "buy",
 	"photographed_buy": "sale_photo",
 	"stash_traffic": "stash_photo",
+	"criminal_meeting": "meet_photo",
+	"cash_handover": "cash_photo",
 	"camera_footage": "camera",
 	"trash_evidence": "trash",
 	"drugs_seized": "bricks",
