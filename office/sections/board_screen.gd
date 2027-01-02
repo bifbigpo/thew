@@ -13,6 +13,8 @@ extends CloseupScreen
 ## suspects: drop one on a suspect (or tie their pins) to match them.
 ## Clicking a card without dragging it opens it in the case files
 ## (file_requested, which the office routes to FilesScreen.open_file).
+## PLACE KNOWN ROLES, or the R key, puts everyone whose role is known into the
+## chart (BoardRoles).
 ## Tabs in the title bar (or the Tab key) switch to a second board for murders
 ## (Liam, 2026-12-20): one column per murder the police know of, newest on the
 ## left, saying whether the scene was searched and the gun found, with the
@@ -39,6 +41,7 @@ const MURDER_HINT := "EACH MURDER: EVIDENCE FROM THE SCENE OR BALLISTICS, AND SU
 const MURDER_COL := 84.0
 const MURDER_HEAD := Vector2(76, 98)
 const TABS: Array[String] = ["gang", "murders", "map"]
+const ROLES_LABEL := "PLACE KNOWN ROLES (R)"
 const HINT := "DRAG SUSPECTS AND CORNERS INTO THE CHART. DRAG A PIN TO EVIDENCE TO TIE IT. DRAG CORK TO LOOK AROUND"
 ## Zoom levels as shown to the player. The most zoomed-in level draws the board
 ## at its natural size (one board pixel per screen pixel); the others shrink it
@@ -180,6 +183,11 @@ func _draw() -> void:
 		if on:
 			draw_rect(Rect2(r.position.x + 1, r.end.y - 1, r.size.x - 2, 1), UiStyle.PANEL)
 		UiStyle.text(self, r.position + Vector2(5, 3), _tab_label(t), UiStyle.TEXT if on else UiStyle.TEXT_DIM)
+	if _mode == "gang":
+		var b := roles_button_rect()
+		draw_rect(b, UiStyle.PANEL_HI)
+		UiStyle.frame(self, b, UiStyle.ACCENT)
+		UiStyle.text(self, b.position + Vector2(5, 3), ROLES_LABEL, UiStyle.TEXT)
 	var hint := "TAB"
 	var last: Rect2 = rects[TABS[-1]]
 	UiStyle.text(self, Vector2(last.end.x + 5, last.position.y + 3), hint, UiStyle.TEXT_DIM)
@@ -187,6 +195,10 @@ func _draw() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if not _available() or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if _mode == "gang" and roles_button_rect().has_point(event.position):
+		place_known_roles()
+		accept_event()
 		return
 	var rects := tab_rects()
 	for t: String in rects:
@@ -242,6 +254,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_TAB:
 		set_mode(TABS[(TABS.find(_mode) + 1) % TABS.size()])
+		get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_R and _mode == "gang" and _drag == "" and _string_from == "":
+		place_known_roles()
 		get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_Z or event.keycode == KEY_X:
@@ -319,6 +335,8 @@ static func items(k: Dictionary, include_scene_items := false) -> Array[Dictiona
 			if seen.has(id):
 				continue
 			seen[id] = true
+			if e.get("kind", "") == WiretapEvidence.KIND:
+				continue   # there are too many for the board: they stay in the case files
 			var where := ""
 			if e.get("place", "") != "" and places.has(e.place):
 				where = String(places[e.place].name)
@@ -383,6 +401,7 @@ static func item_size(item: Dictionary) -> Vector2:
 
 static func evidence_title(kind: String) -> String:
 	var names := {"buy": "u/c buy", "photographed_buy": "sale photo", "arrest": "arrest", "stash_traffic": "stash photo",
+		"criminal_meeting": "meet photo", "cash_handover": "cash photo",
 		"camera_footage": "camera", "trash_evidence": "trash pull", "drugs_seized": "drugs", "prints_on_gun": "gun prints",
 		"ordered_hit": "statement", "informant_tip": "informant", "family_word": "family"}
 	return names.get(kind, kind.replace("_", " "))
@@ -792,6 +811,29 @@ func _draw_canvas() -> void:
 	c.draw_set_transform(Vector2.ZERO)
 	_draw_zoom_tag(view)
 	_draw_info_bar(view, k)
+
+
+## The PLACE KNOWN ROLES button in the title bar, left of the target's name.
+func roles_button_rect() -> Rect2:
+	var w := UiStyle.text_width(ROLES_LABEL) + 10
+	return Rect2(size.x - UiStyle.text_width(subtitle) - 24 - w, 10, w, 15)
+
+
+## Fills the chart from the roles on file, and says what was done.
+func place_known_roles() -> void:
+	_note = roles_note(BoardRoles.place_known(Game.ctx))
+	_canvas.queue_redraw()
+
+
+static func roles_note(done: Dictionary) -> String:
+	if done.placed + done.already + done.left_over == 0:
+		return "NOBODY'S ROLE IS KNOWN YET. PHOTOS AT A CORNER OR A CONFIRMED ROLE WILL DO IT"
+	var said: Array[String] = ["%d PUT ON THE CHART" % done.placed]
+	if done.already > 0:
+		said.append("%d ALREADY THERE" % done.already)
+	if done.left_over > 0:
+		said.append("%d WITH NO SLOT FOR THEIR ROLE" % done.left_over)
+	return ", ".join(said)
 
 
 ## The zoom level and its keys, in the top-right corner of the view.

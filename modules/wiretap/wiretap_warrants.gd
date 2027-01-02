@@ -5,7 +5,7 @@ extends RefCounted
 ## which takes the week; then:
 ##   exhaustion  the court's check that other methods were tried and failed.
 ##               A placeholder for now: it always passes, but it is shown.
-##   the DA      backs it at da_sure_pc probable cause; at da_maybe_pc only
+##   the DA      throws out wire calls that don't hold up (WiretapEvidence), then backs it at da_sure_pc probable cause; at da_maybe_pc only
 ##               with da_maybe_chance. Below that the job can't be given.
 ##   a judge     drawn at random from content/wiretap/judges.json, sets the
 ##               length: base_weeks + PC strength (points over da_sure_pc)
@@ -71,8 +71,12 @@ static func file(ctx: GameContext, person_id: String, r: RandomNumberGenerator) 
 		return {"granted": true, "summary": "Added %s's new number %s to the warrant. Live next week, until week %d." % [
 			name, phone, int(running.ends_week)]}
 	var rules := WiretapRules.data()
+	var thrown_out := WiretapEvidence.review_note(WiretapEvidence.review(ctx, person_id))
 	var pc := KnowledgeQueries.probable_cause(knowledge, person_id)
-	var exhaustion := "Exhaustion: passed."
+	if pc < int(rules.da_maybe_pc):
+		ctx.bus.publish(&"tap_refused", {"person": person_id, "pc": pc})
+		return {"granted": false, "summary": "%s%d points of probable cause left on %s: no affidavit." % [thrown_out, pc, name]}
+	var exhaustion := thrown_out + "Exhaustion: passed."
 	if pc < int(rules.da_sure_pc) and r.randf() >= float(rules.da_maybe_chance):
 		ctx.bus.publish(&"tap_refused", {"person": person_id, "pc": pc})
 		return {"granted": false, "summary": "%s The DA turned down the affidavit on %s: %d points of probable cause is too thin." % [

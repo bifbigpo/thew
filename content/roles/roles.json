@@ -41,7 +41,7 @@
 		{"roles": ["right_hand", "captain"], "lines": ["I had to answer for that upstairs.", "Won't happen twice."]},
 		{"roles": ["enforcer"], "lines": ["Just give me the name. I'll do the rest.", "You'll get it in person."]},
 		{"roles": ["captain"], "lines": ["Both my crews are out and I still got to do it myself?", "I hear you."]},
-		{"roles": ["lieutenant"], "lines": ["I got three corners to look after, make it quick.", "Won't take long."]},
+		{"roles": ["lieutenant"], "lines": ["I got corners to look after, make it quick.", "Won't take long."]},
 		{"roles": ["lawyer"], "lines": ["Don't tell me what you did. Tell me what they have.", "They got nothing."]},
 		{"roles": ["money_man"], "lines": ["I can move ten a week through the shop. No more.", "It'll have to do."]},
 		{"roles": ["supplier"], "lines": ["I got other customers, you know. Pay on time.", "You'll have it."]}

@@ -1,19 +1,29 @@
 {
-	"_note": "Placeholder balance. Calls each person makes per week, and what calls can be about. pairs = which roles talk about this topic; mentions = what else the call names, which links a new person or place: corner, stash_house, place or person in the caller's gang, or rival (someone in another gang).",
+	"_note": "What calls can be about. pairs = which roles talk about this topic; mentions = what else the call names, which links a new person or place: corner, stash_house, place or person in the caller's gang, or rival (someone in another gang). linked = only between people in the same crew. text_share = how much of the traffic is text messages.",
+	"_traffic_note": "Calls and texts a gang member's phone sees in a week, made and taken, by how the gang talks (comms_style; a raid makes it one step smarter for a while). Liam, 2026-12-27: 5-10 a week, 1-5 of them evidence. The split between dumb, lazy and smart is a placeholder. most = the ceiling for someone everybody rings. answers_only = roles that make no calls themselves.",
+	"traffic": {
+		"dumb": {"calls": [8, 10], "evidence": [3, 5]},
+		"lazy": {"calls": [6, 9], "evidence": [2, 4]},
+		"smart": {"calls": [5, 7], "evidence": [1, 2]},
+		"most": {"calls": 10, "evidence": 5},
+		"answers_only": {"leader": {"calls": [0, 2], "evidence": [0, 1]}}
+	},
+	"text_share": 0.4,
 	"_leader_note": "The leader almost never touches a phone (Liam, 2026-12-22): makes no calls, and partner_weights makes others ring them rarely.",
 	"partner_weights": {"leader": 0.15},
-	"calls_per_week": {"leader": 0, "right_hand": 2, "enforcer": 2, "captain": 3, "lieutenant": 3, "stash_runner": 2, "corner_boss": 2, "money_taker": 1, "runner": 1, "lookout": 1, "lawyer": 1, "money_man": 1, "supplier": 1},
 	"topics": [
 		{"id": "re_up", "pertinent": true, "weight": 3, "pairs": [["lieutenant", "stash_runner"], ["captain", "stash_runner"], ["corner_boss", "lieutenant"], ["runner", "corner_boss"]], "mentions": "corner"},
-		{"id": "stash_move", "pertinent": true, "weight": 2, "pairs": [["captain", "stash_runner"], ["right_hand", "captain"]], "mentions": "stash_house"},
-		{"id": "meeting", "pertinent": true, "weight": 2, "pairs": [["leader", "captain"], ["leader", "right_hand"], ["captain", "lieutenant"], ["lieutenant", "corner_boss"]], "mentions": "place"},
+		{"id": "stash_move", "pertinent": true, "weight": 2, "pairs": [["captain", "stash_runner"], ["right_hand", "captain"], ["right_hand", "stash_runner"]], "mentions": "stash_house"},
+		{"id": "meeting", "pertinent": true, "weight": 2, "pairs": [["leader", "captain"], ["leader", "right_hand"], ["captain", "lieutenant"], ["right_hand", "lieutenant"], ["lieutenant", "corner_boss"]], "mentions": "place"},
 		{"id": "plans", "pertinent": true, "weight": 1, "pairs": [["leader", "right_hand"], ["right_hand", "captain"]], "mentions": ""},
 		{"id": "other_gangs", "pertinent": true, "weight": 1, "pairs": [["leader", "right_hand"], ["captain", "enforcer"], ["captain", "lieutenant"], ["lieutenant", "corner_boss"]], "mentions": "rival"},
 		{"id": "violence", "pertinent": true, "weight": 1, "pairs": [["leader", "enforcer"], ["right_hand", "enforcer"], ["captain", "enforcer"]], "mentions": "person"},
-		{"id": "beef", "pertinent": true, "weight": 1, "pairs": [["captain", "lieutenant"], ["lieutenant", "lieutenant"], ["lieutenant", "enforcer"], ["corner_boss", "corner_boss"]], "mentions": "person"},
-		{"id": "legal", "pertinent": true, "weight": 1, "pairs": [["lawyer", "right_hand"], ["lawyer", "captain"]], "mentions": ""},
-		{"id": "money", "pertinent": true, "weight": 1, "pairs": [["money_man", "right_hand"], ["money_man", "captain"]], "mentions": ""},
-		{"id": "supply", "pertinent": true, "weight": 1, "pairs": [["supplier", "right_hand"]], "mentions": ""},
+		{"id": "beef", "pertinent": true, "weight": 1, "pairs": [["captain", "lieutenant"], ["lieutenant", "lieutenant"], ["right_hand", "lieutenant"], ["lieutenant", "enforcer"], ["corner_boss", "corner_boss"]], "mentions": "person"},
+		{"id": "legal", "pertinent": true, "weight": 1, "pairs": [["lawyer", "right_hand"], ["lawyer", "captain"], ["lawyer", "lieutenant"]], "mentions": ""},
+		{"id": "money", "pertinent": true, "weight": 1, "pairs": [["money_man", "right_hand"], ["money_man", "captain"], ["money_man", "lieutenant"]], "mentions": ""},
+		{"id": "supply", "pertinent": true, "weight": 1, "pairs": [["supplier", "right_hand"], ["supplier", "captain"], ["supplier", "stash_runner"]], "mentions": ""},
+		{"id": "count", "pertinent": true, "weight": 2, "pairs": [["money_taker", "corner_boss"], ["corner_boss", "lieutenant"]], "linked": true, "mentions": "corner"},
+		{"id": "street", "pertinent": true, "weight": 2, "pairs": [["lookout", "lookout"], ["lookout", "runner"], ["lookout", "money_taker"], ["runner", "money_taker"], ["lookout", "corner_boss"]], "linked": true, "mentions": "corner"},
 		{"id": "chatter", "pertinent": false, "weight": 4, "pairs": "linked", "mentions": ""}
 	]
 }

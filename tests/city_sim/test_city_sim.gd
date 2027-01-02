@@ -21,12 +21,16 @@ func test_gang_has_every_role() -> void:
 
 func test_structure_matches_the_gang_file() -> void:
 	var city := _city(_game(1, 0))
-	var enforcers := CityQueries.people_with_rank(city, "enforcer", city.gang.id).size()
-	check(enforcers >= 3 and enforcers <= 5, "%d enforcers" % enforcers)
+	# Liam, 2027-01-01: three corners, 2 lieutenants, 2 enforcers, a right hand and a boss.
+	var start := {"leader": 1, "right_hand": 1, "enforcer": 2, "captain": 0, "lieutenant": 2, "stash_runner": 1, "corner_boss": 3}
+	for rank: String in start:
+		check_eq(CityQueries.people_with_rank(city, rank, city.gang.id).size(), start[rank], "how many: " + rank)
+	for p in CityQueries.people_with_rank(city, "lieutenant", city.gang.id) + CityQueries.people_with_rank(city, "stash_runner", city.gang.id):
+		check_eq(city.people[p].boss, "right_hand", "%s answers to the right hand" % p)
 	for cap in CityQueries.people_with_rank(city, "captain"):
 		var lts: Array = city.people.keys().filter(func(p): return city.people[p].boss == cap and city.people[p].rank == "lieutenant")
 		var file: Dictionary = Content.load_json("res://content/gangs/%s.json" % city.people[cap].gang)
-		check_eq(lts.size(), int(file.structure.lieutenants_per_captain), "%s's lieutenants" % cap)
+		check_eq(lts.size(), file.structure.corners.size(), "%s's lieutenants" % cap)
 	for lt in CityQueries.people_with_rank(city, "lieutenant"):
 		var corners := CityQueries.corners_of(city, lt)
 		check(corners.size() >= 1 and corners.size() <= 3, "%s runs %d corners" % [lt, corners.size()])
@@ -111,6 +115,34 @@ func test_weeks_mix_pertinent_calls_and_chatter() -> void:
 	check(pertinent > 0 and pertinent < city.calls.size(), "%d of %d pertinent" % [pertinent, city.calls.size()])
 
 
+## Liam, 2026-12-27: 5-10 calls or messages a week on a phone, 1-5 of them evidence.
+func test_every_phone_is_busy_and_the_style_sets_how_much_is_evidence() -> void:
+	var average := {}
+	for style: String in CityQueries.STYLES:
+		var ctx := GameContext.create(PackedStringArray(["city_sim", "gang_war", "knowledge", "families"]))
+		ctx.new_game(11)
+		var city := _city(ctx)
+		for g: String in city.gangs:
+			city.gangs[g].comms_style = style
+		var evidence_total := 0
+		var phones := 0
+		for n in 4:
+			var active := CallGenerator.active_ids(city)
+			ctx.end_week()
+			var calls := CityQueries.calls_in_week(city, ctx.state.week - 1)
+			for p: String in active:
+				if city.people[p].rank == "leader" or city.people[p].status != "active":
+					continue
+				var mine := calls.filter(func(c): return p in [c.from, c.to])
+				var evidence: int = mine.filter(func(c): return c.pertinent).size()
+				check(mine.size() >= 5 and mine.size() <= 10, "%s %s week %d: %d calls" % [style, p, n + 1, mine.size()])
+				check(evidence >= 1 and evidence <= 5, "%s %s week %d: %d evidence" % [style, p, n + 1, evidence])
+				evidence_total += evidence
+				phones += 1
+		average[style] = float(evidence_total) / phones
+	check(average.dumb > average.lazy + 0.5 and average.lazy > average.smart + 0.5, "sloppier gangs give more away: %s" % average)
+
+
 func test_calls_link_the_starting_lieutenant_to_others() -> void:
 	var city := _city(_game(5, 4))
 	var lt: String = city.starting_intel.people[0]
@@ -156,7 +188,7 @@ func test_jailed_lieutenant_is_replaced_by_one_of_their_corner_bosses() -> void:
 	var old_corners := CityQueries.corners_of(city, "lt_1_1")
 	city.people.lt_1_1.status = "jailed"
 	ctx.end_week()
-	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].rank == "lieutenant" and city.people[p].boss == "captain_1" and p != "lt_1_1" and city.people[p].status == "active" and p.begins_with("cb_1_1"))
+	var new_lt: Array = city.people.keys().filter(func(p): return city.people[p].rank == "lieutenant" and city.people[p].boss == "right_hand" and p != "lt_1_1" and city.people[p].status == "active" and p.begins_with("cb_1_1"))
 	check_eq(new_lt.size(), 1, "a corner boss promoted")
 	if new_lt.size() == 1:
 		var corners := CityQueries.corners_of(city, new_lt[0])

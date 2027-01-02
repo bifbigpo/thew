@@ -19,6 +19,19 @@ func test_suspects_sorted_by_name() -> void:
 	check_eq(FilesScreen.suspect_ids(k), ["b", "a"], "by the name the files use")
 
 
+func test_a_known_alias_goes_between_first_and_last_name() -> void:
+	var k := {"people": {
+		"both": {"label": "?", "facts": {"name": {"value": "Darnell Price"}, "street_name": {"value": "Smoke"}}},
+		"name": {"label": "?", "facts": {"name": {"value": "Lee Moss"}}},
+		"alias": {"label": "?", "facts": {"street_name": {"value": "Kez"}}},
+		"none": {"label": "Unknown 2", "facts": {}}}}
+	check_eq(FilesScreen.full_name(k, "both"), 'DARNELL "SMOKE" PRICE', "both")
+	check_eq(FilesScreen.full_name(k, "both", 110.0), 'D. "SMOKE" PRICE', "where there's less room")
+	check_eq(FilesScreen.full_name(k, "name"), "LEE MOSS", "no alias known")
+	check_eq(FilesScreen.full_name(k, "alias"), "KEZ", "no real name known")
+	check_eq(FilesScreen.full_name(k, "none"), "UNKNOWN 2", "nothing known")
+
+
 func test_a_job_button_plans_and_a_second_press_takes_it_off() -> void:
 	var ctx := GameContext.create(ModuleLoader.read_enabled())
 	ctx.new_game(11)

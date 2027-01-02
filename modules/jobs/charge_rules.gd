@@ -3,6 +3,9 @@ extends RefCounted
 ## What the DA charges a suspect with, from the evidence the unit holds
 ## (content/jobs/charges.json), and what became of people already charged.
 
+## Two of the answers off_street gives.
+const DEAD := "They are dead."
+const JAILED := "In jail, awaiting trial."
 const CHARGES_PATH := "res://content/jobs/charges.json"
 
 static var _data: Dictionary = {}
@@ -61,9 +64,9 @@ static func off_street(ctx: GameContext, person_id: String) -> String:
 	if ctx.state.section(&"jobs").get("custody", {}).has(person_id):
 		return "Already in custody."
 	if record(ctx, person_id).get("outcome", "") == "jailed":
-		return "In jail, awaiting trial."
+		return JAILED
 	if ctx.state.section(&"knowledge").incidents.any(func(i): return i.kind == "murder" and i.victim == person_id):
-		return "They are dead."
+		return DEAD
 	return ""
 
 

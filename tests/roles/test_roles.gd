@@ -1,7 +1,7 @@
 extends TestCase
 
 const LT := "lt_1_1"
-const CAP := "captain_1"
+const RH := "right_hand"
 const ENF := "enforcer_1"
 
 
@@ -83,29 +83,29 @@ func test_retagging_replaces_and_untagging_removes() -> void:
 
 func test_a_heard_name_carries_its_clues_to_whoever_it_is_matched_to() -> void:
 	var ctx := _game()
-	var alias: String = _city(ctx).people[CAP].alias
+	var alias: String = _city(ctx).people[RH].alias
 	for i in 2:
-		RolesCommands.tag(ctx, _call(ctx, ["ask " + alias], [alias]), 0, "name/" + alias, "captain")
+		RolesCommands.tag(ctx, _call(ctx, ["ask " + alias], [alias]), 0, "name/" + alias, "right_hand")
 	check_eq(RolesQueries.open_names(ctx), [alias], "on the board as a name")
-	_know(ctx, CAP)
+	_know(ctx, RH)
 	_know(ctx, ENF)
-	check_eq(RolesQueries.tally(ctx, CAP), {}, "a photo alone doesn't join them")
+	check_eq(RolesQueries.tally(ctx, RH), {}, "a photo alone doesn't join them")
 	check_eq(RolesCommands.match_name(ctx, alias, ENF), "", "a wrong guess is accepted")
-	check_eq(RolesQueries.tally(ctx, ENF), {"captain": 2}, "clues follow the guess")
+	check_eq(RolesQueries.tally(ctx, ENF), {"right_hand": 2}, "clues follow the guess")
 	RolesCommands.unmatch_name(ctx, alias)
-	RolesCommands.match_name(ctx, alias, CAP)
+	RolesCommands.match_name(ctx, alias, RH)
 	check_eq(RolesQueries.tally(ctx, ENF), {}, "taken back")
-	check(_run(ctx, CAP).begins_with("Confirmed"), "confirmed through the matched name")
+	check(_run(ctx, RH).begins_with("Confirmed"), "confirmed through the matched name")
 
 
 func test_learning_the_street_name_settles_a_wrong_match() -> void:
 	var ctx := _game()
-	var alias: String = _city(ctx).people[CAP].alias
+	var alias: String = _city(ctx).people[RH].alias
 	_call(ctx, ["x"], [alias])
 	_know(ctx, ENF)
 	RolesCommands.match_name(ctx, alias, ENF)
-	_know(ctx, CAP, "street_name")
-	check_eq(RolesQueries.matched_name(ctx, CAP), alias, "the real owner has it")
+	_know(ctx, RH, "street_name")
+	check_eq(RolesQueries.matched_name(ctx, RH), alias, "the real owner has it")
 	check_eq(RolesQueries.matched_name(ctx, ENF), "", "the guess is gone")
 	_know(ctx, LT, "street_name")
 	check(RolesCommands.match_name(ctx, alias, LT) != "", "someone with a known street name can't take another")
@@ -119,9 +119,12 @@ func test_hints_on_the_wire_are_true_and_keep_the_speakers_in_turn() -> void:
 	var data := RolesRules.data()
 	var mod: GameModule = ctx.get_module(&"roles")
 	var seen := {}
-	for from: String in ["captain_1", "right_hand", "lt_1_1", "lawyer", "enforcer_1"]:
+	# The rival gang is the one with captains.
+	for pair: Array in [["ksc_captain_1", "ksc_right_hand"], ["right_hand", "lt_1_2"], ["lt_1_1", "right_hand"], ["lawyer", "right_hand"], ["enforcer_1", "right_hand"]]:
+		var from: String = pair[0]
+		var to: String = pair[1]
 		for n in 120:
-			var info := {"call": {"pertinent": true, "from": from, "to": "captain_2", "line": ""}, "city": city, "people": []}
+			var info := {"call": {"pertinent": true, "from": from, "to": to, "line": ""}, "city": city, "people": []}
 			var script: Array = ctx.pipelines.run(&"call_script", ["a", "b", "c"], info)
 			if script.size() == 3:
 				continue
@@ -129,10 +132,10 @@ func test_hints_on_the_wire_are_true_and_keep_the_speakers_in_turn() -> void:
 			for kind: String in ["about", "self"]:
 				for l: Dictionary in data[kind]:
 					for i in script.size():
-						for who: String in (info.people if kind == "about" else [from, "captain_2"]):
+						for who: String in (info.people if kind == "about" else [from, to]):
 							if script[i] != l.lines[0].replace("{person}", city.people[who].alias):
 								continue
-							if kind == "self" and who != (from if i % 2 == 0 else "captain_2"):
+							if kind == "self" and who != (from if i % 2 == 0 else to):
 								continue
 							check(city.people[who].rank in l.roles, "%s said of a %s" % [script[i], city.people[who].rank])
 							seen[city.people[who].rank] = true
@@ -142,23 +145,23 @@ func test_hints_on_the_wire_are_true_and_keep_the_speakers_in_turn() -> void:
 
 func test_routine_talk_and_real_orders_are_left_alone() -> void:
 	var ctx := _game()
-	for call: Dictionary in [{"pertinent": false, "from": CAP, "to": LT, "line": ""}, {"pertinent": true, "from": CAP, "to": LT, "line": "Go."}]:
+	for call: Dictionary in [{"pertinent": false, "from": RH, "to": LT, "line": ""}, {"pertinent": true, "from": RH, "to": LT, "line": "Go."}]:
 		for n in 20:
 			check_eq(ctx.pipelines.run(&"call_script", ["a", "b"], {"call": call, "city": _city(ctx), "people": []}), ["a", "b"], "unchanged")
 
 
 func test_the_leader_hardly_touches_a_phone() -> void:
 	var leader := 0
-	var captain := 0
+	var right_hand := 0
 	for seed_value in 4:
 		var ctx := _game(seed_value + 1)
 		for n in 4:
 			ctx.end_week()
 		for c: Dictionary in _city(ctx).calls:
 			leader += int("leader" in [c.from, c.to])
-			captain += int(CAP in [c.from, c.to])
+			right_hand += int(RH in [c.from, c.to])
 			check(c.from != "leader" or c.line != "", "makes no routine calls")
-	check(leader * 4 < captain, "leader %d calls, a captain %d" % [leader, captain])
+	check(leader * 4 < right_hand, "leader %d calls, the right hand %d" % [leader, right_hand])
 
 
 func test_a_line_offers_names_said_then_voices() -> void:

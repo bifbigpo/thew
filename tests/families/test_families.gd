@@ -44,7 +44,7 @@ func test_every_member_has_family_and_corner_kids_only_parents_or_siblings() -> 
 		for week in 5:   # recruits too
 			ctx.end_week()
 		for m: String in _members(ctx):
-			check(not _relatives(ctx, m).is_empty(), "%s has a relative" % m)
+			check(not FamilyQueries.family(ctx, m).is_empty(), "%s has a relative" % m)
 			for f: Dictionary in FamilyQueries.family(ctx, m):
 				if _city(ctx).people[f.id].rank != "family":
 					continue
@@ -111,6 +111,14 @@ func test_an_address_gives_up_who_lives_there() -> void:
 	var ctx := _game()
 	ctx.bus.publish(&"fact_learned", {"person": KID, "class": "home", "value": _city(ctx).people[KID].home, "source": "test"})
 	check(not FamilyQueries.known(ctx, KID).is_empty(), "a corner kid lives with family")
+
+
+func test_a_corner_kid_with_a_grown_sibling_still_lives_at_home() -> void:
+	for n in 12:
+		var ctx := _game(n + 1)
+		for m: String in _members(ctx):
+			if _city(ctx).people[m].rank in FamilyQueries.data().young:
+				check(FamilyQueries.family(ctx, m).any(func(f): return _city(ctx).people[f.id].home == _city(ctx).people[m].home), "%s lives with family" % m)
 
 
 func test_relatives_tell_the_truth_a_piece_at_a_time() -> void:

@@ -16,7 +16,10 @@ extends GameModule
 ##   follow        on a photographed person, Focus skill. Can lead to their home,
 ##                 a meet (whoever they called about business last week is
 ##                 photographed with them), or a stash house (for stash runners,
-##                 captains and lieutenants: the stash their crew uses).
+##                 captains and lieutenants: the stash their crew uses),
+##                 which counts against them too. It may also catch them in
+##                 something criminal with someone else from the gang
+##                 (follow_crimes in jobs.json): evidence against both.
 ##                 Smart suspects may lose the tail.
 ##   arrest        on a known person with probable cause. Gets their name, and
 ##                 their phone is seized: its number and recent contacts.
@@ -53,11 +56,6 @@ extends GameModule
 ##                 the gang "bailed" them or they are "jailed"
 
 const RECORD_ORDER: Array[String] = ["home", "car", "property"]
-const ROLE_NAMES := {
-	"corner_boss": "Corner boss", "money_taker": "Takes the money and signals",
-	"runner": "Fetches from the street stash", "lookout": "Lookout",
-	"stash_runner": "Runs the stash house",
-}
 
 
 func register(ctx: GameContext) -> void:
@@ -125,7 +123,7 @@ func _resolve(ctx: GameContext) -> void:
 			"tired": w.effect < 1.0}
 		if problem != "":
 			result.summary = problem
-		elif rng(ctx).randf() >= JobRules.chance(officer, w.job) * w.effect:
+		elif not w.job.get("never_fails", false) and rng(ctx).randf() >= JobRules.chance(officer, w.job) * w.effect:
 			result.summary = "Came back with nothing, too tired to see straight." if w.effect < 1.0 else "Came back with nothing."
 		else:
 			result.success = true
@@ -177,7 +175,7 @@ func _do_photos(ctx: GameContext, w: Dictionary, buys: Dictionary) -> String:
 		var person: Dictionary = city.people[person_id]
 		if person.works == w.target or person.runs == w.target:
 			ctx.bus.publish(&"fact_learned", {"person": person_id, "class": "role",
-				"value": "%s at %s" % [ROLE_NAMES.get(person.rank, person.rank), place_name], "source": source})
+				"value": "%s at %s" % [KnowledgeQueries.POST_NAMES.get(person.rank, person.rank), place_name], "source": source})
 	# A buy is caught on camera when the photos were being taken while it
 	# happened. One photographed-buy record per seller per corner per week.
 	var caught := false
@@ -226,22 +224,68 @@ func _do_follow(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 	if r.randf() < float(person.smarts) * float(JobRules.data().follow_lost_per_smarts):
 		return "%s spotted the tail and lost us." % who
 	var source := "follow, %s" % _officer_name(ctx, w.officer)
+	var crime := _catch_crime(ctx, w.target, source)
+	var lead := _follow_lead(ctx, w.target, who, source, crime == "")
+	if crime == "" and lead == "":
+		return "Followed %s all week. Nothing new." % who
+	return " ".join([lead, crime].filter(func(t): return t != ""))
+
+
+## Catches someone being followed in something criminal, if it happens while
+## the officer is watching. Returns what was seen, or "".
+func _catch_crime(ctx: GameContext, target: String, source: String) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var rules := JobRules.data()
+	var r := rng(ctx)
+	if r.randf() >= float(rules.follow_crime_chance):
+		return ""
+	var leader_shows: bool = r.randf() < float(rules.follow_leader_shows)
+	var me: String = city.people[target].rank
+	var chances := []
+	for other: String in CallGenerator.linked_people(city, target):
+		var them: String = city.people[other].rank
+		if them == "leader" and not leader_shows:
+			continue
+		for c: Dictionary in rules.follow_crimes:
+			if [me, them] in c.pairs or [them, me] in c.pairs:
+				chances.append({"crime": c, "with": other})
+	if chances.is_empty():
+		return ""
+	var pick: Dictionary = GameRng.pick(chances, r)
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	var who := KnowledgeQueries.display_name(knowledge, target)
+	ctx.bus.publish(&"fact_learned", {"person": pick.with, "class": "photo",
+		"value": "Photographed with %s, week %d" % [who, ctx.state.week], "source": source})
+	var detail: String = pick.crime.words.format({"a": who, "b": KnowledgeQueries.display_name(knowledge, pick.with)})
+	# The same photo goes in both files.
+	for person_id: String in [target, pick.with]:
+		ctx.bus.publish(&"evidence_found", {"kind": pick.crime.kind, "person": person_id, "detail": detail, "source": source})
+	return detail + ". Evidence against both."
+
+
+## Where following someone leads: their stash house, a meet or their home.
+## Returns what was learned, or "" if there is nothing new.
+func _follow_lead(ctx: GameContext, target: String, who: String, source: String, meets: bool) -> String:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	var knowledge: Dictionary = ctx.state.section(&"knowledge")
+	var person: Dictionary = city.people[target]
+	var r := rng(ctx)
 	var leads := []
-	var stash := _stash_of(city, w.target)
+	var stash := _stash_of(city, target)
 	if stash != "":
 		leads.append("stash")
-	var partners := _business_partners(city, w.target, ctx.state.week - 1)
-	if not partners.is_empty():
+	var partners := _business_partners(city, target, ctx.state.week - 1)
+	if meets and not partners.is_empty():
 		leads.append("meet")
-	if not KnowledgeQueries.knows(knowledge, w.target, "home") and person.home != "":
+	if not KnowledgeQueries.knows(knowledge, target, "home") and person.home != "":
 		leads.append("home")
 	if leads.is_empty():
-		return "Followed %s all week. Nothing new." % who
+		return ""
 	match GameRng.pick(leads, r):
 		"stash":
 			var name: String = city.places[stash].name
-			ctx.bus.publish(&"evidence_found", {"kind": "stash_traffic", "place": stash,
-				"detail": "Followed %s here; they left with a bag" % who, "source": source})
+			ctx.bus.publish(&"evidence_found", {"kind": "stash_traffic", "person": target, "place": stash,
+				"detail": "Followed %s to %s; they left with a bag" % [who, name], "source": source})
 			return "Followed %s to %s. Looks like a stash house." % [who, name]
 		"meet":
 			var other: String = GameRng.pick(partners, r)
@@ -249,27 +293,27 @@ func _do_follow(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 				"value": "Photographed meeting %s, week %d" % [who, ctx.state.week], "source": source})
 			return "Followed %s to a meet and photographed who they met." % who
 		_:
-			ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "home", "value": person.home, "source": source})
+			ctx.bus.publish(&"fact_learned", {"person": target, "class": "home", "value": person.home, "source": source})
 			return "Followed %s home: %s." % [who, person.home]
 
 
 ## The stash house a person's crew uses, if following them would lead there.
 func _stash_of(city: Dictionary, person_id: String) -> String:
 	var person: Dictionary = city.people[person_id]
-	var captain := ""
+	var head := ""   # a captain, or the right hand in a gang without captains
 	match person.rank:
 		"stash_runner":
 			return person.runs
-		"captain":
-			captain = person_id
+		"captain", "right_hand":
+			head = person_id
 		"lieutenant":
-			captain = person.boss
+			head = person.boss
 		_:
 			return ""
 	var ids: Array = city.people.keys()
 	ids.sort()
 	for p: String in ids:
-		if city.people[p].rank == "stash_runner" and city.people[p].boss == captain and city.people[p].runs != "":
+		if city.people[p].rank == "stash_runner" and city.people[p].boss == head and city.people[p].runs != "":
 			return city.people[p].runs
 	return ""
 
@@ -292,6 +336,10 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 	var person: Dictionary = city.people[w.target]
 	if person.status != "active":
 		return "Couldn't find them on the street."
+	var thrown_out := _da_review(ctx, w.target)
+	if not KnowledgeQueries.has_probable_cause(ctx.state.section(&"knowledge"), w.target):
+		w.paid = false
+		return thrown_out + "Not enough left to arrest them."
 	var source := "arrest, %s" % _officer_name(ctx, w.officer)
 	ctx.bus.publish(&"person_arrested", {"person": w.target})
 	ctx.bus.publish(&"fact_learned", {"person": w.target, "class": "name", "value": person.name, "source": source})
@@ -300,7 +348,7 @@ func _do_arrest(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
 		"contacts": _contacts(city, person.phone, ctx.state.week), "source": "seized phone"})
 	ctx.bus.publish(&"evidence_found", {"kind": "arrest", "person": w.target,
 		"detail": "Arrested", "source": source})
-	return "Arrested %s and seized their phone. Charge them or let them go from their file." % person.name
+	return thrown_out + "Arrested %s and seized their phone. Charge them or let them go from their file." % person.name
 
 
 func _do_ask_narcotics(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> String:
@@ -367,10 +415,22 @@ func _do_phone_records(ctx: GameContext, w: Dictionary, _buys: Dictionary) -> St
 	var city: Dictionary = ctx.state.section(&"city_sim")
 	var knowledge: Dictionary = ctx.state.section(&"knowledge")
 	var phone := KnowledgeQueries.fact(knowledge, w.target, "phone")
+	var thrown_out := _da_review(ctx, w.target)
+	if not KnowledgeQueries.has_probable_cause(knowledge, w.target):
+		w.paid = false
+		return thrown_out + "Not enough left for a subpoena."
 	var contacts := _contacts(city, phone, ctx.state.week)
 	ctx.bus.publish(&"numbers_learned", {"phone": phone, "contacts": contacts,
 		"source": "subpoena, %s" % _officer_name(ctx, w.officer)})
-	return "Subpoena on %s's phone: %d numbers in contact." % [KnowledgeQueries.display_name(knowledge, w.target), contacts.size()]
+	return thrown_out + "Subpoena on %s's phone: %d numbers in contact." % [KnowledgeQueries.display_name(knowledge, w.target), contacts.size()]
+
+
+## The DA looks over the evidence before the unit acts on it, and may throw
+## some out (evidence_reviewed). Returns what to tell the player, or "".
+func _da_review(ctx: GameContext, person_id: String) -> String:
+	var review := {"person": person_id, "note": ""}
+	ctx.bus.publish(&"evidence_reviewed", review)
+	return review.note
 
 
 ## Numbers a phone called or was called by in recent weeks, with counts.

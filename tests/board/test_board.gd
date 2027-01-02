@@ -27,10 +27,11 @@ func test_chart_runs_from_leader_to_slingers() -> void:
 		tiers[s.tier] = tiers.get(s.tier, 0) + 1
 	check_eq(tiers.leader, 1, "one leader")
 	check_eq(tiers.command, 1 + int(c.enforcers), "right hand and enforcers")
-	var corners := int(c.captains) * int(c.lieutenants_per_captain) * int(c.corners_per_lieutenant)
+	var corners := int(c.lieutenants) * int(c.corners_per_lieutenant)
 	check_eq(tiers.corner_boss, corners, "a boss per corner")
 	check_eq(tiers.corner, corners, "a corner card slot per corner")
 	check_eq(tiers.crew, corners * int(c.crew_per_corner), "slingers on every corner")
+	check_eq(by_id["lt_1_1"].parent, "right_hand", "no captains, so lieutenants answer to the right hand")
 	check_eq(by_id["corner_1_1_1"].parent, "cb_1_1_1", "corner hangs under its boss")
 	check_eq(by_id["crew_1_1_1_1"].parent, "corner_1_1_1", "slingers hang under their corner")
 	for s in slots:
@@ -108,14 +109,81 @@ func test_a_confirmed_role_goes_on_the_board() -> void:
 	var confirm := func(p, role): ctx.bus.publish(&"role_confirmed", {"person": p, "role": role})
 	confirm.call("enforcer_1", "enforcer")
 	check_eq(BoardCommands.slot_of(ctx, "enforcer_1"), "enforcer_1", "first free slot")
-	BoardCommands.place(ctx, "enforcer_4", "enforcer_2")
+	BoardCommands.place(ctx, "enforcer_2", "enforcer_2")
 	confirm.call("enforcer_2", "enforcer")
-	check_eq(BoardCommands.slot_of(ctx, "enforcer_2"), "enforcer_4", "already right, so left alone")
+	check_eq(BoardCommands.slot_of(ctx, "enforcer_2"), "enforcer_2", "already right, so left alone")
 	BoardCommands.place(ctx, "leader", "lt_1_1")
-	BoardCommands.place(ctx, "captain_1", "leader")
+	BoardCommands.place(ctx, "lt_1_2", "leader")
 	confirm.call("leader", "leader")
 	check_eq(BoardCommands.in_slot(ctx, "leader"), "leader", "takes the place of a wrong guess")
 	check_eq(BoardCommands.slot_of(ctx, "lt_1_1"), "", "who comes loose")
-	check_eq(BoardCommands.in_slot(ctx, "captain_1"), "", "and leaves their old slot empty")
-	for role in ["leader", "right_hand", "enforcer", "captain", "lieutenant", "lawyer", "money_man", "supplier"]:
+	check_eq(BoardCommands.in_slot(ctx, "lt_1_2"), "", "and leaves their old slot empty")
+	for role in ["leader", "right_hand", "enforcer", "lieutenant", "lawyer", "money_man", "supplier"]:
 		check(not BoardChart.slots_for_role(role).is_empty(), "somewhere to put a " + role)
+
+
+# --- PLACE KNOWN ROLES ------------------------------------------------------
+
+func _role(ctx: GameContext, person: String, value: String) -> void:
+	ctx.bus.publish(&"fact_learned", {"person": person, "class": "role", "value": value, "source": "test"})
+
+
+## Photographs a corner's crew, the way the job words it.
+func _photograph(ctx: GameContext, place: String, people: Array) -> void:
+	var city: Dictionary = ctx.state.section(&"city_sim")
+	ctx.bus.publish(&"place_heard", {"place": place, "source": "test"})
+	for p: String in people:
+		_role(ctx, p, "%s at %s" % [KnowledgeQueries.POST_NAMES[city.people[p].rank], city.places[place].name])
+
+
+func test_known_roles_go_to_their_slots() -> void:
+	var ctx := _game()
+	check_eq(BoardRoles.place_known(ctx).placed, 0, "nothing known")
+	_role(ctx, "lt_1_2", "Lieutenant")
+	_role(ctx, "right_hand", "Right hand")
+	_role(ctx, "lawyer", "Lawyer")
+	_photograph(ctx, "corner_1_1_1", ["cb_1_1_1", "mt_1_1_1", "rn_1_1_1", "lo_1_1_1_1", "lo_1_1_1_2"])
+	_photograph(ctx, "corner_1_2_1", ["cb_1_2_1", "rn_1_2_1"])
+	check_eq(BoardRoles.place_known(ctx), {"placed": 10, "already": 0, "left_over": 0}, "all placed")
+	check_eq(BoardCommands.slot_of(ctx, "lt_1_2"), "lt_1_1", "the first free lieutenant's slot, not the truth")
+	check_eq(BoardCommands.slot_of(ctx, "right_hand"), "right_hand", "right hand")
+	check_eq(BoardCommands.slot_of(ctx, "lawyer"), "lawyer", "outside the chain")
+	for corner: Array in [["corner_1_1_1", ["cb_1_1_1", "mt_1_1_1", "rn_1_1_1", "lo_1_1_1_1", "lo_1_1_1_2"]], ["corner_1_2_1", ["cb_1_2_1", "rn_1_2_1"]]]:
+		var column := BoardCommands.slot_of(ctx, "place/" + corner[0]).trim_prefix("corner_")
+		check(column != "", "the corner's card is on the chart")
+		check_eq(BoardCommands.slot_of(ctx, corner[1][0]), "cb_" + column, "its boss above it")
+		for p: String in corner[1].slice(1):
+			check(BoardCommands.slot_of(ctx, p).begins_with("crew_%s_" % column), "%s under their own corner" % p)
+	check_eq(BoardRoles.place_known(ctx), {"placed": 0, "already": 10, "left_over": 0}, "pressing again moves nobody")
+
+
+func test_known_roles_follow_the_players_layout() -> void:
+	var ctx := _game()
+	_photograph(ctx, "corner_1_1_1", ["cb_1_1_1", "rn_1_1_1"])
+	BoardCommands.place(ctx, "corner_1_2_2", "place/corner_1_1_1")
+	var guess: String = _know(ctx, 2)[1]   # a person with no role known, in the wrong place
+	BoardCommands.place(ctx, "cb_1_2_2", guess)
+	BoardRoles.place_known(ctx)
+	check_eq(BoardCommands.slot_of(ctx, "cb_1_1_1"), "cb_1_2_2", "where the player put the corner")
+	check_eq(BoardCommands.slot_of(ctx, guess), "", "the guess comes loose")
+	check(BoardCommands.slot_of(ctx, "rn_1_1_1").begins_with("crew_1_2_2_"), "the crew too")
+	_role(ctx, "lt_1_1", "Lieutenant")
+	BoardCommands.place(ctx, "lt_1_2", "lt_1_1")
+	BoardRoles.place_known(ctx)
+	check_eq(BoardCommands.slot_of(ctx, "lt_1_1"), "lt_1_2", "a fitting slot is left alone")
+
+
+func test_the_dead_and_other_gangs_take_no_slots() -> void:
+	var ctx := _game()
+	_photograph(ctx, "corner_1_1_1", ["cb_1_1_1"])
+	BoardRoles.place_known(ctx)
+	ctx.bus.publish(&"murder", {"crime": "crime_9", "gang": "kiln_street_crew", "victim": "cb_1_1_1", "place": "corner_1_1_1", "week": 1})
+	_role(ctx, "rn_1_1_1", "Corner boss at " + ctx.state.section(&"city_sim").places["corner_1_1_1"].name)
+	_role(ctx, "ksc_right_hand", "Right hand")
+	_role(ctx, "stash_1", "Runs the stash house")
+	var done := BoardRoles.place_known(ctx)
+	check_eq(BoardCommands.slot_of(ctx, "rn_1_1_1"), BoardCommands.slot_of(ctx, "place/corner_1_1_1").replace("corner_", "cb_"), "the new boss takes over")
+	check_eq(BoardCommands.slot_of(ctx, "cb_1_1_1"), "", "the dead one comes off")
+	check_eq(BoardCommands.in_slot(ctx, "right_hand"), "", "the chart is the target gang's")
+	check_eq(done.left_over, 2, "the dead boss and the stash runner have no slot")
+	check(BoardScreen.roles_note(done).contains("2 WITH NO SLOT"), "and the player is told")

@@ -18,6 +18,7 @@ const PICTURE := "res://assets/map/city_%d.png"   # one per zoom level, never sc
 const KINDS := {"corner": "CORNERS", "stash_house": "STASHES", "home": "HOMES", "murder": "MURDERS"}
 const HOME_JOBS: Array[String] = ["follow", "arrest"]
 const MURDER_JOBS: Array[String] = ["liaise_scene", "search_weapon"]
+const SHORT_ROLES := {"Takes the money and signals": "Money", "Fetches from the street stash": "Runner"}   # to fit beside a face
 const HINT := "CLICK A MARKER FOR WHO'S THERE AND WHAT TO DO. DRAG TO MOVE"
 const CARD_W := 218
 const CARD_CREW := 6          # crew and murders a card has room for
@@ -646,7 +647,8 @@ func _draw_member(id: String, p: Vector2, w: float, spot: Dictionary) -> void:
 	if UiStyle.text_width(name) > room and name.contains(" ") and not name.begins_with("UNKNOWN"):
 		name = "%s. %s" % [name.left(1), name.get_slice(" ", name.count(" "))]
 	var gone := status(Game.ctx, id)
-	var role := KnowledgeQueries.fact(k, id, "role").get_slice(" at ", 0).to_upper()   # the card says where
+	var role := KnowledgeQueries.fact(k, id, "role").get_slice(" at ", 0)   # the card says where
+	role = String(SHORT_ROLES.get(role, role)).to_upper()
 	if id in spot.homes and not id in spot.crew:
 		role = "LIVES HERE"
 	_link(Vector2(x, p.y + 4), name, room, "suspects", id, UiStyle.TEXT)
