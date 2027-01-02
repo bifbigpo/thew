@@ -45,6 +45,7 @@ const GONE: Array[String] = ["jailed", "dead"]
 
 var _topics: Dictionary = {}
 var _lingo: Dictionary = {}
+var _on_phone: Array = []   # who was active when the week's city phase began, so someone killed in it still used their phone
 
 
 func register(ctx: GameContext) -> void:
@@ -53,6 +54,8 @@ func register(ctx: GameContext) -> void:
 	ctx.bus.subscribe(&"gang_action", func(p: Dictionary): _on_gang_action(ctx, p))
 	ctx.bus.subscribe(&"stash_raided", func(p: Dictionary): _on_stash_raided(ctx, p))
 	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _on_city_acts)
+	# After every module that makes calls of its own, to top the week up around them.
+	ctx.turns.add_handler(TurnRunner.CITY_ACTS, id, _make_routine_calls, 30)
 	ctx.bus.subscribe(&"person_arrested", func(p: Dictionary): _set_status(ctx, p.person, "in_custody"))
 	ctx.bus.subscribe(&"suspect_released", func(p: Dictionary): _set_status(ctx, p.person, "active"))
 	ctx.bus.subscribe(&"suspect_charged", func(p: Dictionary): _on_charged(ctx, p.person, p.get("no_bail", false)))
@@ -106,9 +109,14 @@ func new_game(ctx: GameContext) -> void:
 func _on_city_acts(ctx: GameContext) -> void:
 	var s := state(ctx)
 	_fill_empty_corners(ctx, s)
-	var calls := CallGenerator.generate_week(s, _topics, ctx.state.week, rng(ctx))
-	s.calls.append_array(calls)
+	_on_phone = CallGenerator.active_ids(s)
 	_run_economy(ctx, s)
+
+
+func _make_routine_calls(ctx: GameContext) -> void:
+	var s := state(ctx)
+	var calls := CallGenerator.generate_week(s, _topics, ctx.state.week, rng(ctx), _on_phone)
+	s.calls.append_array(calls)
 	ctx.bus.publish(&"city_calls_made", {"week": ctx.state.week, "calls": calls})
 
 

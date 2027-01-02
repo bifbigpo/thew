@@ -99,15 +99,15 @@ func _pair_kin(ctx: GameContext, ids: Array) -> Array:
 func _make_family(ctx: GameContext, members: Array) -> void:
 	var d := FamilyQueries.data()
 	var r := rng(ctx)
-	var first: String = members[0]
 	# parents and siblings are shared; partners and kids are each member's own
-	var all_young := members.all(func(m): return _young(ctx, m))
+	var young := members.filter(func(m): return _young(ctx, m))
+	var all_young := young.size() == members.size()
 	var chances: Dictionary = d.chance["young" if all_young else "adult"]
 	var made := 0
 	for kind in ["mother", "father", "sibling"]:
 		var must: bool = members.any(func(m): return _needs(ctx, m) == kind)
 		if r.randf() < float(chances[kind]) or must or (kind == "father" and all_young and made == 0):
-			_add_relative(ctx, kind, members, first if all_young else "")
+			_add_relative(ctx, kind, members, "" if young.is_empty() else young[0])   # a kid lives at home, whatever a grown brother does
 			made += 1
 	for m: String in members:
 		if _young(ctx, m):

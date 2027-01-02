@@ -19,12 +19,11 @@
 	},
 	"recruit_cost": 100,
 	"enforcer_cost": 300,
+	"_structure_note": "corners: how many corners each lieutenant starts with, one number per lieutenant. With captains, every captain gets a stash house and lieutenants like these; with none, the right hand runs them directly. enforcers is [fewest, most]; the most is also as many as the gang will ever hire.",
 	"structure": {
 		"enforcers": [3, 4],
 		"captains": 1,
-		"lieutenants_per_captain": 3,
-		"corners_per_lieutenant": [1, 1],
-		"stash_houses_per_captain": 1,
+		"corners": [1, 1, 1],
 		"corner_crew": ["money_taker", "runner", "lookout", "lookout"],
 		"outsiders": ["lawyer", "money_man", "supplier"]
 	},

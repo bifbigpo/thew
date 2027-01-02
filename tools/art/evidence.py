@@ -301,6 +301,57 @@ def stash_photo():
     return im
 
 
+def meet_photo():
+    """Long lens, black and white: two people talking under a bridge."""
+    im = Image.new("RGBA", (W, H), "#969ba8")
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W, 7], fill="#414449")                           # the deck
+    d.line([(0, 7), (W, 7)], fill="#1a1f28")
+    for x in range(4, W, 9):
+        d.line([(x, 1), (x, 5)], fill="#555555")
+    for x in (6, 48):                                                   # pillars
+        d.rectangle([x, 8, x + 8, 25], fill="#656971")
+        d.rectangle([x + 6, 8, x + 8, 25], fill="#4b5263")
+    for x, h in ((17, 5), (22, 8), (27, 4), (36, 7), (42, 5)):          # far bank
+        d.rectangle([x, 20 - h, x + 4, 20], fill="#848893")
+    d.rectangle([15, 20, 47, 24], fill="#a4a6ab")                       # water
+    d.line([(18, 22), (26, 22)], fill="#dadce2")
+    d.line([(34, 21), (41, 21)], fill="#dadce2")
+    d.rectangle([0, 25, W, H], fill="#555555")
+    figure(d, 23, 28, "#1a1f28", 18)
+    figure(d, 33, 28, "#343338", 19, hood=True)
+    viewfinder(d)
+    return im
+
+
+def cash_photo():
+    """Long lens, black and white: a bag of cash passed through a car window."""
+    im = Image.new("RGBA", (W, H), "#747982")
+    d = ImageDraw.Draw(im)
+    for x in range(2, W, 5):                                            # railings
+        d.line([(x, 3), (x, 22)], fill="#555555")
+    d.line([(0, 5), (W, 5)], fill="#555555")
+    d.rectangle([0, 23, W, H], fill="#848893")
+    d.line([(0, 23), (W, 23)], fill="#a4a6ab")
+    d.polygon([(25, 17), (30, 9), (50, 9), (56, 17)], fill="#1a1f28")   # the car
+    d.rectangle([20, 16, 61, 25], fill="#343338")
+    d.line([(20, 16), (61, 16)], fill="#555555")
+    d.polygon([(28, 16), (32, 11), (40, 11), (40, 16)], fill="#969ba8")
+    d.polygon([(43, 16), (43, 11), (49, 11), (53, 16)], fill="#656971")
+    d.rectangle([34, 12, 37, 16], fill="#dadce2")                       # the driver
+    d.line([(34, 12), (37, 12)], fill="#1a1f28")
+    for x in (25, 50):
+        d.ellipse([x, 21, x + 7, 28], fill="#1a1f28")
+        d.rectangle([x + 3, 24, x + 4, 25], fill="#969ba8")
+    figure(d, 12, 28, "#dadce2", 19)
+    d.line([(18, 15), (24, 16)], fill="#dadce2")                        # the arm
+    d.rectangle([22, 14, 29, 20], fill="#fdfdfd")                       # the bag
+    d.rectangle([23, 15, 28, 19], fill="#c9bf9e")
+    d.line([(24, 13), (27, 13)], fill="#1a1f28")
+    viewfinder(d)
+    return im
+
+
 def camera():
     """A still from a pole camera: high, blue and grainy."""
     im = Image.new("RGBA", (W, H), "#224650")
@@ -440,6 +491,7 @@ def pictures():
         out["gun_%d" % (i + 1)] = stick(mat(), g)
         out["gun_%d_drain" % (i + 1)] = stick(mat(), from_drain(g, i + 1))
     out.update(casing=casing(), prints=prints(), buy=buy(), sale_photo=sale_photo(), stash_photo=stash_photo(),
+               meet_photo=meet_photo(), cash_photo=cash_photo(),
                camera=camera(), trash=trash(), bricks=bricks(), cuffs=cuffs(), door=door(), tip=tip())
     return {name: snap(im).convert("RGB") for name, im in out.items()}
 

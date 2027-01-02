@@ -133,7 +133,7 @@ func _demo_board() -> void:
 		"detail": "Photographed selling to an undercover officer", "source": "demo"})
 	ctx.bus.publish(&"evidence_found", {"kind": "buy", "place": place, "detail": "Bought product on the corner", "source": "demo"})
 	ctx.bus.publish(&"murder", {"crime": "demo", "victim": ids[6], "place": place, "week": 1})
-	var slots := ["leader", "right_hand", "captain_1", "lt_1_1", "cb_1_1_1", "crew_1_1_1_1", "crew_1_1_1_2"]
+	var slots := ["leader", "right_hand", "lt_1_1", "cb_1_1_1", "crew_1_1_1_1", "crew_1_1_1_2"]
 	for i in slots.size():
 		BoardCommands.place(ctx, slots[i], ids[i])
 	var board: Control = office._sections[&"board"]

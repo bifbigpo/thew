@@ -77,7 +77,7 @@ func _file_evidence() -> void:
 	ctx.bus.publish(&"item_tag_learned", {"item": "item_901", "tag": "prints", "value": "1 set of prints", "source": "lab"})
 	ctx.bus.publish(&"item_tag_learned", {"item": "item_901", "tag": "ballistics", "crimes": ["demo_0"], "source": "lab",
 		"value": "Tied to the murder of %s (week 1). Same gun as Casing 1" % city.people[people[4]].name})
-	for kind: String in ["gun_seized", "prints_on_gun", "photographed_buy", "drugs_seized", "arrest"]:
+	for kind: String in ["gun_seized", "prints_on_gun", "photographed_buy", "drugs_seized", "arrest", "criminal_meeting", "cash_handover"]:
 		ctx.bus.publish(&"evidence_found", {"kind": kind, "person": people[2], "detail": "Demo " + kind.replace("_", " "), "source": "demo"})
 	for kind: String in ["buy", "stash_traffic", "camera_footage", "trash_evidence", "raided", "tip"]:
 		ctx.bus.publish(&"evidence_found", {"kind": kind, "place": place, "detail": "Demo " + kind.replace("_", " "), "source": "demo"})

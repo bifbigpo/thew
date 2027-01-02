@@ -105,8 +105,9 @@ func test_every_monitored_call_becomes_an_intercept() -> void:
 	for i: Dictionary in got:
 		check_eq(i.tap_phone, phone, "speaker a is the tapped phone")
 		check(i.lines.size() >= 2, "a conversation")
-		check(i.duration_seconds > 0, "duration")
-		check(i.voices.a != "" and i.voices.b != "", "voices")
+		var texted: bool = i.medium == "text"
+		check_eq(i.duration_seconds == 0, texted, "a call has a length, a text doesn't")
+		check_eq(i.voices.a == "" and i.voices.b == "", texted, "a call has voices, a text doesn't")
 		for line: Dictionary in i.lines:
 			check(not line.text.contains("{"), "placeholders filled: " + line.text)
 		for p: Dictionary in i.phrases:
@@ -257,3 +258,142 @@ func test_calls_about_real_hits_read_as_their_lingo_line() -> void:
 		texts.append(i.lines[0].text)
 	for c: Dictionary in orders:
 		check(c.line in texts, "intercepted: " + c.line)
+
+
+# --- Calls as evidence ------------------------------------------------------
+
+func _pc(ctx: GameContext, person: String) -> int:
+	return KnowledgeQueries.probable_cause(ctx.state.section(&"knowledge"), person)
+
+
+## Picks a meaning for every coded word: the true one, or a wrong one.
+func _decode_all(ctx: GameContext, i: Dictionary, right: bool) -> void:
+	for p: Dictionary in i.phrases:
+		var truth: int = p.options.find(WiretapEvidence.codes()[p.text.to_lower()])
+		WiretapCommands.decode(ctx, i.id, p.id, truth if right else (truth + 1) % p.options.size())
+
+
+## A game with three heard weeks, and a coded business call on the wire.
+func _heard() -> Array:
+	var ctx := _game()
+	_tap(ctx, LT)
+	for n in 3:
+		_monitored_week(ctx, LT)
+	return [ctx, _w(ctx).intercepts.filter(func(x): return x.pertinent and not x.phrases.is_empty())[0]]
+
+
+func test_a_call_is_evidence_once_decoded_and_named() -> void:
+	var got := _heard()
+	var ctx: GameContext = got[0]
+	var i: Dictionary = got[1]
+	var before := _pc(ctx, LT)
+	WiretapCommands.attribute(ctx, i.id, "a", LT)
+	check(WireScreen.evidence_line(ctx, i).contains("DECODE"), "words still to decode")
+	var named_only := _pc(ctx, LT)
+	_decode_all(ctx, i, true)
+	check_eq(_pc(ctx, LT), named_only + 1, "one point")
+	check(WireScreen.evidence_line(ctx, i).begins_with("EVIDENCE AGAINST"), "the screen says so")
+	WiretapCommands.attribute(ctx, i.id, "a", "")
+	check_eq(_pc(ctx, LT), before, "nobody named, no evidence")
+	check(BoardScreen.items(ctx.state.section(&"knowledge")).all(func(c): return c.title != "wire call"), "calls stay off the board")
+
+
+func test_small_talk_is_never_evidence() -> void:
+	var ctx: GameContext = _heard()[0]
+	var before := _pc(ctx, LT)
+	for i: Dictionary in _w(ctx).intercepts.filter(func(x): return not x.pertinent):
+		i.attributed.a = LT
+		i.read = true
+		check_eq(WireScreen.evidence_line(ctx, i), "", "says nothing")
+	WiretapEvidence.sync(ctx)
+	check_eq(_pc(ctx, LT), before, "no points")
+
+
+func test_calls_alone_add_up_to_five_at_most() -> void:
+	var ctx: GameContext = _heard()[0]
+	var before := _pc(ctx, LT)
+	var calls: Array = _w(ctx).intercepts.filter(func(x): return x.pertinent)
+	check(calls.size() > 5, "%d business calls" % calls.size())
+	WiretapCommands.attribute(ctx, calls[0].id, "a", LT)
+	for i: Dictionary in calls:
+		_decode_all(ctx, i, true)
+		WiretapCommands.mark_read(ctx, i.id)
+	check_eq(_pc(ctx, LT), before + 5, "capped")
+
+
+func test_the_da_throws_out_calls_that_were_read_wrong() -> void:
+	var got := _heard()
+	var ctx: GameContext = got[0]
+	var i: Dictionary = got[1]
+	var before := _pc(ctx, LT)
+	_decode_all(ctx, i, false)
+	WiretapCommands.attribute(ctx, i.id, "a", LT)
+	var wrong := _pc(ctx, LT)
+	check(wrong > before, "a wrong reading counts, and nothing says it's wrong")
+	check_eq(WiretapEvidence.review(ctx, LT), 1, "thrown out when it is used")
+	check_eq(_pc(ctx, LT), wrong - 1, "the point is gone")
+	check(WireScreen.evidence_line(ctx, i).contains("THREW"), "the call says so")
+	check_eq(WiretapEvidence.review(ctx, LT), 0, "only once")
+	_decode_all(ctx, i, true)
+	check_eq(_pc(ctx, LT), wrong, "a new reading counts again")
+	check_eq(WiretapEvidence.review(ctx, LT), 0, "and holds up")
+
+
+func test_a_wrong_name_falls_apart_at_the_affidavit() -> void:
+	var got := _heard()
+	var ctx: GameContext = got[0]
+	var other := "right_hand"
+	ctx.bus.publish(&"fact_learned", {"person": other, "class": "phone", "value": _city(ctx).people[other].phone, "source": "test"})
+	WiretapCommands.attribute(ctx, got[1].id, "a", other)   # really the lieutenant
+	for i: Dictionary in _w(ctx).intercepts:
+		_decode_all(ctx, i, true)
+		WiretapCommands.mark_read(ctx, i.id)
+	check_eq(_pc(ctx, other), 5, "looks like enough")
+	check_eq(WiretapWarrants.check(ctx, other), "", "so the affidavit can be written")
+	var filed := WiretapWarrants.file(ctx, other, _rng())
+	check(not filed.granted and filed.summary.contains("threw out"), filed.summary)
+	check_eq(_pc(ctx, other), 0, "nothing left")
+
+
+func test_wire_evidence_survives_save_and_load() -> void:
+	var got := _heard()
+	var ctx: GameContext = got[0]
+	_decode_all(ctx, got[1], false)
+	WiretapCommands.attribute(ctx, got[1].id, "a", LT)
+	WiretapEvidence.review(ctx, LT)
+	var pc := _pc(ctx, LT)
+	ctx.save_to("user://wire_test.json")
+	var other := _game()
+	other.load_from("user://wire_test.json")
+	WiretapEvidence.sync(other)
+	check_eq(_pc(other, LT), pc, "same score, still thrown out")
+	DirAccess.remove_absolute("user://wire_test.json")
+
+
+## Liam, 2026-12-27: each turn the wire is monitored brings another set.
+func test_every_monitored_week_brings_a_new_set_even_when_tired() -> void:
+	for seed_value in 6:
+		var ctx := GameContext.create(ModuleLoader.read_enabled())
+		ctx.new_game(seed_value + 1)
+		_tap(ctx, LT)
+		for n in 3:
+			_city(ctx).people[LT].status = "active"   # whatever the war does
+			ctx.state.section(&"knowledge").incidents.clear()
+			# straight after a very long day, so the officer is tired
+			var staff := ctx.state.section(&"staff")
+			staff.assignments["ruiz"] = [{"job": "stop_and_id", "target": "corner_1_1_1", "hours": 20, "day": 1, "start": 0},
+				{"job": "monitor_wire", "target": LT, "hours": 10, "day": 1, "start": 20}]
+			check(StaffSchedule.is_tired(staff.officers.ruiz, staff.assignments.ruiz, staff.assignments.ruiz[1]), "tired")
+			var week: int = ctx.state.week
+			ctx.end_week()
+			var got := WiretapQueries.intercepts_for_week(_w(ctx), week)
+			check(got.size() >= 5 and got.size() <= 10, "seed %d week %d: %d heard" % [seed_value + 1, week, got.size()])
+
+
+func test_a_phone_goes_silent_when_its_owner_is_held() -> void:
+	var ctx := GameContext.create(ModuleLoader.read_enabled())
+	ctx.new_game(3)
+	_tap(ctx, LT)
+	check_eq(JobRules.check(ctx, "monitor_wire", LT), "", "can be monitored")
+	ctx.bus.publish(&"person_arrested", {"person": LT})
+	check(JobRules.check(ctx, "monitor_wire", LT).contains("silent"), "and says why not once they're held")

@@ -55,9 +55,15 @@ static func takes_place(slot: Dictionary) -> bool:
 	return slot.tier == "corner"
 
 
+## Wide enough for every corner, and for the leader in the middle with the
+## people outside the chain to one side.
 static func chart_width() -> float:
+	return maxf(_corners_width(), (1 + 2 * config().get("outside", []).size()) * COL_W)
+
+
+static func _corners_width() -> float:
 	var c := config()
-	return int(c.captains) * int(c.lieutenants_per_captain) * int(c.corners_per_lieutenant) * COL_W
+	return maxi(1, int(c.captains)) * int(c.lieutenants) * int(c.corners_per_lieutenant) * COL_W
 
 
 static func canvas_size() -> Vector2:
@@ -87,23 +93,25 @@ static func slots() -> Array[Dictionary]:
 		var slot := _slot(outside[i].id, "outside", "", x0 + chart_width() - (outside.size() - i - 0.5) * COL_W, false)
 		slot.label = outside[i].label
 		out.append(slot)
-	var command := ["right_hand"]
-	for e in int(c.enforcers):
-		command.append("enforcer_%d" % (e + 1))
+	var command := range(1, int(c.enforcers) + 1).map(func(e): return "enforcer_%d" % e)
+	# With no captains the lieutenants hang off the right hand, so they stand in the middle.
+	command.insert(0 if int(c.captains) > 0 else command.size() / 2, "right_hand")
 	for i in command.size():
 		var cx := mid + (i - (command.size() - 1) / 2.0) * COL_W
 		out.append(_slot(command[i], "command", "leader", cx, false))
 	var corners := int(c.corners_per_lieutenant)
-	var lts := int(c.lieutenants_per_captain)
+	var lts := int(c.lieutenants)
 	var lt_w := corners * COL_W
-	for ci in int(c.captains):
-		var cap_id := "captain_%d" % (ci + 1)
-		var cap_left := x0 + ci * lts * lt_w
-		out.append(_slot(cap_id, "captain", "leader", cap_left + lts * lt_w / 2.0, false))
+	for ci in maxi(1, int(c.captains)):
+		var head := "right_hand"   # who the lieutenants answer to
+		var crew_left := mid - _corners_width() / 2.0 + ci * lts * lt_w
+		if int(c.captains) > 0:
+			head = "captain_%d" % (ci + 1)
+			out.append(_slot(head, "captain", "leader", crew_left + lts * lt_w / 2.0, false))
 		for li in lts:
 			var lt_id := "lt_%d_%d" % [ci + 1, li + 1]
-			var lt_left := cap_left + li * lt_w
-			out.append(_slot(lt_id, "lieutenant", cap_id, lt_left + lt_w / 2.0, false))
+			var lt_left := crew_left + li * lt_w
+			out.append(_slot(lt_id, "lieutenant", head, lt_left + lt_w / 2.0, false))
 			for k in corners:
 				var cb_id := "cb_%d_%d_%d" % [ci + 1, li + 1, k + 1]
 				var cx := lt_left + k * COL_W + COL_W / 2.0

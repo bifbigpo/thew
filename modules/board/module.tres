@@ -8,5 +8,5 @@ script = ExtResource("1_def")
 id = &"board"
 display_name = "Cork board"
 description = "The player's own cork board: where each known person is pinned and the strings the player ties between them."
-depends_on = Array[StringName]([&"knowledge"])
+depends_on = Array[StringName]([&"knowledge", &"city_sim", &"jobs"])
 module_script = ExtResource("2_mod")

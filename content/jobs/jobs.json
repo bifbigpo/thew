@@ -1,5 +1,5 @@
 {
-	"_note": "Job types. skill = the officer skill rolled. target = place, person, incident, item, informant (someone who talks to the unit, and a topic), family (a suspect's relative the unit has found), witness (someone who saw a murder), or gang_or_person (the target gang or someone the unit knows). Chance of success = base_chance + per_skill_point * skill, capped at max_chance. short = its label on the schedule. hours = how long the job takes on the officer's weekly schedule (Claude's placeholders for Liam to tune; skill does not change it). Each experience level adds success_per_experience to the chance, under the same cap. module = the module that runs the job (it needs to be switched on). chance = a fixed chance of success that ignores skill. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
+	"_note": "Job types. skill = the officer skill rolled. target = place, person, incident, item, informant (someone who talks to the unit, and a topic), family (a suspect's relative the unit has found), witness (someone who saw a murder), or gang_or_person (the target gang or someone the unit knows). Chance of success = base_chance + per_skill_point * skill, capped at max_chance. short = its label on the schedule. hours = how long the job takes on the officer's weekly schedule (Claude's placeholders for Liam to tune; skill does not change it). Each experience level adds success_per_experience to the chance, under the same cap. module = the module that runs the job (it needs to be switched on). chance = a fixed chance of success that ignores skill. never_fails = tiredness can't spoil it either. money_cost is spent from the budget when the job succeeds, if the budget module is on. Placeholder balance.",
 	"phone_records_weeks": 4,
 	"base_chance": 0.35,
 	"per_skill_point": 0.12,
@@ -12,6 +12,13 @@
 	"narcotics_named_ranks": ["lieutenant", "corner_boss", "money_taker", "runner", "lookout"],
 	"_follow_note": "Follow suspect (Liam, 2026-12-19): can lead to their home, a meet, or a stash house, depending on who is followed. Needs a photo of the suspect. A suspect spots and loses the tail at smarts * follow_lost_per_smarts. Placeholder.",
 	"follow_lost_per_smarts": 0.4,
+	"_follow_crimes_note": "Besides where they go, a tail can catch the suspect in something criminal (Liam, 2027-01-01), such as a lieutenant meeting their boss. It is photographed and is evidence against both people. pairs = the ranks it happens between; the two must also answer to each other or to the same person. follow_crime_chance is for each follow that isn't lost. The leader is careful, and shows up only leader_shows of the time. Placeholder.",
+	"follow_crime_chance": 0.5,
+	"follow_leader_shows": 0.25,
+	"follow_crimes": [
+		{"kind": "criminal_meeting", "words": "Photographed {a} and {b} meeting out of sight, phones left behind", "pairs": [["leader", "right_hand"], ["leader", "captain"], ["leader", "enforcer"], ["right_hand", "enforcer"], ["right_hand", "captain"], ["right_hand", "lieutenant"], ["right_hand", "stash_runner"], ["captain", "lieutenant"], ["captain", "stash_runner"], ["lieutenant", "corner_boss"], ["supplier", "right_hand"], ["supplier", "captain"]]},
+		{"kind": "cash_handover", "words": "Photographed a bag of cash changing hands between {a} and {b}", "pairs": [["money_taker", "corner_boss"], ["corner_boss", "lieutenant"], ["lieutenant", "right_hand"], ["lieutenant", "captain"], ["money_man", "right_hand"], ["money_man", "captain"]]}
+	],
 	"jobs": [
 		{"id": "hand_to_hand", "name": "Hand-to-hand buy", "short": "BUY", "skill": "street", "target": "place", "place_kinds": ["corner"], "hours": 8, "money_cost": 60, "order": 0},
 		{"id": "photos", "name": "Surveillance photos", "short": "PHOTOS", "skill": "focus", "target": "place", "place_kinds": ["corner", "stash_house"], "hours": 8, "order": 1},
@@ -27,7 +34,7 @@
 		{"id": "print_match", "name": "Match prints", "module": "evidence", "short": "MATCH", "skill": "investigation", "target": "item", "hours": 3, "order": 9},
 		{"id": "ballistics", "name": "Ballistics", "module": "evidence", "short": "BALLISTICS", "skill": "investigation", "target": "item", "hours": 5, "order": 10},
 		{"id": "tap_warrant", "name": "Write a wiretap affidavit", "module": "wiretap", "short": "AFFIDAVIT", "skill": "investigation", "target": "person", "hours": 10, "chance": 1.0, "order": 6},
-		{"id": "monitor_wire", "name": "Monitor the wire", "module": "wiretap", "short": "WIRE", "skill": "focus", "target": "person", "hours": 20, "chance": 1.0, "order": 6},
+		{"id": "monitor_wire", "name": "Monitor the wire", "module": "wiretap", "short": "WIRE", "skill": "focus", "target": "person", "hours": 10, "chance": 1.0, "never_fails": true, "order": 6},
 		{"id": "pole_camera", "name": "Put up a pole camera", "module": "raids", "short": "POLE CAM", "skill": "focus", "target": "place", "place_kinds": ["stash_house"], "hours": 5, "order": 11},
 		{"id": "trash_pull", "name": "Search the garbage", "module": "raids", "short": "TRASH", "skill": "street", "target": "place", "place_kinds": ["stash_house"], "hours": 4, "order": 12},
 		{"id": "search_warrant", "name": "Write a search warrant", "module": "raids", "short": "WARRANT", "skill": "investigation", "target": "place", "place_kinds": ["stash_house"], "hours": 8, "order": 13},
