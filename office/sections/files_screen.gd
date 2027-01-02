@@ -623,7 +623,7 @@ func _draw_actions(id: String, x: float, y: float, end: float, ink: Color, dim: 
 			var flip := {"id": "flip", "target": id, "name": "Flip", "short": "FLIP", "reason": JobRules.check(ctx, "flip", id),
 				"planned": JobCommands.planned(ctx, "flip", id)}
 			if _job_button(Rect2(bx, y, w, 13), flip, ink) and _note == "":
-				hint = _job_hint(flip)
+				hint = job_hint(Game.ctx, flip)
 			bx += w + 3
 		if hint == "":
 			hint = "Held until the week ends"
@@ -632,7 +632,7 @@ func _draw_actions(id: String, x: float, y: float, end: float, ink: Color, dim: 
 	for i in jobs.size():
 		var j: Dictionary = jobs[i]
 		if _job_button(Rect2(x + (i % 4) * (w + 3), y + (i / 4) * 16, w, 13), j, ink) and _note == "":
-			hint = _job_hint(j)
+			hint = job_hint(Game.ctx, j)
 	y += ceilf(jobs.size() / 4.0) * 16
 	UiStyle.text(self, Vector2(x, y), UiStyle.fit_px(hint.to_upper() if hint != "" else "A PRESS FILLS THE NEXT FREE SHIFT SPACE", end - x), ink if hint != "" else dim, false)
 	y += 13
@@ -648,17 +648,17 @@ func _job_button(b: Rect2, j: Dictionary, ink: Color) -> bool:
 	return _button(b, j.short, ink if on or j.reason == "" else GamePalette.snap(Color("a89878")), on)
 
 
-func _job_hint(j: Dictionary) -> String:
+static func job_hint(ctx: GameContext, j: Dictionary) -> String:
 	if not j.planned.is_empty():
-		return "Planned: %s" % planned_label(Game.ctx, j.planned)
+		return "Planned: %s" % planned_label(ctx, j.planned)
 	if j.reason != "":
 		return j.reason
-	var slot := JobCommands.next_slot(Game.ctx, j.id, j.target)
+	var slot := JobCommands.next_slot(ctx, j.id, j.target)
 	if slot.has("why"):
 		return slot.why
 	var job := JobRules.job(j.id)
-	var officer: Dictionary = Game.ctx.state.section(&"staff").officers[slot.officer]
-	var cost := JobRules.cost(Game.ctx, j.id, j.target)
+	var officer: Dictionary = ctx.state.section(&"staff").officers[slot.officer]
+	var cost := JobRules.cost(ctx, j.id, j.target)
 	return "%s %dH%s: %s, %s %02d:00" % [j.name, JobRules.hours(job), " $%d" % cost if cost > 0 else "", String(officer.name).get_slice(" ", String(officer.name).count(" ")),
 		StaffSchedule.DAY_NAMES[slot.day], slot.start]
 
@@ -750,7 +750,7 @@ func _draw_relative(id: String, f: Dictionary, r: Rect2) -> String:
 	if f.kind == "kid":
 		return ""
 	var j := target_job(ctx, "talk_family", f.id, "TALK")
-	return _job_hint(j) if _job_button(button, j, _ink()) else ""
+	return job_hint(Game.ctx, j) if _job_button(button, j, _ink()) else ""
 
 
 ## A job aimed at a relative or a witness, as in person_jobs.
@@ -797,7 +797,7 @@ func _draw_people_to_talk_to(r: Rect2, crime: Dictionary) -> void:
 				if witness.status == "wary":
 					var j := target_job(ctx, "win_witness", id, "WIN OVER")
 					if _job_button(Rect2(x, y, half, 13), j, _ink()) and hint == "":
-						hint = _job_hint(j)
+						hint = job_hint(Game.ctx, j)
 				var b := Rect2(x + half + 3, y, half, 13)
 				_hits.append({"rect": b, "kind": "protect", "id": id})
 				if _button(b, "PROTECT", _ink(), witness.protected) and hint == "":

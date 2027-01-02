@@ -14,7 +14,8 @@ extends GameModule
 ##   cautious after a raid. Aim: about 1-3 murders a month across the city.
 ## - The enforcer who carried out a hit lies low for enforcer_rest_weeks.
 ## - Enforcers carry out hits on people working the rival corner their gang is
-##   trying to take over. A hit kills its target at hit_chance.
+##   trying to take over: the one nearest its own (CityMap). A hit kills its
+##   target at hit_chance.
 ## - A corner with nobody left on it is taken over. The attacker staffs it
 ##   with a new crew if it can pay, under a lieutenant with room (up to 3
 ##   corners); otherwise the corner stays quiet.
@@ -196,15 +197,24 @@ func _authoriser(city: Dictionary, gang_id: String) -> String:
 
 
 ## The rival corner this gang is going after: kept until taken, otherwise the
-## rival corner with the fewest people on it.
+## one nearest the gang's own corners (Liam, 2026-12-27: distance decides who
+## holds what and where the murders are). Corners about as near as each other,
+## in steps of "distance_step", go by who has the fewest people on them.
 func _target_corner(city: Dictionary, war: Dictionary, gang_id: String, rival: String) -> String:
 	var current: String = war.targets.get(gang_id, "")
 	if current != "" and city.places[current].gang == rival:
 		return current
+	var held := _corners_held(city, gang_id).map(func(p): return city.places[p].name)
+	var step := float(_setup.get("distance_step", 60))
 	var best := ""
+	var best_rank := []
 	for place_id: String in _corners_held(city, rival):
-		if best == "" or _people_on(city, place_id).size() < _people_on(city, best).size():
+		var gaps := held.map(func(h): return CityMap.distance(city.places[place_id].name, h))
+		var gap: float = gaps.min() if not gaps.is_empty() else 0.0
+		var rank := [floorf(gap / step), _people_on(city, place_id).size()]
+		if best == "" or rank < best_rank:
 			best = place_id
+			best_rank = rank
 	war.targets[gang_id] = best
 	return best
 

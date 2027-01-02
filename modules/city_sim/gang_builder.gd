@@ -20,6 +20,7 @@ const OUTSIDERS: Array[String] = ["lawyer", "money_man", "supplier"]
 ## the one that touches their life. They run and work nothing, and only talk on
 ## the phone when another module has them do so (call_wanted).
 const CIVILIANS: Array[String] = ["addict", "family", "witness"]
+const NEAR_CHOICES := 3   # how many of the closest free corners a gang picks its next from
 
 
 ## Returns {people, places, starting_intel}. People have every field the
@@ -166,7 +167,25 @@ class _Builder:
 			return "Flat %d, %s House" % [_rng.randi_range(1, 40), _pick(_pools.streets).split(" ")[0]]
 		return "%d %s" % [_rng.randi_range(1, 120), _pick(_pools.streets)]
 
+	## A free junction of the gang's streets. A gang holds ground together: the
+	## first corner can be anywhere on its streets, and each one after that is
+	## among the NEAR_CHOICES closest to those it has.
 	func corner_name() -> String:
+		var free := CityMap.corners(_pools.streets).filter(func(c): return not _corner_names_used.has(c))
+		if free.is_empty():   # more corners than junctions, or streets that aren't on the map
+			return _any_corner_name()
+		var held: Array = places.values().filter(func(p): return p.kind == "corner").map(func(p): return p.name)
+		if not held.is_empty():
+			var gap := {}
+			for c: String in free:
+				gap[c] = held.map(func(h): return CityMap.distance(c, h)).min()
+			free.sort_custom(func(a, b): return gap[a] < gap[b] or (gap[a] == gap[b] and a < b))
+			free = free.slice(0, NEAR_CHOICES)
+		var n: String = _pick(free)
+		_corner_names_used[n] = true
+		return n
+
+	func _any_corner_name() -> String:
 		var n := ""
 		while n == "" or _corner_names_used.has(n):
 			var a: String = _pick(_pools.streets)
